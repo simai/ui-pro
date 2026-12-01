@@ -869,11 +869,11 @@
       },
       {
         "path": "src/smart/mail-inspector/js/templates/default.js",
-        "sha256": "1ba65022485b88aefaad4947f7b9af811a22c17d41d13d7c431b8bae2762ee81"
+        "sha256": "d03e6b9bd1b65f0f83801586b8376909e4424e1702e78f476396ce96c79948e6"
       },
       {
         "path": "src/smart/mail-inspector/js/templates/default.css",
-        "sha256": "494755bff011d441ff9e3225051895905919424502568cb406039bcffc0fa60c"
+        "sha256": "20b62323940b59f3948bd0bad1a48d8595c12e749437092bc054f2cb7db42c83"
       },
       {
         "path": "src/smart/mail-inspector/rule.js",
@@ -885,7 +885,7 @@
       },
       {
         "path": "src/smart/mail-inspector/component.json",
-        "sha256": "baac094136befcb4f69c72c46ff0312221fcb4c4ea3b18c59ea479df2ed6e80d"
+        "sha256": "04f81c17ddd9556750d512f4aa889af1a0915cb685bfeed8cfe6ea6fed901676"
       },
       {
         "path": "src/smart/mail-inspector/lang/en.json",
