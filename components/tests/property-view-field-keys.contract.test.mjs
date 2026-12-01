@@ -47,6 +47,10 @@ const notInThisPort = new Map([
   // Over the pair ui-3963bfe39302 (group build 18, ui-source 96234dd71) the
   // email renderer (sf-form 1.15.0, C422) reads one more key:
   ['autocomplete', 'the email edit\'s browser address-book hint ("username" for a sign-in, "off"), read by the pair\'s field renderers with "email" as the default; declared by no simai.property-view-port edition up to 1.22.1, so a property-view host does not send it and the field keeps the default (2026-11-25)'],
+  // Over the pair ui-a2bff293ba2a (group build 23, ui-source bb3b4cd81) the
+  // field renderers (field kinds and the filter window) read two more keys:
+  ['maxSize', 'the file field\'s upper size per file, read by the pair\'s file intake (a file over it is refused before it is taken); declared by no simai.property-view-port edition up to 1.22.1, so a property-view host does not send it and the field takes any size (2026-12-01)'],
+  ['defaultCurrency', 'the money filter window\'s first currency among several, read by the pair\'s filter window (C444); declared by no simai.property-view-port edition up to 1.22.1, so a property-view host does not send it and the window starts on the first listed currency (2026-12-01)'],
   // min, max, step and precision (the stepper's bounds and decimals) and the
   // settings of the property types the set draws itself (currency, columns,
   // minRows, maxRows, parts) were excused here until simai.property-view-port
