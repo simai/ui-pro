@@ -144,14 +144,14 @@
     align-items: center;
     gap: var(--sf-space-1\/4);
     min-inline-size: 0;
-    min-block-size: var(--sf-ui-1\/2--control-height);
+    min-block-size: var(--sf-ui-1--control-height);
     padding-inline: var(--sf-space-1\/4);
     border: 0;
     border-radius: var(--sf-radius--ui);
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: var(--sf-text--size-1\/2);
+    font-size: var(--sf-text--size-1);
     text-align: start;
     cursor: pointer;
   }
