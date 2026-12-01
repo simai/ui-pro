@@ -27,7 +27,7 @@ export function renderChatInterlocutorTemplate(context) {
                     ?disabled=${context.single}
                     @click=${() => component.openMenu()}
             ><span class="sf-chat-interlocutor__title">${context.title}</span><sf-icon
-                    icon="expand_more" size="1/2" aria-hidden="true"></sf-icon></button>
+                    icon="expand_more" data-sf-icon-scale="ladder" size="1/3" aria-hidden="true"></sf-icon></button>
             <sf-menu-context
                     class="sf-chat-interlocutor__menu"
                     popup

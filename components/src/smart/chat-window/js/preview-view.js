@@ -80,7 +80,7 @@ export class PreviewView {
     tab.rel = 'noopener';
     tab.setAttribute('aria-label', this.words('preview.newTab'));
     tab.title = this.words('preview.newTab');
-    tab.append(iconNode(ctx, 'open_in_new', '', '2'));
+    tab.append(iconNode(ctx, 'open_in_new', '', '1/2'));
     const close = iconButton(ctx, { icon: 'close', label: this.words('preview.close'), size: '1' });
     close.classList.add('chat-preview__close');
     close.addEventListener('click', () => this.win.closePreview());
@@ -134,7 +134,7 @@ export class PreviewView {
         link.href = one.href;
         link.setAttribute('download', '');
         link.dataset.format = one.format;
-        link.append(iconNode(this.ctx, 'download', '', '1'), text(this.ctx, 'span', 'sf-button-text-container', one.label));
+        link.append(iconNode(this.ctx, 'download', '', '1/3'), text(this.ctx, 'span', 'sf-button-text-container', one.label));
         bar.append(link);
       }
       parts.push(bar);

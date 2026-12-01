@@ -98,7 +98,7 @@ export function renderPersonMessage(ctx, message, view = {}) {
 
   if (message.isDeleted) {
     const tomb = element(ctx, 'p', 'sf-chat-person__bubble sf-chat-person__bubble--tomb');
-    tomb.append(iconNode(ctx, 'block', 'sf-chat-person__tomb-icon', '1'), text(ctx, 'span', '', words('people.deleted')));
+    tomb.append(iconNode(ctx, 'block', 'sf-chat-person__tomb-icon', '1/3'), text(ctx, 'span', '', words('people.deleted')));
     body.append(tomb);
     // Deleted while it was being edited: the typed text stays to be copied.
     if (view.editing && view.conflict) body.append(renderConflict(ctx, { deleted: true }), renderEditor(ctx, message, view.editing, { deleted: true }));
@@ -143,7 +143,7 @@ export function renderPersonMessage(ctx, message, view = {}) {
   if (pending) meta.append(text(ctx, 'span', 'sf-chat-person__state', words(PENDING_WORD[action] || 'people.sending')));
   if (failed) {
     const state = element(ctx, 'span', 'sf-chat-person__state sf-chat-person__state--failed', { role: 'alert' });
-    state.append(iconNode(ctx, 'error', '', '1'), text(ctx, 'span', '', words(FAILED_WORD[action] || 'people.failed')));
+    state.append(iconNode(ctx, 'error', '', '1/3'), text(ctx, 'span', '', words(FAILED_WORD[action] || 'people.failed')));
     const retry = text(ctx, 'button', 'sf-chat-notice__action', words('action.retry'), { type: 'button' });
     retry.addEventListener('click', () => ctx.onAction?.('retry', { clientKey: local.clientKey }));
     meta.append(state, retry);
@@ -236,7 +236,7 @@ function renderEditor(ctx, message, editing, conflict = null, editLimit = 0) {
   // A conflict: «Оставить их» drops the typed text, «Заменить своим» saves it
   // over the message as it is now; a deleted message can only be left.
   const cancelWord = conflict ? (conflict.deleted ? 'people.close' : 'people.keepTheirs') : 'people.cancel';
-  const cancel = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--link sf-button--on-surface sf-chat-person__edit-cancel', words(cancelWord), { type: 'button' });
+  const cancel = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--ghost sf-button--on-surface sf-chat-person__edit-cancel', words(cancelWord), { type: 'button' });
   cancel.addEventListener('click', () => ctx.onAction?.('edit-cancel', { message }));
   const save = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--default sf-button--primary sf-chat-person__edit-save', words(conflict ? 'people.replaceMine' : 'people.save'), { type: 'submit' });
   form.addEventListener('submit', (event) => {

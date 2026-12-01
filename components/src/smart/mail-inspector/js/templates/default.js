@@ -30,11 +30,19 @@ function renderText(context, field) {
                           @input=${onInput} @focusout=${onLeave}></sf-input>`;
 }
 
+// sf-dropdown names an option by its label; the host's {value, text} is read
+// as {value, label} (the option's text is a dated name in the Framework pair).
+const asOptions = (list) => (Array.isArray(list) ? list : []).map((option) => {
+    if (!option || typeof option !== "object") return option;
+    const {text, ...rest} = option;
+    return {...rest, label: option.label ?? text};
+});
+
 function renderSelect(context, field) {
     const {component} = context;
-    const options = Array.isArray(field.options) ? field.options : [];
+    const options = asOptions(field.options);
     // A value of nothing reads as the choice that means it.
-    const none = options.find((option) => option.value === "")?.text;
+    const none = options.find((option) => option.value === "")?.label;
     return html`<sf-dropdown class="sf-mail-inspector-field" mode="select" data-path=${field.path} label=${field.label || nothing}
                              value=${field.value ?? ""} placeholder=${field.placeholder || none || nothing} hint=${field.hint || nothing}
                              ?required=${field.required} ?disabled=${field.disabled} ?invalid=${Boolean(field.error)} error-message=${field.error || nothing}
@@ -63,7 +71,7 @@ function renderGroup(context, field) {
 function renderImage(context, field) {
     const {component} = context;
     const error = component.errorOf(field);
-    const choices = Array.isArray(field.choices) ? field.choices : [];
+    const choices = asOptions(field.choices);
     return html`<div class="sf-mail-inspector-image" data-path=${field.path}>
         <sf-input-image label=${field.label || nothing} aria-label=${field.label ? nothing : field.ariaLabel || nothing}
                         accept=${field.accept || nothing} empty-text=${field.emptyText || context.words.imageEmpty} hint=${field.hint || nothing}
@@ -93,11 +101,11 @@ function renderItem(context, field, item, index) {
         <div slot="item" class=${["sf-mail-inspector-item", isOpen ? "is-open" : "", item.problem ? "has-problem" : ""].filter(Boolean).join(" ")}
              data-sf-sortable-item=${`item-${index}`} data-item=${index} tabindex="-1">
             <div class="sf-mail-inspector-item-head" @contextmenu=${(event) => component.onItemContextMenu(field.path, index, event)}>
-                <span class="sf-mail-inspector-handle" data-sf-sortable-handle aria-hidden="true"><sf-icon icon="drag_indicator" size="1"></sf-icon></span>
+                <span class="sf-mail-inspector-handle" data-sf-sortable-handle aria-hidden="true"><sf-icon icon="drag_indicator" data-sf-icon-scale="ladder" size="1/3"></sf-icon></span>
                 <button type="button" class="sf-mail-inspector-toggle" aria-expanded=${isOpen ? "true" : "false"} aria-controls=${bodyId} data-toggle=${index}
                         @click=${() => component.itemToggle({path: field.path, index})}
                         @keydown=${(event) => component.onToggleKeydown(field.path, index, event)}>
-                    <sf-icon icon=${isOpen ? "expand_more" : "chevron_right"} size="1" aria-hidden="true"></sf-icon>
+                    <sf-icon icon=${isOpen ? "expand_more" : "chevron_right"} data-sf-icon-scale="ladder" size="1/3" aria-hidden="true"></sf-icon>
                     <span class="sf-mail-inspector-item-label">${label}</span>
                 </button>
                 <sf-button-icon class="sf-mail-inspector-item-more" appearance="ghost" scheme="on-surface" icon="more_horiz"
@@ -204,7 +212,7 @@ function renderHead(context) {
                 : nothing}
             ${context.heading
                 ? html`<div class="sf-mail-inspector-title-row">
-                    ${context.headingIcon ? html`<sf-icon icon=${context.headingIcon} size="2" aria-hidden="true"></sf-icon>` : nothing}
+                    ${context.headingIcon ? html`<sf-icon icon=${context.headingIcon} data-sf-icon-scale="ladder" size="1/2" aria-hidden="true"></sf-icon>` : nothing}
                     <h2 class="sf-mail-inspector-title">${context.heading}</h2>
                     ${context.actions.map((name) => html`<sf-button-icon class="sf-mail-inspector-action" appearance="ghost" scheme="on-surface" icon=${ICONS[name] || "more_horiz"}
                                                                           aria-label=${context.words[name] || name} title=${context.words[name] || name} data-action=${name}

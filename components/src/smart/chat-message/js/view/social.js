@@ -108,7 +108,7 @@ export function renderReplies(ctx, message, view = {}) {
   const count = Number(view.replies);
   if (!Number.isInteger(count) || count < 1) return null;
   const button = text(ctx, 'button', 'sf-chat-replies', ctx.words('thread.replies', {count}), {type: 'button'});
-  button.prepend(iconNode(ctx, 'forum', 'sf-chat-replies__icon', '1/2'));
+  button.prepend(iconNode(ctx, 'forum', 'sf-chat-replies__icon', '1/3'));
   button.addEventListener('click', () => ctx.onAction?.('thread', {id: message.id}));
   return button;
 }
@@ -256,7 +256,7 @@ export function renderDeleteAsk(ctx, message, conflict = null) {
   const row = element(ctx, 'div', 'sf-chat-person__ask', {role: 'group', 'aria-label': words('people.deleteAsk')});
   if (conflict) row.append(renderConflict(ctx, conflict));
   row.append(text(ctx, 'span', '', words('people.deleteAsk')));
-  const cancel = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--link sf-button--on-surface', words('people.cancel'), {type: 'button'});
+  const cancel = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--ghost sf-button--on-surface', words('people.cancel'), {type: 'button'});
   cancel.addEventListener('click', () => ctx.onAction?.('delete-cancel', {message}));
   const confirm = text(ctx, 'button', 'sf-button sf-button--size-1/2 sf-button--outline sf-button--error', words('people.delete'), {type: 'button'});
   confirm.addEventListener('click', () => ctx.onAction?.('delete', {message}));

@@ -23,7 +23,7 @@ const make = (doc, tag, className, attributes = {}) => {
     return element;
 };
 
-const icon = (doc, name, className = "") => make(doc, "sf-icon", className, {icon: name, size: "1", "aria-hidden": "true"});
+const icon = (doc, name, className = "") => make(doc, "sf-icon", className, {icon: name, "data-sf-icon-scale": "ladder", size: "1/3", "aria-hidden": "true"});
 
 /**
  * A field the person types in. `kind` is inline (the inline model through

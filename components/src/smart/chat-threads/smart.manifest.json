@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.chat-threads",
-  "version": "2.0.11",
+  "version": "2.0.12",
   "title": "Thread list",
   "summary": "A person's conversations, newest first: grouped by day, the open one marked, renamed in place, archived or acted on through the Framework's menu, with one Tab stop and the next page asked for at the end.",
   "kind": "composite",
@@ -1089,7 +1089,7 @@
       },
       {
         "path": "src/smart/chat-threads/js/templates/default.js",
-        "sha256": "5b518ae54b9648509ae41ae61559246524962e9451983fda2da03882a6d4c562"
+        "sha256": "861e0eeb3db04c6c49fdd798437ddbc014ad87ca9c73261e098c0d537793cebf"
       },
       {
         "path": "src/smart/chat-threads/js/templates/default.css",
@@ -1105,7 +1105,7 @@
       },
       {
         "path": "src/smart/chat-threads/component.json",
-        "sha256": "a734f9d5fc2333b85479d8b60a4b4ce103c60116b183cc0e623b397f0bcf8aff"
+        "sha256": "0b35d495408f819534dc66709165b95b6ad389c23cd4f79d7c78d97dd7905246"
       },
       {
         "path": "src/smart/chat-threads/aliases.json",

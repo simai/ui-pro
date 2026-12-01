@@ -749,7 +749,7 @@ class SfContentEditor extends ContentEditorElement {
             ? html`${items.map((entry, at) => html`
                 <div class="sf-content-editor-option" role="option" id=${`${this.slashId()}-${entry.id}`} aria-selected=${at === index ? "true" : "false"}
                      @pointerdown=${(event) => { event.preventDefault(); this.chooseSlash(at); }}>
-                    <sf-icon icon=${entry.icon} size="1" aria-hidden="true"></sf-icon>
+                    <sf-icon icon=${entry.icon} data-sf-icon-scale="ladder" size="1/3" aria-hidden="true"></sf-icon>
                     <span class="sf-content-editor-option-text">${this.sfWord(`type-${entry.id}`)}</span>
                     ${entry.hint ? html`<span class="sf-content-editor-option-hint">${entry.hint}</span>` : ""}
                 </div>`)}`
@@ -2012,7 +2012,7 @@ class SfContentEditor extends ContentEditorElement {
             const label = this.paramWord(item.key);
             if (item.kind === "toggle") return html`<sf-switch size="1/2" label=${label} ?checked=${value === true} data-param=${item.key}
                 @change=${(event) => this.writeParam(node.id, item, Boolean(event.target.checked ?? event.currentTarget.checked))}></sf-switch>`;
-            if (item.kind === "choice") return html`<sf-dropdown size="1/2" label=${label} data-param=${item.key} .options=${item.choices.map((choice) => ({value: String(choice), text: this.choiceWord(item.key, choice)}))} value=${String(value ?? "")}
+            if (item.kind === "choice") return html`<sf-dropdown size="1/2" label=${label} data-param=${item.key} .options=${item.choices.map((choice) => ({value: String(choice), label: this.choiceWord(item.key, choice)}))} value=${String(value ?? "")}
                 @change=${(event) => this.writeParam(node.id, item, String(event.detail?.value ?? event.currentTarget.value))}></sf-dropdown>`;
             const missing = item.key === "alt" && !String(value ?? "").trim();
             return html`<sf-input size="1/2" label=${label} data-param=${item.key} input-type="text" value=${value === undefined || value === null ? "" : String(value)}

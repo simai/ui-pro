@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor-content",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "title": "Content editor",
   "summary": "The content mode of the SIMAI page editor: a page typed as one flow over a Composition Document (structured-content). Enter and Backspace split and join blocks, Markdown at a line's start and / change a block's kind, the gutter's + and grip (in the margin, outside the text) add, move and open a block's menu, each menu at what opened it, a selection gets the inline bar, Esc chooses blocks, a paste becomes blocks through html@1, a table goes by Tab. A chosen block shows its quick choices over it and gives the rest to the host's panel (or a popover). A picture is dropped, pasted or picked on the page and kept by the host. The element saves nothing: it sends the new Document in change. Retired in favour of sf-editor, the one block editor (owner decision 2026-11-03, component sets item 13): kept unchanged until 2027-01-01, then removed from the package.",
   "kind": "smart",
@@ -545,7 +545,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor-content/index.js",
-        "sha256": "eb2cb048459aa93f5ddf0a73d003c1e95ff72bf8712ddba523b4ef6f48fbf1bb"
+        "sha256": "cd4e7c7d6920c52010a4d89f1349168bf64d8b13818c08069757a814c604779e"
       },
       {
         "path": "src/smart/editor-content/js/model.js",
@@ -561,7 +561,7 @@
       },
       {
         "path": "src/smart/editor-content/js/view.js",
-        "sha256": "3f648c03c93810e3f73af1bc72a7a196b69bb7407630840f0a7df8f970c9bb72"
+        "sha256": "3b9305fedba4b7e0c92843d0f0d9636f23eb3b8d5037322a7ab6c1316b66c7e5"
       },
       {
         "path": "src/smart/editor-content/js/templates/default.js",
@@ -581,7 +581,7 @@
       },
       {
         "path": "src/smart/editor-content/component.json",
-        "sha256": "b16dcafdef884d34a9100c25d695e3bb91770928dffbabac865a2fc2d9b4ed7d"
+        "sha256": "2c8055d887506863e1f03dec2cd3d26c8da52b404fef6f30d50b59ab54e9499f"
       },
       {
         "path": "src/smart/editor-content/lang/en.json",
