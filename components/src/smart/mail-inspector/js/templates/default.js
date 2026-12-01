@@ -14,14 +14,14 @@ function renderText(context, field) {
     const onLeave = () => component.onFieldLeave(field.path);
     const onInput = (event) => component.onFieldInput(field.path, event.currentTarget);
     if (field.kind === "multiline") {
-        return html`<sf-input-textarea class="sf-mail-inspector-field" size="1/2" auto-grow data-path=${field.path}
+        return html`<sf-input-textarea class="sf-mail-inspector-field" auto-grow data-path=${field.path}
                                  label=${field.label || nothing} aria-label=${field.ariaLabel || nothing}
                                  value=${component.valueAttribute(field)} placeholder=${field.placeholder || nothing} hint=${field.hint || nothing}
                                  inherited-value=${field.inheritedValue || nothing} ?required=${field.required} ?disabled=${field.disabled}
                                  ?invalid=${Boolean(error)} error-message=${error || nothing} data-draft=${component.isDraft(field) ? "true" : nothing}
                                  @input=${onInput} @focusout=${onLeave}></sf-input-textarea>`;
     }
-    return html`<sf-input class="sf-mail-inspector-field" size="1/2" data-path=${field.path}
+    return html`<sf-input class="sf-mail-inspector-field" data-path=${field.path}
                           label=${field.label || nothing} aria-label=${field.ariaLabel || nothing}
                           value=${component.valueAttribute(field)} placeholder=${field.placeholder || nothing} hint=${field.hint || nothing}
                           input-type=${field.kind === "link" ? "url" : nothing} inputmode=${field.inputmode || (field.kind === "number" ? "numeric" : nothing)}
@@ -35,7 +35,7 @@ function renderSelect(context, field) {
     const options = Array.isArray(field.options) ? field.options : [];
     // A value of nothing reads as the choice that means it.
     const none = options.find((option) => option.value === "")?.text;
-    return html`<sf-dropdown class="sf-mail-inspector-field" size="1/2" mode="select" data-path=${field.path} label=${field.label || nothing}
+    return html`<sf-dropdown class="sf-mail-inspector-field" mode="select" data-path=${field.path} label=${field.label || nothing}
                              value=${field.value ?? ""} placeholder=${field.placeholder || none || nothing} hint=${field.hint || nothing}
                              ?required=${field.required} ?disabled=${field.disabled} ?invalid=${Boolean(field.error)} error-message=${field.error || nothing}
                              .options=${options} @change=${(event) => component.onChoice(field.path, event)}></sf-dropdown>`;
@@ -43,7 +43,7 @@ function renderSelect(context, field) {
 
 function renderSwitch(context, field) {
     const {component} = context;
-    return html`<sf-switch class="sf-mail-inspector-field" size="1/2" data-path=${field.path} label=${field.label || nothing}
+    return html`<sf-switch class="sf-mail-inspector-field" data-path=${field.path} label=${field.label || nothing}
                            ?checked=${field.value === true} ?disabled=${field.disabled}
                            @change=${(event) => component.onSwitch(field.path, event.currentTarget)}></sf-switch>`;
 }
@@ -65,7 +65,7 @@ function renderImage(context, field) {
     const error = component.errorOf(field);
     const choices = Array.isArray(field.choices) ? field.choices : [];
     return html`<div class="sf-mail-inspector-image" data-path=${field.path}>
-        <sf-input-image size="1/2" label=${field.label || nothing} aria-label=${field.label ? nothing : field.ariaLabel || nothing}
+        <sf-input-image label=${field.label || nothing} aria-label=${field.label ? nothing : field.ariaLabel || nothing}
                         accept=${field.accept || nothing} empty-text=${field.emptyText || context.words.imageEmpty} hint=${field.hint || nothing}
                         value=${field.value ? JSON.stringify(field.value) : nothing} ?required=${field.required} ?disabled=${field.disabled}
                         ?invalid=${Boolean(error)} error-message=${error || nothing}
@@ -73,7 +73,7 @@ function renderImage(context, field) {
                         @sf-input-image-detach=${(event) => component.onDetach(field.path, event)}
                         @sf-input-image-rejected=${(event) => component.onRejected(field.path, event)}></sf-input-image>
         ${choices.length
-            ? html`<sf-dropdown class="sf-mail-inspector-choose" size="1/2" mode="select" data-choose=${field.path} label=${field.chooseLabel || nothing}
+            ? html`<sf-dropdown class="sf-mail-inspector-choose" mode="select" data-choose=${field.path} label=${field.chooseLabel || nothing}
                                 placeholder=${field.choosePlaceholder || nothing} value="" .options=${choices}
                                 @change=${(event) => component.onImageChoice(field.path, event)}></sf-dropdown>`
             : nothing}
@@ -100,7 +100,7 @@ function renderItem(context, field, item, index) {
                     <sf-icon icon=${isOpen ? "expand_more" : "chevron_right"} size="1" aria-hidden="true"></sf-icon>
                     <span class="sf-mail-inspector-item-label">${label}</span>
                 </button>
-                <sf-button-icon class="sf-mail-inspector-item-more" appearance="ghost" scheme="on-surface" size="1/2" icon="more_horiz"
+                <sf-button-icon class="sf-mail-inspector-item-more" appearance="ghost" scheme="on-surface" icon="more_horiz"
                                 aria-label=${actions} title=${actions} data-item-menu=${index}
                                 @click=${(event) => component.openItemMenu(field.path, index, event.currentTarget)}></sf-button-icon>
             </div>
@@ -119,7 +119,7 @@ function renderItems(context, field) {
                      @sf-sortable-move=${(event) => component.onSortableMove(field.path, event)}>
             ${repeat(items, (_, index) => index, (item, index) => renderItem(context, field, item, index))}
         </sf-sortable>
-        <sf-button class="sf-mail-inspector-add" appearance="ghost" scheme="on-surface" size="1/2" icon-start="add" text=${context.words.add}
+        <sf-button class="sf-mail-inspector-add" appearance="ghost" scheme="on-surface" icon-start="add" text=${context.words.add}
                    data-item-add=${field.path} ?disabled=${component.isFull(field)}
                    @click=${() => component.itemAdd({path: field.path})}></sf-button>
     </div>`;
@@ -156,7 +156,7 @@ function renderFields(context, fields) {
 function renderSection(context, section) {
     const {component} = context;
     return html`
-        <article class=${["sf-accordion", "sf-accordion--flush", "sf-accordion--size-1/2", section.isOpen ? "active" : ""].filter(Boolean).join(" ")}
+        <article class=${["sf-accordion", "sf-accordion--flush", section.isOpen ? "active" : ""].filter(Boolean).join(" ")}
                  data-sf-accordion-init="1" data-section=${section.key}>
             <h3 class="sf-accordion-heading">
                 <button class="sf-accordion-trigger" type="button" id=${section.triggerId} aria-expanded=${section.isOpen ? "true" : "false"} aria-controls=${section.panelId}
@@ -182,7 +182,7 @@ function renderForm(context) {
 // of tabs is a new sf-tabs (keyed in the caller).
 function renderTabs(context) {
     const {component} = context;
-    return html`<sf-tabs class="sf-mail-inspector-tabs" type="underline" size="1/2" aria-label=${context.heading || nothing}
+    return html`<sf-tabs class="sf-mail-inspector-tabs" type="underline" aria-label=${context.heading || nothing}
                          active-index=${context.tabIndex} items=${context.tabs.map((tab) => tab.label).join("|")}
                          @sf-tabs-change=${(event) => component.onTabChange(event)}>
         ${repeat(context.tabs, (tab) => tab.id, (tab, index) => html`
@@ -206,7 +206,7 @@ function renderHead(context) {
                 ? html`<div class="sf-mail-inspector-title-row">
                     ${context.headingIcon ? html`<sf-icon icon=${context.headingIcon} size="2" aria-hidden="true"></sf-icon>` : nothing}
                     <h2 class="sf-mail-inspector-title">${context.heading}</h2>
-                    ${context.actions.map((name) => html`<sf-button-icon class="sf-mail-inspector-action" appearance="ghost" scheme="on-surface" size="1/2" icon=${ICONS[name] || "more_horiz"}
+                    ${context.actions.map((name) => html`<sf-button-icon class="sf-mail-inspector-action" appearance="ghost" scheme="on-surface" icon=${ICONS[name] || "more_horiz"}
                                                                           aria-label=${context.words[name] || name} title=${context.words[name] || name} data-action=${name}
                                                                           @click=${() => component[name]?.()}></sf-button-icon>`)}
                 </div>`
@@ -221,7 +221,7 @@ function renderNotice(context) {
     return html`<div class="sf-mail-inspector-notice">
         <span class="sf-mail-inspector-notice-text">${notice.text}</span>
         ${notice.action
-            ? html`<sf-button appearance="outline" size="1/2" text=${notice.action} data-notice-action @click=${() => component.sfEmit("notice-action", {})}></sf-button>`
+            ? html`<sf-button appearance="outline" text=${notice.action} data-notice-action @click=${() => component.sfEmit("notice-action", {})}></sf-button>`
             : nothing}
     </div>`;
 }
@@ -239,7 +239,7 @@ export function renderMailInspectorTemplate(context) {
             ${renderNotice(context)}
             ${keyed(`${context.formKey}\n${context.tabsKey}`, context.tabs.length ? renderTabs(context) : renderForm(context))}
             <span class="sf-mail-inspector-said sr-only" role="status">${context.said}</span>
-            <sf-menu-context class="sf-mail-inspector-menu" popup size="1/2" aria-label=${context.words.itemMenu}
+            <sf-menu-context class="sf-mail-inspector-menu" popup aria-label=${context.words.itemMenu}
                              @sf-menu-context-select=${(event) => {
                                  event.stopPropagation();
                                  component.onMenuSelect(event.detail);
