@@ -693,7 +693,10 @@ try {
     await new Promise((done) => setTimeout(done, 600));
     uploadView.editGroup('only', 'files');
     await new Promise((done) => setTimeout(done, 400));
-    const zone = uploadView.querySelector('[data-field="document"] sf-file-upload');
+    // Since the pair ui-a2bff293ba2a (field renderers 1.32.0, GB23 F2) the file
+    // field adds on its own list (sf-file-preview rows, an adding row and one
+    // file input); before it the adding half was an sf-file-upload zone.
+    const zone = uploadView.querySelector('[data-field="document"] .sf-file-preview-list, [data-field="document"] sf-file-upload');
     const beforeUpload = uploadAsks.length;
     if (zone) {
       const input = zone.querySelector('input[type="file"]');
@@ -1762,7 +1765,7 @@ try {
     const files = measured.upload ?? {};
     if (!files.zone) {
       note({case: 'a file field has an upload zone when the host can take files',
-        got: files, expected: 'sf-file-upload rendered'});
+        got: files, expected: 'the adding list (or an sf-file-upload zone) with its file input rendered'});
     }
     if (files.asked?.length !== 2 || !files.asked.every((ask) => ask.isFile)) {
       note({case: 'each chosen file is handed to the host as a File',
