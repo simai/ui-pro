@@ -21,9 +21,11 @@
 // `page`) is loaded at 1440, 768 and 390 px, light and dark. Each page is
 // drawn, then every closed popup trigger it shows (aria-haspopup /
 // aria-expanded="false", tabs) is clicked for real and closed again, so what a
-// component writes only when opened is drawn too. The page's
-// SF.deprecations.list() must be empty but for the records ALLOWED names
-// below, each with its owner and reason, printed on every run; for a failure
+// component writes only when opened is drawn too. What each sf-dropdown was
+// given as options is kept as given (the element normalises a list at once),
+// so an option text record is laid at the door of the element that wrote it.
+// The page's SF.deprecations.list() must be empty but for the records ALLOWED
+// names below, each with its owner and reason, printed on every run; for a failure
 // the report names the legacy record and the package elements that hold the
 // element it was noted for. The console must be free of page errors.
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
@@ -76,9 +78,11 @@ const ALLOWED = [
     id: 'segmented-folds-into-option-text',
     owner: 'SIMAI Framework (sf-segmented foldedOptions)',
     why: 'a folded sf-segmented (C47) gives its sf-dropdown options with text, the name its own pair dates (2026-11-18); the package passes items with label',
+    // Only when every sf-dropdown on the page that was given an option text
+    // sits in a sf-segmented (its fold), and there is one.
     applies: ({note, writers}) => note.component === 'sf-dropdown' && note.attribute === 'options' && note.from === 'text'
-      && writers.some((one) => one.what.endsWith('options[].text'))
-      && writers.filter((one) => one.what.endsWith('options[].text')).every((one) => one.inSegmented),
+      && writers.some((one) => one.what === 'sf-dropdown options[].text')
+      && writers.filter((one) => one.what === 'sf-dropdown options[].text').every((one) => one.inSegmented),
   },
   {
     // tests/view-folders-frozen.contract.test.mjs: src/smart/view, view-table and
@@ -142,18 +146,58 @@ const READ = (packageTags) => {
     const parent = icon.parentElement;
     writers.push({what: `sf-icon size="${size}"`, icon: icon.getAttribute('icon'), at: parent ? `${parent.localName}.${[...parent.classList].join('.')}` : '', owners: owners(icon)});
   }
-  for (const dropdown of document.querySelectorAll('sf-dropdown, sf-select')) {
-    const options = dropdown.options ?? dropdown.getProp?.('options');
-    if (Array.isArray(options) && options.some((option) => option && option.label == null && option.text != null)) {
-      let inSegmented = false;
-      for (let node = dropdown; node; node = node.parentElement || node.getRootNode?.()?.host || null) {
-        if (node.localName === 'sf-segmented') { inSegmented = true; break; }
-      }
-      writers.push({what: `${dropdown.localName} options[].text`, at: `${dropdown.localName}.${[...dropdown.classList].join('.')}`, owners: owners(dropdown), inSegmented});
+  // The sf-dropdowns given an option with text and no label (as given: the
+  // property, or the options attribute), and whether a sf-segmented holds them.
+  const parse = (value) => {
+    if (typeof value === 'string') { try { return JSON.parse(value); } catch { return null; } }
+    return value;
+  };
+  for (const dropdown of document.querySelectorAll('sf-dropdown')) {
+    const given = [parse(globalThis.__sfRawOptions?.get(dropdown)), parse(dropdown.getAttribute('options'))];
+    if (!given.some((list) => Array.isArray(list) && list.some((option) => option && typeof option === 'object' && option.label == null && option.text != null))) continue;
+    let inSegmented = false;
+    for (let node = dropdown.parentElement || dropdown.getRootNode?.()?.host; node; node = node.parentElement || node.getRootNode?.()?.host || null) {
+      if (node.localName === 'sf-segmented') { inSegmented = true; break; }
     }
+    writers.push({what: 'sf-dropdown options[].text', at: `sf-dropdown.${[...dropdown.classList].join('.')}`, owners: owners(dropdown), inSegmented});
   }
   return {list, writers};
 };
+
+// Before any page code: what each sf-dropdown was given as its options, as
+// given (the element normalises a list on the spot, and its list then always
+// says text), so an option text record is told apart by the element that got
+// it. Set before the element is defined, a property lands on the plain
+// element (HTMLElement.prototype here); after, on its class (wrapped when
+// customElements.define names sf-dropdown).
+const RAW_OPTIONS = `(() => {
+  const raw = new WeakMap();
+  Object.defineProperty(window, '__sfRawOptions', {value: raw});
+  Object.defineProperty(HTMLElement.prototype, 'options', {
+    configurable: true,
+    get() { return undefined; },
+    set(value) {
+      if (this.localName === 'sf-dropdown') raw.set(this, value);
+      Object.defineProperty(this, 'options', {value, writable: true, configurable: true, enumerable: true});
+    },
+  });
+  const define = customElements.define.bind(customElements);
+  customElements.define = (name, constructor, options) => {
+    if (name === 'sf-dropdown') {
+      let proto = constructor.prototype;
+      let found = null;
+      while (proto && !found) { found = Object.getOwnPropertyDescriptor(proto, 'options'); if (!found) proto = Object.getPrototypeOf(proto); }
+      if (found && found.set) {
+        Object.defineProperty(constructor.prototype, 'options', {
+          configurable: true,
+          get() { return found.get ? found.get.call(this) : undefined; },
+          set(value) { raw.set(this, value); found.set.call(this, value); },
+        });
+      }
+    }
+    return define(name, constructor, options);
+  };
+})();`;
 
 // Every closed popup trigger and tab the page shows, clicked for real and
 // closed again (Escape), at most 16 per page.
@@ -189,6 +233,7 @@ async function visit({component, id, html, example, waitFor, probePage = false})
       pages.set(path, withTheme(html, theme));
       const context = await browser.newContext({viewport: {width, height}, reducedMotion: 'reduce', timezoneId: 'Europe/Moscow'});
       const page = await context.newPage();
+      await page.addInitScript(RAW_OPTIONS);
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       const entry = {component: component.tag, page: id, width, theme};
@@ -241,7 +286,7 @@ try {
       const probe = JSON.parse(readFileSync(probeFile, 'utf8'));
       const html = probePage(`${component.folder}/probe`, probe);
       if (html) {
-        const tags = PACKAGE_TAGS.filter((tag) => html.includes(`<${tag}`));
+        const tags = PACKAGE_TAGS.filter((tag) => new RegExp(`<${tag}[\\s>]`, 'u').test(html));
         await visit({component, id: `${component.folder}/probe`, html, example: null, waitFor: tags.length ? tags : [component.tag], probePage: true});
       }
     }
