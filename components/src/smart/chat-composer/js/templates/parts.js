@@ -7,7 +7,7 @@ import {html, nothing} from "lit";
 // markup with the same classes, so a page styled for one reads the same.
 
 // The icon step that sits in a button of each step: 16 in 32, 20 in 40.
-const ICON_IN_BUTTON = {"1/3": "1", "1/2": "1", "1": "2", "2": "2", "3": "3"};
+const ICON_IN_BUTTON = {"1/3": "1/3", "1/2": "1/3", "1": "1/2", "2": "1/2", "3": "1"};
 
 /**
  * A Framework icon button: one native button, a decorative Smart sf-icon, a
@@ -33,7 +33,7 @@ export function iconButton({
             ?disabled=${disabled}
             ?hidden=${hidden}
             @click=${onClick ?? nothing}
-    ><sf-icon icon=${icon} size=${ICON_IN_BUTTON[size] || "1"} aria-hidden="true"></sf-icon></button>`;
+    ><sf-icon icon=${icon} data-sf-icon-scale="ladder" size=${ICON_IN_BUTTON[size] || "1/3"} aria-hidden="true"></sf-icon></button>`;
 }
 
 /** Where a chip stands: refused, still uploading, or ready. */
@@ -57,7 +57,7 @@ export function renderAttachment(file, {words, removable = false, onRemove = nul
     const percent = Math.round((file.progress || 0) * 100);
     const meta = state === "uploading" ? words.uploading(percent) : (file.error || size);
     return html`<div class="sf-chat-attachment sf-chat-attachment--${state}" role="group" aria-label=${words.file(name, size)}>
-        <span class="sf-chat-attachment__icon" aria-hidden="true"><sf-icon icon=${state === "error" ? "error" : "description"} size="2" aria-hidden="true"></sf-icon></span>
+        <span class="sf-chat-attachment__icon" aria-hidden="true"><sf-icon icon=${state === "error" ? "error" : "description"} data-sf-icon-scale="ladder" size="1/2" aria-hidden="true"></sf-icon></span>
         <span class="sf-chat-attachment__body">
             <span class="sf-chat-attachment__name" title=${name}>${name}</span>
             <span class="sf-chat-attachment__meta" title=${file.error || nothing} role=${file.error ? "alert" : nothing}>${meta}</span>

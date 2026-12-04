@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.mail-letters",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "title": "Emails",
   "summary": "Every letter a person has in SIMAI Email Editor: a search by name, an order, and what each row offers -- «Открыть» and, under ⋯, a copy, a rename and a delete. The moment and the block count are worded in the page's language. The element holds no letter and stores nothing; it says what the person chose.",
   "kind": "smart",
@@ -420,7 +420,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/mail-letters/index.js",
-        "sha256": "b800d4c22abb97ae816d7d2578354923520358fe9d814d2bc46dc32a5a8cefa6"
+        "sha256": "d246247612bcca2c8004be292fc287b0726a9cceffa01246c4d1aaee9e342f32"
       },
       {
         "path": "src/smart/mail-letters/js/templates/default.js",
@@ -440,7 +440,7 @@
       },
       {
         "path": "src/smart/mail-letters/component.json",
-        "sha256": "e8b2bf735b0015d5adf6d19e6938d1c43e50b8ff1380778ab3158cdc7808348d"
+        "sha256": "3dd29e30bb29f613acce8def8eadd618e7b4da10f7e4b81ba443f08587e53e78"
       },
       {
         "path": "src/smart/mail-letters/lang/en.json",

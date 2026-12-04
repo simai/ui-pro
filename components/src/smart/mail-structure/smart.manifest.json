@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.mail-structure",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "title": "Letter structure",
   "summary": "The structure of a letter in SIMAI Email Editor: the letter's settings, one row per block, and a way to add a block. A row chooses, moves, copies and removes its block; a point between rows asks for a new block there; the header and the footer stay pinned. The element holds no letter and changes none; it says what the person asked for.",
   "kind": "smart",
@@ -444,7 +444,7 @@
       },
       {
         "path": "src/smart/mail-structure/js/templates/default.js",
-        "sha256": "105695997d4ef4ce72e4227abec8a0d292b733a8bb5d5f649df3063cfa7855a3"
+        "sha256": "50911006f6fb33fdf8ecc07740208d6d0948c47b5aa78593381b0beb5ede7376"
       },
       {
         "path": "src/smart/mail-structure/js/templates/default.css",
@@ -460,7 +460,7 @@
       },
       {
         "path": "src/smart/mail-structure/component.json",
-        "sha256": "83fc9163f9ba2f257e2b4bb18da7069a11d6e1278b61c8a1cc16b029a843ed8f"
+        "sha256": "a0714c75774c515333507f09bf6074c6ca2a007079710a1fe43dc8131894f6bd"
       },
       {
         "path": "src/smart/mail-structure/lang/en.json",

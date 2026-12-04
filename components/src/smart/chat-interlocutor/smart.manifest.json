@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.chat-interlocutor",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "title": "Chat interlocutor",
   "summary": "Who the conversation is with: the server's interlocutors in the Framework's context menu, the current one checked, and a choice of another reported for the host to start a new conversation with. One interlocutor is a name, not a choice.",
   "kind": "smart",
@@ -351,7 +351,7 @@
       },
       {
         "path": "src/smart/chat-interlocutor/js/templates/default.js",
-        "sha256": "052f1f09c793c5ee5e1314d6ec8699824acfceade82607fcba98b568c3aa0b91"
+        "sha256": "bcea7f7099169309391540826627f055830d346553b7950c26db37f4be144793"
       },
       {
         "path": "src/smart/chat-interlocutor/js/templates/default.css",
@@ -367,7 +367,7 @@
       },
       {
         "path": "src/smart/chat-interlocutor/component.json",
-        "sha256": "26ffd7ee053471db2f86860ee32ae6e9547dfa2fbcc83548a4d824ddd6c7b357"
+        "sha256": "40b6e636cdf46298fe190816f7499187a66f7c4330b38b67e7b7cdcd514528d2"
       },
       {
         "path": "src/smart/chat-interlocutor/aliases.json",

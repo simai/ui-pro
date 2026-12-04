@@ -765,8 +765,8 @@
         }
       },
       "first-paint": {
-        "max-bytes": 23000,
-        "why": "A whole window between people: the list, the conversation with its authors and runs, a tombstone and the field, printed with the host's data; no times, so the print does not depend on the reader's time zone."
+        "max-bytes": 23500,
+        "why": "A whole window between people: the list, the conversation with its authors and runs, a tombstone and the field, printed with the host's data; no times, so the print does not depend on the reader's time zone. 23500 since 1.17.2: its icons carry data-sf-icon-scale=\"ladder\" (23079 bytes over ui-a2bff293ba2a)."
       }
     }
   ],

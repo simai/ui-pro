@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.mail-inspector",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "title": "Letter inspector",
   "summary": "The right panel of SIMAI Email Editor as a form drawn from data: a heading with its actions, the path of levels, tabs, accordion sections and every field the editor has. The host passes the form in the person's language, including each field's value, error, hint and placeholder; the element says what the person did and changes nothing. Typed text the host did not take survives a redraw, and a redraw never moves the focus or the caret out of the field being typed in.",
   "kind": "smart",
@@ -175,7 +175,7 @@
         },
         "options": {
           "type": "array",
-          "description": "select: [{value, text}]. A value of '' is the choice of nothing."
+          "description": "select: [{value, label}] ({value, text} is read as its label). A value of '' is the choice of nothing."
         },
         "rows": {
           "type": "array",
@@ -191,7 +191,7 @@
         },
         "choices": {
           "type": "array",
-          "description": "image: [{value, text}], images to choose again; the choice is a change."
+          "description": "image: [{value, label}] ({value, text} is read as its label), images to choose again; the choice is a change."
         },
         "chooseLabel": {
           "type": "string",
@@ -869,7 +869,7 @@
       },
       {
         "path": "src/smart/mail-inspector/js/templates/default.js",
-        "sha256": "d03e6b9bd1b65f0f83801586b8376909e4424e1702e78f476396ce96c79948e6"
+        "sha256": "c857e8f641a9896747bce2a492ffc12ef009841deadebc7b5c9ae3365e7c7686"
       },
       {
         "path": "src/smart/mail-inspector/js/templates/default.css",
@@ -881,11 +881,11 @@
       },
       {
         "path": "src/smart/mail-inspector/docs.md",
-        "sha256": "8473f7fa36b80df3de882a036bae8177b33281cf4fece390ea779c7baa9aa398"
+        "sha256": "fe2d3f0e55b4f93e5bed45e97f11488c0a2ccea006f30ec87d05f337bb5dab79"
       },
       {
         "path": "src/smart/mail-inspector/component.json",
-        "sha256": "04f81c17ddd9556750d512f4aa889af1a0915cb685bfeed8cfe6ea6fed901676"
+        "sha256": "06438f80595eb6f85798bc1ad915b624cb637e1c14fee044bef4c9d07b91ae20"
       },
       {
         "path": "src/smart/mail-inspector/lang/en.json",

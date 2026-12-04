@@ -140,7 +140,11 @@ class SfChatMessage extends ChatMessageElement {
             icon(name, {size = ""} = {}) {
                 const icon = documentRef.createElement("sf-icon");
                 icon.setAttribute("icon", name);
-                if (size) icon.setAttribute("size", size);
+                // A size is a ladder name: the old icon scale is dated (journal value-icon-size-ladder).
+                if (size) {
+                    icon.setAttribute("data-sf-icon-scale", "ladder");
+                    icon.setAttribute("size", size);
+                }
                 icon.setAttribute("aria-hidden", "true");
                 return icon;
             },
@@ -181,7 +185,8 @@ class SfChatMessage extends ChatMessageElement {
                     sign.setAttribute("aria-hidden", "true");
                     const glyph = documentRef.createElement("sf-icon");
                     glyph.setAttribute("icon", icon);
-                    glyph.setAttribute("size", "1");
+                    glyph.setAttribute("data-sf-icon-scale", "ladder");
+                    glyph.setAttribute("size", "1/3");
                     glyph.setAttribute("aria-hidden", "true");
                     sign.append(glyph);
                     return sign;

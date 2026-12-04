@@ -54,7 +54,7 @@ export class FilesView {
     entry.setAttribute('aria-controls', id);
     const label = doc.createElement('span');
     label.textContent = this.words('files.entry');
-    entry.append(iconNode(ctx, 'folder_open', '', '2'), label);
+    entry.append(iconNode(ctx, 'folder_open', '', '1/2'), label);
     entry.addEventListener('click', () => this.win.openFiles());
 
     const root = doc.createElement('section');
@@ -197,7 +197,7 @@ export class FilesView {
     const icon = doc.createElement('span');
     icon.className = 'chat-files__icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.append(iconNode(ctx, 'description', '', '2'));
+    icon.append(iconNode(ctx, 'description', '', '1/2'));
     const text = doc.createElement('div');
     text.className = 'chat-files__text';
     const name = doc.createElement('span');
@@ -213,7 +213,7 @@ export class FilesView {
     if (file.saved_to_base) {
       const saved = doc.createElement('span');
       saved.className = 'chat-files__saved';
-      saved.append(iconNode(ctx, 'library_add_check', '', '1'), doc.createTextNode(words('files.saved')));
+      saved.append(iconNode(ctx, 'library_add_check', '', '1/3'), doc.createTextNode(words('files.saved')));
       meta.append(saved);
     }
     text.append(name, meta);
@@ -244,7 +244,7 @@ export class FilesView {
       const label = doc.createElement('span');
       label.className = 'sf-button-text-container';
       label.textContent = words('files.download');
-      download.append(iconNode(ctx, 'download', '', '1'), label);
+      download.append(iconNode(ctx, 'download', '', '1/3'), label);
       actions.append(download);
     }
     const remove = textButton(ctx, { label: words('files.delete'), appearance: 'ghost', scheme: 'on-surface', icon: 'delete', className: 'chat-files__delete' });

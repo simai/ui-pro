@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.chat-composer",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "title": "Chat composer",
   "summary": "Where a question is written and files are added: Enter sends, Shift+Enter breaks the line, an IME composition is never cut short, the send button becomes «stop waiting» while an answer is awaited, and files are only reported for the host to upload; their chips come back as files.",
   "kind": "smart",
@@ -570,7 +570,7 @@
       },
       {
         "path": "src/smart/chat-composer/js/templates/parts.js",
-        "sha256": "3312ffa0b5322cda95dab9551236552bc95e3ee247d9bdaacf7cbb9eddd65ef8"
+        "sha256": "528f367475fe07dfd21a635f3fd098ebd7c2bee0b75b2f539eee5d65003880b9"
       },
       {
         "path": "src/smart/chat-composer/js/templates/default.css",
@@ -586,7 +586,7 @@
       },
       {
         "path": "src/smart/chat-composer/component.json",
-        "sha256": "b5bb045ef961ebe4a2d58680a5c3701e82212e0cf30976e97152ff41fca4578d"
+        "sha256": "3996f50ae8ff27106e1fe1734fa230b49e3bb3dc8a7af2edbcfe247d25b19dab"
       },
       {
         "path": "src/smart/chat-composer/aliases.json",

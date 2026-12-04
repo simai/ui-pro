@@ -85,7 +85,8 @@ export function text(ctx, tag, className, value, attributes) {
   return node;
 }
 
-// size: the Framework icon step; meta lines take '1/2', controls their own.
+// size: the icon's ladder name (data-sf-icon-scale="ladder": 1/3, 1/2, 1 draw 16, 20, 24);
+// the old icon scale is dated (Framework journal value-icon-size-ladder).
 export function iconNode(ctx, name, className = '', size = '') {
   const node = ctx.icon(name, { size });
   if (className && node.classList) node.classList.add(...className.split(' '));
@@ -93,8 +94,9 @@ export function iconNode(ctx, name, className = '', size = '') {
   return node;
 }
 
-// The icon step that sits in a button of each step (SPEC §3): 16 in 32, 20 in 40.
-const ICON_IN_BUTTON = { '1/3': '1', '1/2': '1', 1: '2', 2: '2', 3: '3' };
+// The icon step that sits in a button of each step (SPEC §3): 16 in 32, 20 in 40,
+// as ladder names.
+const ICON_IN_BUTTON = { '1/3': '1/3', '1/2': '1/3', 1: '1/2', 2: '1/2', 3: '1' };
 
 /** A Framework icon button: one native button, a decorative icon, a required name. */
 export function iconButton(ctx, { icon, label, appearance = 'ghost', scheme = 'on-surface', size = '1/2', pressed, className = '' }) {
@@ -104,7 +106,7 @@ export function iconButton(ctx, { icon, label, appearance = 'ghost', scheme = 'o
     `sf-icon-button--${appearance}`, `sf-icon-button--${scheme}`, 'flex', 'items-cross-center', 'content-main-center', className,
   ].filter(Boolean).join(' '), { type: 'button', 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? null : String(pressed) });
   if (pressed) button.classList.add('active');
-  button.append(iconNode(ctx, icon, '', ICON_IN_BUTTON[size] || '1'));
+  button.append(iconNode(ctx, icon, '', ICON_IN_BUTTON[size] || '1/3'));
   return button;
 }
 
@@ -114,7 +116,7 @@ export function textButton(ctx, { label, appearance = 'default', scheme = 'prima
     'sf-button', `sf-button--size-${size}`, `sf-button--${appearance}`, `sf-button--${scheme}`,
     'flex', 'items-cross-center', 'content-main-center', className,
   ].filter(Boolean).join(' '), { type: 'button' });
-  if (icon) button.append(iconNode(ctx, icon, '', '1'));
+  if (icon) button.append(iconNode(ctx, icon, '', '1/3'));
   button.append(text(ctx, 'span', 'sf-button-text-container', label));
   return button;
 }
@@ -220,7 +222,7 @@ export function renderMarkup(ctx, html, { sources = [], idPrefix = 'chat', onFoo
   for (const link of root.querySelectorAll('a')) {
     if (/^\s*(Изображение|Image):/i.test(link.textContent)) {
       link.classList.add('sf-chat-markup__image');
-      link.prepend(iconNode(ctx, 'image', 'sf-chat-markup__image-icon', '1'));
+      link.prepend(iconNode(ctx, 'image', 'sf-chat-markup__image-icon', '1/3'));
     }
   }
   // Adjacent text joins first, so a footnote finds the word it follows.
@@ -276,7 +278,7 @@ export function renderSources(ctx, sources, { idPrefix = 'chat', open: startOpen
   const toggle = element(ctx, 'button', 'sf-chat-chip sf-chat-chip--sources', { type: 'button', 'aria-expanded': String(Boolean(startOpen)), 'aria-controls': listId });
   toggle.setAttribute('aria-label', ctx.words('sources.chip', { count: sources.length }));
   toggle.append(
-    iconNode(ctx, 'library_books', '', '1'),
+    iconNode(ctx, 'library_books', '', '1/3'),
     text(ctx, 'span', 'sf-chat-chip__label', ctx.words('sources.title', { count: '' }).replace(/\s*\(\)\s*$/, '')),
     text(ctx, 'span', '', String(sources.length)),
   );
@@ -482,9 +484,9 @@ export function renderSteps(ctx, message, { idPrefix = 'chat', open } = {}) {
   const toggle = element(ctx, 'button', 'sf-chat-steps__toggle', { type: 'button', 'aria-expanded': String(startOpen), 'aria-controls': listId });
   const mark = pending
     ? element(ctx, 'span', 'sf-chat-steps__spinner', { 'aria-hidden': 'true' })
-    : iconNode(ctx, STEP_ICON[state], 'sf-chat-steps__mark', '1');
+    : iconNode(ctx, STEP_ICON[state], 'sf-chat-steps__mark', '1/3');
   const label = element(ctx, 'span', 'sf-chat-steps__line');
-  toggle.append(mark, label, iconNode(ctx, 'expand_more', 'sf-chat-steps__chevron', '1'));
+  toggle.append(mark, label, iconNode(ctx, 'expand_more', 'sf-chat-steps__chevron', '1/3'));
 
   // The running one last: the list reads as what was done, then what is done now.
   const ordered = [...steps.filter((one) => one.state !== 'running'), ...steps.filter((one) => one.state === 'running')];
@@ -495,7 +497,7 @@ export function renderSteps(ctx, message, { idPrefix = 'chat', open } = {}) {
     item.append(
       step.state === 'running'
         ? element(ctx, 'span', 'sf-chat-steps__spinner', { 'aria-hidden': 'true' })
-        : iconNode(ctx, STEP_ICON[step.state], 'sf-chat-steps__state', '1'),
+        : iconNode(ctx, STEP_ICON[step.state], 'sf-chat-steps__state', '1/3'),
       text(ctx, 'span', 'sf-chat-steps__label', step.label),
       text(ctx, 'span', 'sf-chat-offscreen', `, ${ctx.words(`steps.state.${step.state}`)}`),
     );
@@ -588,7 +590,7 @@ export function renderDeliverables(ctx, message, idPrefix = 'chat') {
     const nameId = `${idPrefix}-file-${index}`;
     const card = element(ctx, 'li', 'sf-chat-deliverable', { 'data-id': file.id });
     const icon = element(ctx, 'span', 'sf-chat-deliverable__icon', { 'aria-hidden': 'true' });
-    icon.append(iconNode(ctx, fileIcon(file), '', '2'));
+    icon.append(iconNode(ctx, fileIcon(file), '', '1/2'));
     const body = element(ctx, 'span', 'sf-chat-deliverable__body');
     const extension = /\.([a-z0-9]{1,5})$/iu.exec(file.name)?.[1]?.toUpperCase() || '';
     const meta = [file.bytes == null ? '' : formatBytes(file.bytes, ctx.words, ctx.locale), extension].filter(Boolean).join(' · ');
@@ -606,7 +608,7 @@ export function renderDeliverables(ctx, message, idPrefix = 'chat') {
       const link = element(ctx, 'a', 'sf-button sf-button--size-1/2 sf-button--outline sf-button--primary flex items-cross-center content-main-center sf-chat-deliverable__download', {
         href: file.href, download: file.name, 'aria-describedby': nameId,
       });
-      link.append(iconNode(ctx, 'download', '', '1'), text(ctx, 'span', 'sf-button-text-container', ctx.words('files.download')));
+      link.append(iconNode(ctx, 'download', '', '1/3'), text(ctx, 'span', 'sf-button-text-container', ctx.words('files.download')));
       link.addEventListener('click', (event) => checkFirst(ctx, event, link, () => {
         card.classList.add('sf-chat-deliverable--gone');
         actions.replaceChildren();
@@ -649,7 +651,7 @@ export function renderDocument(ctx, message, block, idPrefix = 'chat') {
   });
   const row = element(ctx, 'div', 'sf-chat-document__row');
   const icon = element(ctx, 'span', 'sf-chat-document__icon', { 'aria-hidden': 'true' });
-  icon.append(iconNode(ctx, 'description', '', '2'));
+  icon.append(iconNode(ctx, 'description', '', '1/2'));
   const body = element(ctx, 'span', 'sf-chat-document__body');
   body.append(
     text(ctx, 'span', 'sf-chat-document__name', doc.title || ctx.words('document.untitled'), { id: nameId, title: doc.title || null }),
@@ -669,7 +671,7 @@ export function renderDocument(ctx, message, block, idPrefix = 'chat') {
     const link = element(ctx, 'a', 'sf-button sf-button--size-1/2 sf-button--outline sf-button--primary flex items-cross-center content-main-center sf-chat-document__download', {
       href: one.href, download: '', 'aria-describedby': nameId, 'data-format': one.format,
     });
-    link.append(iconNode(ctx, 'download', '', '1'), text(ctx, 'span', 'sf-button-text-container', one.label));
+    link.append(iconNode(ctx, 'download', '', '1/3'), text(ctx, 'span', 'sf-button-text-container', one.label));
     actions.append(link);
   }
   row.append(icon, body);
@@ -693,7 +695,7 @@ export function renderDocument(ctx, message, block, idPrefix = 'chat') {
     const list = element(ctx, 'ul', 'sf-chat-document__checks');
     for (const check of doc.checks) {
       const item = element(ctx, 'li', `sf-chat-document__check sf-chat-document__check--${check.level}`);
-      item.append(iconNode(ctx, check.level === 'error' ? 'error' : 'warning', 'sf-chat-document__check-icon', '1'), text(ctx, 'span', '', check.message));
+      item.append(iconNode(ctx, check.level === 'error' ? 'error' : 'warning', 'sf-chat-document__check-icon', '1/3'), text(ctx, 'span', '', check.message));
       list.append(item);
     }
     root.append(list);
@@ -744,7 +746,7 @@ function renderUser(ctx, message, view = {}) {
   if (note) {
     root.classList.add('sf-chat-message--note');
     const line = element(ctx, 'p', 'sf-chat-message__note');
-    line.append(iconNode(ctx, note.icon, 'sf-chat-message__note-icon', '1'), text(ctx, 'span', '', ctx.words(note.key, { code: view.code || '' })));
+    line.append(iconNode(ctx, note.icon, 'sf-chat-message__note-icon', '1/3'), text(ctx, 'span', '', ctx.words(note.key, { code: view.code || '' })));
     root.append(line);
     return root;
   }
@@ -764,7 +766,7 @@ function renderNotice(ctx, kind, value, action, more = '') {
   const line = text(ctx, 'p', 'sf-chat-notice__text', value);
   // A second, quieter line of the same notice (when a limit renews).
   if (more) line.append(text(ctx, 'span', 'sf-chat-notice__more', more));
-  notice.append(iconNode(ctx, NOTICE_ICON[kind] || 'info', 'sf-chat-notice__icon', '1'), line);
+  notice.append(iconNode(ctx, NOTICE_ICON[kind] || 'info', 'sf-chat-notice__icon', '1/3'), line);
   if (action) {
     const button = text(ctx, 'button', 'sf-chat-notice__action', ctx.words(action.label), { type: 'button' });
     button.addEventListener('click', action.run);
@@ -788,7 +790,7 @@ function renderSpeaker(ctx, message) {
   const head = element(ctx, 'div', 'sf-chat-message__head');
   const sign = element(ctx, 'span', 'sf-chat-person__avatar', {'aria-hidden': 'true'});
   if (ctx.avatar) sign.append(ctx.avatar({icon: SPEAKER_ICON[kind]}));
-  else sign.append(iconNode(ctx, SPEAKER_ICON[kind], '', '1'));
+  else sign.append(iconNode(ctx, SPEAKER_ICON[kind], '', '1/3'));
   head.append(sign);
   const line = element(ctx, 'p', 'sf-chat-message__who');
   const name = String(message.speaker?.name ?? '');
@@ -920,7 +922,7 @@ export function renderMessage(ctx, message, view = {}) {
   // A document deleted keeps its place, as a person's message does.
   if (documentOf && message.is_deleted === true) {
     const tomb = element(ctx, 'p', 'sf-chat-person__bubble sf-chat-person__bubble--tomb');
-    tomb.append(iconNode(ctx, 'block', 'sf-chat-person__tomb-icon', '1'), text(ctx, 'span', '', ctx.words('people.deleted')));
+    tomb.append(iconNode(ctx, 'block', 'sf-chat-person__tomb-icon', '1/3'), text(ctx, 'span', '', ctx.words('people.deleted')));
     body.append(tomb);
     return root;
   }
@@ -940,7 +942,7 @@ export function renderMessage(ctx, message, view = {}) {
     }
     // Stop belongs to the message, where the host allows it (can_stop).
     if (documentOf && view.canStop) {
-      const stop = textButton(ctx, {label: ctx.words('action.stop'), appearance: 'link', scheme: 'primary', size: '1/2', icon: 'stop', className: 'sf-chat-message__stop'});
+      const stop = textButton(ctx, {label: ctx.words('action.stop'), appearance: 'ghost', scheme: 'primary', size: '1/2', icon: 'stop', className: 'sf-chat-message__stop'});
       stop.addEventListener('click', () => ctx.onAction?.('stop', {id: message.id}));
       body.append(stop);
     }
@@ -1004,7 +1006,7 @@ export function renderMessage(ctx, message, view = {}) {
     const memory = element(ctx, 'ul', 'sf-chat-memory', { 'aria-label': ctx.words('memory.label') });
     for (const notice of message.notices) {
       const item = element(ctx, 'li', 'sf-chat-memory__item');
-      item.append(iconNode(ctx, 'bookmark', 'sf-chat-memory__icon', '1'), text(ctx, 'span', '', notice));
+      item.append(iconNode(ctx, 'bookmark', 'sf-chat-memory__icon', '1/3'), text(ctx, 'span', '', notice));
       memory.append(item);
     }
     body.append(memory);
@@ -1186,7 +1188,7 @@ export function renderBrief(ctx, message, brief, view = {}, idPrefix = 'chat') {
         // A record: the option as it was offered, the one taken marked.
         const chosen = given[index] === option.label;
         const chip = element(ctx, 'span', `sf-chat-chip sf-chat-chip--choice sf-chat-brief__chip${chosen ? ' sf-chat-chip--chosen' : ''}`);
-        if (chosen) chip.append(iconNode(ctx, 'check', '', '1'));
+        if (chosen) chip.append(iconNode(ctx, 'check', '', '1/3'));
         chip.append(text(ctx, 'span', '', option.label));
         if (chosen) chip.append(text(ctx, 'span', 'sf-chat-offscreen', `, ${ctx.words('brief.answered')}`));
         row.append(chip);
@@ -1295,7 +1297,7 @@ function renderBriefCard(ctx, root, card, { live, answer, send, idPrefix }) {
     root.append(actions);
   } else if (answer === card.confirm) {
     const done = element(ctx, 'p', 'sf-chat-brief__confirmed');
-    done.append(iconNode(ctx, 'check_circle', '', '1'), text(ctx, 'span', '', ctx.words('brief.confirmed')));
+    done.append(iconNode(ctx, 'check_circle', '', '1/3'), text(ctx, 'span', '', ctx.words('brief.confirmed')));
     root.append(done);
   }
 }
@@ -1347,7 +1349,7 @@ export function renderFeedbackReason(ctx, message, rating, idPrefix = 'chat') {
   const actions = element(ctx, 'div', 'sf-chat-reason__actions');
   const sendButton = textButton(ctx, { label: ctx.words('feedback.send'), scheme: 'primary', size: '1/2' });
   sendButton.addEventListener('click', send);
-  const skipButton = textButton(ctx, { label: ctx.words('feedback.skip'), appearance: 'link', scheme: 'primary', size: '1/2' });
+  const skipButton = textButton(ctx, { label: ctx.words('feedback.skip'), appearance: 'ghost', scheme: 'primary', size: '1/2' });
   skipButton.addEventListener('click', skip);
   actions.append(sendButton, skipButton);
   root.append(choices, field, actions);
@@ -1356,7 +1358,7 @@ export function renderFeedbackReason(ctx, message, rating, idPrefix = 'chat') {
 
 function renderCheck(ctx, kind, label) {
   const node = element(ctx, 'p', `sf-chat-check sf-chat-check--${kind}`);
-  node.append(iconNode(ctx, 'info', 'sf-chat-check__icon', '1'), text(ctx, 'span', '', label));
+  node.append(iconNode(ctx, 'info', 'sf-chat-check__icon', '1/3'), text(ctx, 'span', '', label));
   return node;
 }
 
@@ -1369,7 +1371,7 @@ function renderActions(ctx, message, view, features, sources) {
   if (message.verification === 'verified') {
     const checked = element(ctx, 'span', 'sf-chat-chip sf-chat-chip--verified');
     // The full meaning is read out; the eye gets the short word (Q-24).
-    checked.append(iconNode(ctx, 'verified', '', '1'), text(ctx, 'span', '', ctx.words('verification.verifiedShort')), text(ctx, 'span', 'sf-chat-offscreen', ctx.words('verification.verifiedTail')));
+    checked.append(iconNode(ctx, 'verified', '', '1/3'), text(ctx, 'span', '', ctx.words('verification.verifiedShort')), text(ctx, 'span', 'sf-chat-offscreen', ctx.words('verification.verifiedTail')));
     checked.title = ctx.words('verification.verified');
     actions.append(checked);
   }

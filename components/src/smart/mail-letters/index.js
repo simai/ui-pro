@@ -230,8 +230,8 @@ class SfMailLetters extends MailLettersElement {
             searchLabel: this.sfWord("search-label"),
             orderLabel: this.sfWord("order-label"),
             orderOptions: [
-                {value: "changed", text: this.sfWord("order-changed-text")},
-                {value: "title", text: this.sfWord("order-title-text")},
+                {value: "changed", label: this.sfWord("order-changed-text")},
+                {value: "title", label: this.sfWord("order-title-text")},
             ],
             openLabel: this.sfWord("open-text"),
             createLabel: this.sfWord("create-text"),

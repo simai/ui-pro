@@ -592,7 +592,11 @@ class SfChatWindow extends ChatWindowElement {
                 icon(name, {size = ""} = {}) {
                     const icon = documentRef.createElement("sf-icon");
                     icon.setAttribute("icon", name);
-                    if (size) icon.setAttribute("size", size);
+                    // A size is a ladder name: the old icon scale is dated (journal value-icon-size-ladder).
+                    if (size) {
+                        icon.setAttribute("data-sf-icon-scale", "ladder");
+                        icon.setAttribute("size", size);
+                    }
                     icon.setAttribute("aria-hidden", "true");
                     return icon;
                 },
@@ -700,7 +704,7 @@ class SfChatWindow extends ChatWindowElement {
         // message being discussed.
         const threadBar = element("div", "chat-shell__thread-bar");
         threadBar.hidden = true;
-        const threadBack = textButton(this.ctx, {label: words("thread.back"), appearance: "link", scheme: "primary", icon: "arrow_back", className: "chat-shell__thread-back"});
+        const threadBack = textButton(this.ctx, {label: words("thread.back"), appearance: "ghost", scheme: "primary", icon: "arrow_back", className: "chat-shell__thread-back"});
         const threadRoot = element("blockquote", "chat-shell__thread-root");
         threadBar.append(threadBack, threadRoot);
         const list = element("sf-list-feed", "chat-shell__list");
@@ -749,7 +753,7 @@ class SfChatWindow extends ChatWindowElement {
         label.textContent = words("threads.search");
         const row = element("span", "sf-input-field items-cross-center transition flex");
         const icon = element("span", "sf-input-left flex");
-        icon.append(this.ctx.icon("search", {size: "1"}));
+        icon.append(this.ctx.icon("search", {size: "1/3"}));
         const input = element("input", "chat-shell__search-input", {
             type: "search", maxlength: "100", autocomplete: "off", enterkeyhint: "search", placeholder: words("threads.searchPlaceholder"),
         });
@@ -810,7 +814,7 @@ class SfChatWindow extends ChatWindowElement {
         label.textContent = words("find.label");
         const row = element("span", "sf-input-field items-cross-center transition flex");
         const icon = element("span", "sf-input-left flex");
-        icon.append(this.ctx.icon("search", {size: "1"}));
+        icon.append(this.ctx.icon("search", {size: "1/3"}));
         const input = element("input", "chat-shell__find-input", {
             type: "search", maxlength: "100", autocomplete: "off", enterkeyhint: "search", placeholder: words("find.placeholder"),
         });
@@ -1447,7 +1451,7 @@ class SfChatWindow extends ChatWindowElement {
             const actions = doc.createElement("span");
             actions.className = "chat-shell__queued-actions";
             const button = (word, className, run) => {
-                const one = textButton(this.ctx, {label: this.words(word), appearance: "link", scheme: "primary", className: `chat-shell__queued-${className}`});
+                const one = textButton(this.ctx, {label: this.words(word), appearance: "ghost", scheme: "primary", className: `chat-shell__queued-${className}`});
                 one.setAttribute("aria-describedby", textId);
                 one.addEventListener("click", run);
                 actions.append(one);
@@ -2445,7 +2449,7 @@ class SfChatWindow extends ChatWindowElement {
         if (archived) {
             const text = this.ownerDocument.createElement("span");
             text.textContent = this.words("threads.archivedOpen");
-            const button = textButton(this.ctx, {label: this.words("threads.restore"), appearance: "link", scheme: "primary", className: "chat-shell__status-action"});
+            const button = textButton(this.ctx, {label: this.words("threads.restore"), appearance: "ghost", scheme: "primary", className: "chat-shell__status-action"});
             const id = conversation.id;
             button.addEventListener("click", () => this.archive(id, false));
             archivedNote.append(text, button);
@@ -3605,7 +3609,7 @@ class SfChatWindow extends ChatWindowElement {
         text.textContent = message;
         statusLine.append(text);
         if (action) {
-            const button = textButton(this.ctx, {label: action.label, appearance: "link", scheme: "primary", className: "chat-shell__status-action"});
+            const button = textButton(this.ctx, {label: action.label, appearance: "ghost", scheme: "primary", className: "chat-shell__status-action"});
             button.addEventListener("click", () => {
                 this.notify("");
                 action.run();

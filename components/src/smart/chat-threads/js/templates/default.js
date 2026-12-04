@@ -14,7 +14,7 @@ import "./default.css";
 
 const command = (icon, label, action, onClick, hidden = false) => html`
     <button type="button" class="sf-thread-list__command" data-action=${action} ?hidden=${hidden} @click=${onClick}>
-        <sf-icon icon=${icon} size="2" aria-hidden="true"></sf-icon>
+        <sf-icon icon=${icon} data-sf-icon-scale="ladder" size="1/2" aria-hidden="true"></sf-icon>
         <span>${label}</span>
     </button>
 `;
