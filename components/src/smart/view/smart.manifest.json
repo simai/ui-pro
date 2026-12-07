@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.39.1",
+  "version": "1.47.1",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -169,7 +169,8 @@
           "1.13.0",
           "1.14.0",
           "1.15.0",
-          "1.16.0"
+          "1.16.0",
+          "1.17.0"
         ]
       }
     }
@@ -1647,6 +1648,13 @@
         "changes": [
           "version 1.39.1 (2026-11-25): a patch (no visible change), over SIMAI Framework ui-3963bfe39302 (group build 18; ui-source 96234dd71, core.runtime 1.68.0, core.styles 1.24.0): smart.manifest.json is written again by the pair's generate-component-files, which names the release that carries a manifest by the release pair marker (compatibility.runtime_pair, forty zeros; manifest schema 2.6.0) instead of a fixed pair revision. Code, settings, values, events and markup are unchanged. 1.39.1 is above 1.39.0 (simai/ui-view round/view-r18), the highest on any origin branch. The view set's own changes after this copy are not in it; ui-pro drops the copy once the View release takes its place (D31)."
         ]
+      },
+      {
+        "from": "1.39.1",
+        "to": "1.47.1",
+        "changes": [
+          "Accepts simai.dataview-port 1.17.0 (SIMAI Framework group build 27 (ui-source integration/gb27, feat/ports-reason 7772a3611; owner decision C460)) beside 1.0.0..1.16.0; accept only, code unchanged but the list of editions. The edition only adds, and every addition is optional: a confirmation may ask a reason (data.confirm.reason; the view sends reason beside confirm), the refusals reason_required and reason_invalid, and record.open may carry picture and picture_src (C443). A host that sends none of them is drawn and written exactly as on 1.16.0. This copy does not draw the reason field: it shows the confirmation, raises the write again with confirm and no reason, as the edition allows when the field is left empty; a host that requires a reason refuses reason_required, the refusal is shown and nothing is written -- the View set's sf-view draws the field. It never sends picture or picture_src, so a record opens as before. The contract it is checked against stays 1.15.0. 1.47.1 is above 1.47.0 (simai/ui-view main, view-ace1f218e26f), the highest on any origin branch. Nothing to change for a host."
+        ]
       }
     ]
   },
@@ -1656,7 +1664,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "eece03b20f93126c07a8d6287cce2abd0fd09cdeafb0064a94ff6cb3fe3a1438"
+        "sha256": "2abda7d6e64f4216ba0f9028b06fc5bd2f515174129f76bcc5e68cca27f676f0"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
