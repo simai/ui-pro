@@ -204,6 +204,26 @@ Framework core starts:
 window.SF_BOOT_CONFIG = {packages: {pro: {base: '/assets/ui-pro/smart'}}};
 ```
 
+### The package's tags
+
+`contracts/component-tags.v1.json` lists every `sf-*` tag the package ships,
+one entry per tag (its version, `loaded_by`, its rule, and the former tags
+with `alias_of`, `since` and `remove_after`), in the format of the
+Framework's own `core/contracts/component-tags.v1.json`, which names this
+package under `elsewhere`. It is written by ui-source's
+`scripts/generate-component-tags.mjs`, run from the overlay over the pinned
+revision (so it needs a pin at ui-source cc540c024, pair ui-a3ed606b08dc, or
+later), and narrowed to the package by `scripts/component-tags.mjs`:
+
+```bash
+npm run component-tags          # write it
+npm run check:component-tags    # exit 1 when it is stale or a package tag has no entry
+```
+
+`tests/pro-component-tags.contract.test.mjs` runs the same check in the suite.
+ui-builder lays only `smart/` today, so the release tar does not carry the
+file yet.
+
 ### The package's name
 
 The package is `pro`. Until 2027-01-01 its former name `larena` still works,

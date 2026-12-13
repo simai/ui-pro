@@ -6,6 +6,8 @@
   "license": "PolyForm-Small-Business-1.0.0 OR PolyForm-Noncommercial-1.0.0 OR LicenseRef-SIMAI-Commercial",
   "author": "Rim Zabarov",
   "scripts": {
+    "component-tags": "node scripts/component-tags.mjs --write",
+    "check:component-tags": "node scripts/component-tags.mjs --check",
     "overlay": "node scripts/overlay.mjs",
     "test": "node scripts/test.mjs",
     "test:browser": "node scripts/run-browser-probes.mjs"
