@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.47.1",
+  "version": "1.47.2",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -218,12 +218,12 @@
       "port-record": {
         "type": "string",
         "default": "",
-        "description": "The record the embedding composite is showing, sent with the host-port request."
+        "description": "The record the embedding composite is showing, sent with the host-port request; written again on a connected list, the list drops its port and asks for one again (1.47.2)."
       },
       "port-group": {
         "type": "string",
         "default": "",
-        "description": "The group inside that composite this list stands in, sent with the host-port request."
+        "description": "The group inside that composite this list stands in, sent with the host-port request; written again on a connected list, the list drops its port and asks for one again (1.47.2)."
       },
       "size": {
         "type": "string",
@@ -1655,6 +1655,13 @@
         "changes": [
           "Accepts simai.dataview-port 1.17.0 (SIMAI Framework group build 27 (ui-source integration/gb27, feat/ports-reason 7772a3611; owner decision C460)) beside 1.0.0..1.16.0; accept only, code unchanged but the list of editions. The edition only adds, and every addition is optional: a confirmation may ask a reason (data.confirm.reason; the view sends reason beside confirm), the refusals reason_required and reason_invalid, and record.open may carry picture and picture_src (C443). A host that sends none of them is drawn and written exactly as on 1.16.0. This copy does not draw the reason field: it shows the confirmation, raises the write again with confirm and no reason, as the edition allows when the field is left empty; a host that requires a reason refuses reason_required, the refusal is shown and nothing is written -- the View set's sf-view draws the field. It never sends picture or picture_src, so a record opens as before. The contract it is checked against stays 1.15.0. 1.47.1 is above 1.47.0 (simai/ui-view main, view-ace1f218e26f), the highest on any origin branch. Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.47.1",
+        "to": "1.47.2",
+        "changes": [
+          "The record card tabs fix of the View set (View 1.27.0, view-5440809a1c9b; sf-view 1.51.1 there), ported to this copy: index.js PORT_CONTEXT (port-owner, port-record, port-group) observed; attributeChangedCallback calls _askPortAgain on a connected list (not while it upgrades: _controller is set in connectedCallback): epoch + 1, hostPort null, _portRequested false, the query back to the first page without search, sort or filters, loading, _requestHostPort. A list whose port-owner, port-record or port-group is written again while it stands in the page drops the port it was given, ignores the answers still on the way and raises sf-host-port-request again with the new context; before, it went on listing the old group through the old port, and «Показать все» (list.open) went to the old group (Larena, record card tabs). This copy keeps no history entry, so the View set's port:<owner>:<record>:<group> history key has nothing to port. Nothing to change for a host."
+        ]
       }
     ]
   },
@@ -1664,7 +1671,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "2abda7d6e64f4216ba0f9028b06fc5bd2f515174129f76bcc5e68cca27f676f0"
+        "sha256": "bc8a54421b2edac88bf8b8230b25af2067b37f794b2a3c4c6836b1878c21935a"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

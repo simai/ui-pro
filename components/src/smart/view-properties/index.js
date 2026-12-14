@@ -1254,7 +1254,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     static get observedAttributes() {
-        return [...(super.observedAttributes ?? []), "record-id", "hidden", "open", "full"];
+        return [...(super.observedAttributes ?? []), "record-id", "hidden", "open", "full", "section"];
     }
 
     attributeChangedCallback(name, previous, next) {
@@ -1266,6 +1266,34 @@ class SfPropertyView extends PropertyViewElement {
         // connected» while the element upgraded, before it asked for a port.
         if (name === "record-id" && this.hostPort) this.load("record-id-changed");
         if (name === "hidden" || name === "open" || name === "full") this.syncPanelOpen();
+        // The section a host opens the card on, written after it drew: the
+        // card turns to it when the record has it (and says nothing back:
+        // the host chose it).
+        if (name === "section" && next && next !== this.selectedSection && this.sections?.some?.((part) => String(part.key) === next)) {
+            // On the phone the sections are a list, each its own screen: the
+            // card opens the section's screen, not the list above it.
+            if (this.wide) this.selectSection(next, {quiet: true});
+            else this.openPhoneSection(next, {quiet: true});
+        }
+    }
+
+    // The section the host asks the card to open on (attribute section):
+    // the one the person was on when they left the record, so Back and a
+    // return from «Показать все» land on the same tab (Larena, record card
+    // tabs; the host keeps it from sf-view-properties-section). View 1.27.0,
+    // sf-view-properties 1.39.0.
+    get requestedSection() {
+        const key = this.getAttribute("section");
+        return key && this.sections.some((section) => String(section.key) === key) ? key : null;
+    }
+
+    // The person turned to another section (a tab, the section column, the
+    // phone's list): the host may keep it, to open the card on it again
+    // (attribute section). Not said for the section the card opens on, nor
+    // for one the host chose.
+    _sectionChanged(previous) {
+        if (this.selectedSection === previous || this.selectedSection === null) return;
+        this.sfEmit("section", {section: this.selectedSection, record_id: this.recordId || null});
     }
 
     onConnected() {
@@ -1846,13 +1874,26 @@ class SfPropertyView extends PropertyViewElement {
         this.layerDraft = this.configuring ? this._layerCopy(this.viewTarget) : null;
         this.entryErrors = new Map();
         const known = this.sections.some((section) => String(section.key) === this.selectedSection);
-        // The section the answered group is in, when the panel had none chosen.
-        const answered = byGroup && answer.group !== undefined && answer.group !== null
-            ? this.sections.find((section) => (section.groups ?? []).some((group) => String(group.key) === String(answer.group)))
-            : null;
+        // The section the answered group is in, when the panel had none
+        // chosen: the answer's section (port group.load answer_data.section),
+        // else the one holding the group it carries.
+        const answered = !byGroup ? null
+            : (answer.section !== undefined && answer.section !== null
+                ? this.sections.find((section) => String(section.key) === String(answer.section)) : null)
+            ?? (answer.group !== undefined && answer.group !== null
+                ? this.sections.find((section) => (section.groups ?? []).some((group) => String(group.key) === String(answer.group)))
+                : null);
+        // The section the host asks to open on (attribute section) wins over
+        // the answered one: the first group.load asks group null, so the host
+        // answers its default group and not the tab the person left.
+        const requested = known ? null : this.requestedSection;
         if (!known) {
-            this.selectedSection = answered ? String(answered.key)
-                : this.sections.length ? String(this.sections[0].key) : null;
+            this.selectedSection = requested ?? (answered ? String(answered.key)
+                : this.sections.length ? String(this.sections[0].key) : null);
+            // On the phone (the sections as a list, each its own screen, as
+            // the View set's levels) the card opens the requested section's
+            // screen itself, not the list of sections above it.
+            if (requested && !this.wide) this.phoneSection = requested;
         }
         this._setState("ready");
         if (byGroup) this._readShownGroups("started");
@@ -2164,11 +2205,11 @@ class SfPropertyView extends PropertyViewElement {
     // The phone's two screens. Opening a section also selects it, so leaving the
     // phone arrangement lands on the section the person was last reading rather
     // than on the first one.
-    openPhoneSection(key) {
+    openPhoneSection(key, {quiet = false} = {}) {
         const name = String(key);
         if (!this.sections.some((section) => String(section.key) === name)) return false;
         this.phoneSection = name;
-        this.selectSection(name);
+        this.selectSection(name, {quiet});
         this.requestComponentUpdate("phone-section");
         return true;
     }
@@ -2185,12 +2226,14 @@ class SfPropertyView extends PropertyViewElement {
         return current ? String(current.label ?? current.key) : "";
     }
 
-    selectSection(key) {
+    selectSection(key, {quiet = false} = {}) {
+        const previous = this.selectedSection;
         this.selectedSection = String(key);
         this.requestComponentUpdate("section");
         // A section that starts reads the groups it has not read at this
         // revision (port 1.15.0, group-load).
         this._readShownGroups("started");
+        if (!quiet) this._sectionChanged(previous);
         return this;
     }
 

@@ -62,7 +62,7 @@
     {
       "tag": "sf-data-view",
       "package": "pro",
-      "version": "1.47.1",
+      "version": "1.47.2",
       "loaded_by": "loader",
       "rule": "cl-view",
       "id": "smart.view",
@@ -129,7 +129,7 @@
     {
       "tag": "sf-property-view",
       "package": "pro",
-      "version": "1.37.1",
+      "version": "1.37.2",
       "loaded_by": "loader",
       "rule": "cl-view-properties",
       "id": "smart.view-properties",
@@ -162,7 +162,7 @@
     {
       "tag": "sf-view",
       "package": "pro",
-      "version": "1.47.1",
+      "version": "1.47.2",
       "loaded_by": "loader",
       "rule": "cl-view",
       "id": "smart.view"
@@ -170,7 +170,7 @@
     {
       "tag": "sf-view-properties",
       "package": "pro",
-      "version": "1.37.1",
+      "version": "1.37.2",
       "loaded_by": "loader",
       "rule": "cl-view-properties",
       "id": "smart.view-properties"

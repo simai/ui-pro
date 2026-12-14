@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.37.1",
+  "version": "1.37.2",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -130,6 +130,7 @@
         "personal-layer-text",
         "rare-text",
         "record-id",
+        "section",
         "remove-field-text",
         "remove-group-text",
         "remove-section-text",
@@ -188,7 +189,8 @@
         "sf-view-properties-cancel",
         "sf-view-properties-state",
         "sf-view-properties-address-copy",
-        "sf-view-properties-favourite"
+        "sf-view-properties-favourite",
+        "sf-view-properties-section"
       ],
       "persistence": {
         "settings_key_prop": null,
@@ -468,6 +470,11 @@
         "type": "string",
         "default": "",
         "description": "Which object to read. Changing it re-reads through the port; the component keeps nothing from the previous one."
+      },
+      "section": {
+        "type": "string",
+        "default": "",
+        "description": "The section the card opens on, by its key: the one the person was on when they left the record (the host keeps it from sf-view-properties-section), so Back and a return from «Показать все» land on the same tab. Read when the record is read, before the section a group.load answers; written later, the card turns to it. A key the record does not have is ignored."
       },
       "remove-field-text": {
         "type": "string",
@@ -1247,6 +1254,23 @@
       },
       "canonical": true
     },
+    "sf-view-properties-section": {
+      "summary": "The person turned to another section (a tab, the section column, the phone's list of sections): {section, record_id}. A host keeps it to open the card on it again (attribute section). Not raised for the section the card opens on, nor for one the host wrote.",
+      "payload": {
+        "type": "object",
+        "required": [
+          "section",
+          "record_id"
+        ],
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "record_id": {}
+        },
+        "additionalProperties": true
+      }
+    },
     "sf-property-view-delete-record": {
       "summary": "The person asked for the record to be deleted; the host decides whether to ask first and whether to delete at all.",
       "payload": {
@@ -1704,6 +1728,13 @@
         "changes": [
           "Accepts simai.property-view-port 1.23.0 (SIMAI Framework group build 27 (ui-source integration/gb27, feat/ports-reason 7772a3611; owner decision C460)) beside 1.0.0..1.22.1; accept only, code unchanged but the list of editions. The edition only adds, and every addition is optional: the capability change-reason (change_reason on a record answer, reason on group.save, record.save and record.delete, the refusals reason_required and reason_invalid), a confirmation asked before record.delete and a reason asked at a save's confirmation (confirm.reason), reason, reason_sealed and revision on a history event with the reasons of record.history, and the field keys maxSize and defaultCurrency, which the Framework's field renderers read. A host that announces and sends none of them is drawn and saved exactly as on 1.22.1. This copy does not draw the reason field and never sends reason, as a card without the capability; it never asks record.history. A host that requires a reason, or asks to confirm a delete, refuses: nothing is written or deleted and what was typed is kept. A whole-record save shows the host's message beside Save; a group save refused reason_required shows nothing; a delete the host asks to confirm, or refuses for a missing reason, shows nothing and the card stays open -- the View set's sf-view-properties draws the field and the delete confirmation. The contract it is checked against stays 1.18.0. 1.37.1 is above 1.37.0 (simai/ui-view round/view-r32-larena), the highest on any origin branch. Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.37.1",
+        "to": "1.37.2",
+        "changes": [
+          "The record card tabs fix of the View set (View 1.27.0, view-5440809a1c9b; sf-view-properties 1.39.0 there, ui-view ec4c4df6..5c30b922), ported to this copy: (1) js/templates/default.js renderRelatedList wraps the related group's sf-view in lit keyed(`${recordId}:${groupKey}`), so each record and group is its own element and asks for its own port; before, switching «Лицензии» -> «Сайты» showed the licences in «Сайты» and «Показать все» opened the licences (Larena, update-server cabinet). (2) index.js: the attribute section (observed; requestedSection) chooses the section in load() before the answered one, and a later write turns to it quietly (selectSection quiet); load() reads group.load answer_data.section before the section of the answered group; _sectionChanged sends sf-view-properties-section {section, record_id} from selectSection when the person turns to another section (a tab, the section column, the phone's list), not for the section the card opens on, nor for one the host wrote; on the phone (this copy's list of sections, each its own screen, as the View set's levels) the requested section opens its own screen (openPhoneSection quiet). This copy has no feed, page address or levels arrangement, so the View set's parts for those have nothing to port. 1.37.2 is a new number above this copy's 1.37.1 and not the View set's 1.38.0 or 1.39.0, which carry changes this copy does not have. Nothing to change for a host; a host may keep the section and write it back."
+        ]
       }
     ]
   },
@@ -1713,11 +1744,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "60acafd19cb4d6801405c2332879dc082862e69c0e70d525f57e4a1eb9ef775b"
+        "sha256": "91a9150490165a3fc4322e4a8b753557a5969ba4d9d8ab95459a18e29e8a069e"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "2fde9b80676d0cf0533d422f59308168207db9a7421d6b18ce4e776a8d1bbbc8"
+        "sha256": "ce5db8f12cad3358c4908b64d5e9a4ea2d6846003585cd63055ddeed9bedf047"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1765,7 +1796,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "374d6cfe1659f327e6fe1b113c61fb27a41154955a95ed30905edb7738ac0a39"
+        "sha256": "1de55d4e1f6cda4b85cfe6908ea318668c19045af2b97e28853795c9994a5715"
       }
     ],
     "generated_runtime": []
