@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.chat-window",
-  "version": "1.17.2",
+  "version": "1.17.3",
   "title": "Chat window",
   "summary": "A whole chat window on the host port simai.chat-port 1.0.0: the conversations (archive, paging, search, pinning), the open conversation with its messages, proposals, ratings and task briefs, the field with its files and the questions queued while an answer is awaited, the search within the conversation, whom one talks to, and «Мои файлы». It never talks to a server: the host gives the data and answers each intent, through the port or the settle action.",
   "kind": "smart",
@@ -2793,7 +2793,7 @@
       },
       {
         "path": "src/smart/chat-window/component.json",
-        "sha256": "b1d3345010e522a485e47cf25491038f8ea9c8b64e63911b15ab838fc97ea835"
+        "sha256": "bacd0cfd03c618bf0105cd7550a4ed6f5d6f4bc06c917e4f9ab08081a5479755"
       },
       {
         "path": "src/smart/chat-window/aliases.json",

@@ -19,7 +19,7 @@ test('DF-10: «Мои файлы» make sf-progress-bar when a quota comes, not 
   assert.ok(build.length > 0 && usage.length > 0, 'build() and drawUsage() are found');
   assert.doesNotMatch(build, /sf-progress-bar/u, 'the closed view holds no undefined tag');
   assert.match(usage, /createElement\('sf-progress-bar'\)/u);
-  assert.equal(json('chat-window/component.json').version, '1.17.2');
+  assert.equal(json('chat-window/component.json').version, '1.17.3');
 });
 
 // DF-12 (sf-editor names its keys through the sf-kbd helper, C04) left with the

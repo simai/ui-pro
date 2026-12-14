@@ -935,7 +935,7 @@
       },
       {
         "path": "src/smart/message-log/component.json",
-        "sha256": "2c914db2c379d2d3f138446c8178886d3728dbb0dd3717a2b117f1d7f57fd46e"
+        "sha256": "8aa058c72ed6b96ea569e094ec8e47153a6ae6a6ec8f1785380da540de8a0302"
       },
       {
         "path": "src/smart/message-log/aliases.json",
