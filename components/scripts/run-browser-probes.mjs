@@ -17,10 +17,11 @@
 // made by scripts/test.mjs or here when absent), so their fixtures and imports
 // resolve as they did in ui-source.
 import {execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {PACKAGE_COMPONENTS, PACKAGE_ROOT, materializeOverlay} from './overlay.mjs';
 import {linkOverlayPlaywright} from './playwright-local.mjs';
+import {stagePackageSmart} from './probe-output.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--overlay');
@@ -45,12 +46,9 @@ const combined = join(overlay, '.probe-output');
 rmSync(combined, {force: true, recursive: true});
 mkdirSync(join(combined, 'smart'), {recursive: true});
 for (const product of ['core', 'component', 'utility']) symlinkSync(join(free, product), join(combined, product));
-cpSync(join(free, 'smart', 'smart'), join(combined, 'smart', 'smart'), {recursive: true});
-for (const entry of readdirSync(join(built, 'smart'))) {
-  const destination = join(combined, 'smart', 'smart', entry);
-  if (existsSync(destination)) throw new Error(`the package output would replace the free smart/${entry}`);
-  cpSync(join(built, 'smart', entry), destination, {recursive: true});
-}
+// A private copy, links followed (scripts/probe-output.mjs): never a write
+// through a link into the free output or the shared tree it may point at.
+stagePackageSmart({stagingRoot: combined, freeSmart: join(free, 'smart', 'smart'), packageSmart: join(built, 'smart'), destination: join(combined, 'smart', 'smart')});
 const roots = {
   output: combined,
   smart: join(combined, 'smart', 'smart'),

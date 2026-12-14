@@ -159,6 +159,12 @@ A component on standard `simai.smart-component` 1.3.8 holds its contract in
 ui-source's one manifest probe runner, on a page that declares the package. The
 free output may be a product output root or the `distr` of the ui distribution.
 
+Both probe runners lay the package beside the free components in a private
+`smart/smart` of their own (`scripts/probe-output.mjs`). Every symbolic link in
+the free output is followed and copied as bytes, a staging folder that is itself
+a link is refused, and a link left in the staged tree is an error: a free output
+linked into the shared `../ui` checkout is read, never written.
+
 `scripts/overlay.mjs` looks for ui-source beside the ui-pro checkout, or at
 `UI_SOURCE_ROOT`, or wherever `--ui-source` says.
 
