@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, relative, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -104,6 +104,42 @@ test('probe staging refuses a package folder that would replace a free one', () 
     write(join(built, 'smart', 'field', 'field.js'), 'export const pro = "field";\n');
     assert.throws(() => stagePackageSmart({stagingRoot: staging, freeSmart: join(free, 'smart', 'smart'), packageSmart: join(built, 'smart'), destination: join(staging, 'smart', 'smart')}),
       /would replace the free smart\/field/u);
+  } finally {
+    rmSync(base, {force: true, recursive: true});
+  }
+});
+
+for (const [label, outside] of [
+  ['a sibling whose name starts with the root\'s (/a/b vs /a/bc)', (staging) => `${staging}-x`],
+  ['a folder above the root', (staging) => join(staging, '..', 'elsewhere')],
+  ['the root itself', (staging) => staging],
+]) {
+  test(`probe staging refuses a destination outside its own root: ${label}`, () => {
+    const {base, free, built, staging} = fixture('smart/smart');
+    try {
+      const root = outside(staging);
+      const destination = root === staging ? staging : join(root, 'smart', 'smart');
+      // A file where the refused destination is: it must survive (no rmSync there).
+      write(join(destination, 'keep.txt'), 'keep\n');
+      assert.throws(() => stagePackageSmart({stagingRoot: staging, freeSmart: join(free, 'smart', 'smart'), packageSmart: join(built, 'smart'), destination}),
+        /writes only inside/u);
+      assert.equal(readFileSync(join(destination, 'keep.txt'), 'utf8'), 'keep\n', 'the refused destination is not touched');
+      assert.ok(!existsSync(join(destination, 'mail-structure')), 'nothing staged there');
+    } finally {
+      rmSync(base, {force: true, recursive: true});
+    }
+  });
+}
+
+test('probe staging fails when a copy step leaves a link behind (the final guard)', () => {
+  const {base, shared, free, built, staging} = fixture('smart/smart/button');
+  try {
+    const before = snapshot(shared);
+    // A copy that keeps links as links, as cpSync({recursive: true}) does.
+    const keepsLinks = (from, to) => cpSync(from, to, {recursive: true});
+    assert.throws(() => stagePackageSmart({stagingRoot: staging, freeSmart: join(free, 'smart', 'smart'), packageSmart: join(built, 'smart'), destination: join(staging, 'smart', 'smart'), copy: keepsLinks}),
+      /left symbolic links in .*: button/u);
+    assert.deepEqual(snapshot(shared), before, 'the shared tree keeps its bytes');
   } finally {
     rmSync(base, {force: true, recursive: true});
   }

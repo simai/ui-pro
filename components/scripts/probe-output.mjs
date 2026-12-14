@@ -14,7 +14,7 @@
 // afterwards: a link left anywhere in it is an error, never a path written
 // through.
 import {copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync} from 'node:fs';
-import {dirname, join, relative, sep} from 'node:path';
+import {dirname, isAbsolute, join, relative, sep} from 'node:path';
 
 // Throws when <path> or any folder above it up to <root> is a symbolic link.
 function assertNoLinkOnPath(root, path) {
@@ -62,18 +62,21 @@ export function linksUnder(root) {
 // Lays <destination> (a new smart/smart inside <stagingRoot>, the runner's own
 // output root) from the free smart/smart <freeSmart> and the package output's
 // smart/ <packageSmart>. Both inputs are read only: their links are followed
-// and copied as bytes. Returns <destination>.
-export function stagePackageSmart({stagingRoot, freeSmart, packageSmart, destination}) {
+// and copied as bytes. Returns <destination>. <copy> is the copy step, given
+// only by the contract test, which needs a copy that leaves a link behind to
+// reach the final guard.
+export function stagePackageSmart({stagingRoot, freeSmart, packageSmart, destination, copy = copyFollowingLinks}) {
   if (!existsSync(freeSmart)) throw new Error(`the free output has no smart/smart: ${freeSmart}`);
   if (!existsSync(packageSmart)) throw new Error(`the package output has no smart: ${packageSmart}`);
   const inside = relative(stagingRoot, destination);
-  if (!inside || inside.startsWith('..')) throw new Error(`probe staging writes only inside ${stagingRoot}: ${destination}`);
+  // Path segments, not string prefixes: /a/bc is not inside /a/b.
+  if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new Error(`probe staging writes only inside ${stagingRoot}: ${destination}`);
   assertNoLinkOnPath(stagingRoot, dirname(destination));
   rmSync(destination, {force: true, recursive: true});
   mkdirSync(dirname(destination), {recursive: true});
   assertNoLinkOnPath(stagingRoot, dirname(destination));
 
-  copyFollowingLinks(freeSmart, destination);
+  copy(freeSmart, destination);
   if (lstatSync(destination).isSymbolicLink()) throw new Error(`probe staging made a link, not a copy: ${destination}`);
   const stagedReal = realpathSync(destination);
   const rootReal = realpathSync(stagingRoot);
@@ -84,8 +87,10 @@ export function stagePackageSmart({stagingRoot, freeSmart, packageSmart, destina
     if (existsSync(target)) {
       throw new Error(`the package output would replace the free smart/${entry}`);
     }
-    copyFollowingLinks(join(packageSmart, entry), target);
+    copy(join(packageSmart, entry), target);
   }
+  // Unreachable with copyFollowingLinks; kept so a future copy step cannot leave a
+  // link for the next writer to follow.
   const links = linksUnder(destination);
   if (links.length) throw new Error(`probe staging left symbolic links in ${destination}: ${links.slice(0, 5).join(', ')}`);
   return destination;
