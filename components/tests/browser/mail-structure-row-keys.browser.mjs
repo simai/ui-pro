@@ -87,8 +87,8 @@ const PLATFORM = {
     for (const target of [Navigator.prototype, navigator]) {
       try { Object.defineProperty(target, 'platform', {get: () => 'Win32', configurable: true}); } catch {}
     }
-    if (navigator.userAgentData) {
-      try { Object.defineProperty(navigator.userAgentData, 'platform', {get: () => 'Windows', configurable: true}); } catch {}
+    for (const target of [globalThis.NavigatorUAData?.prototype, navigator.userAgentData].filter(Boolean)) {
+      try { Object.defineProperty(target, 'platform', {get: () => 'Windows', configurable: true}); } catch {}
     }
   },
 };
