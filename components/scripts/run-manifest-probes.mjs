@@ -18,10 +18,11 @@
 // distribution (core, smart, …). <package output> holds smart/<folder> and
 // smart/rule.js (ui-builder's run-package-product-build.cjs).
 import {spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {PACKAGE_ROOT, materializeOverlay, packageNameOf} from './overlay.mjs';
 import {linkOverlayPlaywright} from './playwright-local.mjs';
+import {stagePackageSmart} from './probe-output.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--overlay');
@@ -49,13 +50,11 @@ for (const [product, [folder, inner]] of Object.entries(products)) {
   const from = layout === 'product' ? join(free, folder, inner) : join(free, product);
   if (!existsSync(from)) throw new Error(`the free output has no ${product}: ${free}`);
   mkdirSync(join(combined, folder), {recursive: true});
-  if (product === 'smart') cpSync(from, join(combined, folder, inner), {recursive: true});
+  // smart/smart is a private copy, links followed (scripts/probe-output.mjs):
+  // the package folders go into it, never through a link into the free output
+  // or the shared tree it may point at. The other products are only read.
+  if (product === 'smart') stagePackageSmart({stagingRoot: combined, freeSmart: from, packageSmart: join(built, 'smart'), destination: join(combined, folder, inner)});
   else symlinkSync(from, join(combined, folder, inner));
-}
-for (const entry of readdirSync(join(built, 'smart'))) {
-  const destination = join(combined, 'smart', 'smart', entry);
-  if (existsSync(destination)) throw new Error(`the package output would replace the free smart/${entry}`);
-  cpSync(join(built, 'smart', entry), destination, {recursive: true});
 }
 
 // The free runner, with the page declaring the package. The runner resolves
