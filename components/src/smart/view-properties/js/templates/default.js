@@ -1,4 +1,5 @@
 import {html, nothing} from 'lit';
+import {keyed} from 'lit/directives/keyed.js';
 import "./default.css";
 import {renderViewField, renderEditField} from '../../../field-renderers/index.js';
 import {renderFieldValue} from '../field-value.js';
@@ -430,8 +431,15 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
 // read «unfold_more» as text and whose reference cells read «arrow_forward». The
 // fence was right and the clever fix was wrong: this component does render a table,
 // so it fetches cl-view-table.
+//
+// One element per record and group (Larena, record card tabs; View 1.27.0,
+// sf-view-properties 1.39.0): every section draws its related group in this one
+// template spot, so lit kept the element and wrote only port-group on it --
+// «Сайты» went on listing the licences through the port it was given for them,
+// and «Показать все» opened them. Keyed, another group is another sf-view,
+// which asks for its own port.
 function renderRelatedList(context, group, groupKey) {
-    return html`
+    return keyed(`${context.recordId || ''}:${groupKey}`, html`
         <sf-view
                 class="sf-property-view-related"
                 chrome=""
@@ -447,7 +455,7 @@ function renderRelatedList(context, group, groupKey) {
                     aria-label=${String(group.label ?? groupKey)}
             ></sf-view-table>
         </sf-view>
-    `;
+    `);
 }
 
 // Placing a field in this group without dragging it. Dragging is the gesture the

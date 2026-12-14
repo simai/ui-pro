@@ -178,6 +178,8 @@ const preferences = () => globalThis.SF?.Preferences || BundledPreferences;
 const viewPreferenceKey = (key) => `sf-table/${String(key).replace(/[^\w.:-]+/gu, "-")}`;
 // The list of resources (owner decision C31): what the view passes to its
 // table, and the columns' places in a list row.
+// What the host-port request names besides the element (owner, record, group).
+const PORT_CONTEXT = ["port-owner", "port-record", "port-group"];
 const LIST_ATTRIBUTES = ["layout", "layout-switch", "list-below", "quick-actions", "row-open", "list-roles"];
 
 function hasValue(value) {
@@ -934,6 +936,28 @@ class SfDataView extends DataViewElement {
         return true;
     }
 
+    // The port this list was given answers for the owner, record and group it
+    // was asked with. A composite that keeps the element and writes another
+    // record or group on it (lit reuses an element in the same template spot)
+    // would go on listing the old group through the old port, and «Показать
+    // все» would open the old group. So the port goes, every answer still on
+    // the way is stale, and the list asks for its port again with the new
+    // context, as a list connected with it would. The old group's page,
+    // search, sort and filters are not the new one's: the query starts from
+    // the empty one. View 1.27.0, sf-view 1.51.1 (this copy keeps no history
+    // entry, so there is none to read over it).
+    _askPortAgain() {
+        this.epoch += 1;
+        this.hostPort = null;
+        this._portRequested = false;
+        const query = {...this.query, filters: {}, search: "", sort: [], page: 1};
+        delete query.filters_chosen;
+        delete query.saved_filter;
+        this.query = query;
+        this._setState("loading", pageText(DATA_VIEW_TEXT, "stateLoading", this));
+        this._requestHostPort();
+    }
+
     // What a host needs to know to answer: which composite is asking and about
     // what. Set by whatever embedded this element; absent on a page list, which is
     // asking about nothing but itself.
@@ -1043,7 +1067,7 @@ class SfDataView extends DataViewElement {
     }
 
     static get observedAttributes() {
-        return ["chrome", "row-cap", "aria-label", "size", "preferences-key", ...LIST_ATTRIBUTES, ...LABEL_ATTRIBUTES];
+        return ["chrome", "row-cap", "aria-label", "size", "preferences-key", ...PORT_CONTEXT, ...LIST_ATTRIBUTES, ...LABEL_ATTRIBUTES];
     }
 
     // The words of the table and the pagination the view draws itself, written
@@ -1071,6 +1095,12 @@ class SfDataView extends DataViewElement {
 
     attributeChangedCallback(name, previous, next) {
         if (previous === next || !this.isConnected) return;
+        // Another record or group of the composite this list stands in: the
+        // port answered for the last one is not this one's (Larena, record
+        // card tabs: «Сайты» kept the licences and «Показать все» opened them).
+        // Not while the element upgrades: its attributes are read before
+        // connectedCallback, which asks once for all of them.
+        if (PORT_CONTEXT.includes(name) && this._controller) this._askPortAgain();
         if (name === "preferences-key") this._applyPreferences();
         this._renderProjection();
     }
