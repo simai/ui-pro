@@ -18,9 +18,23 @@
 import SfBaseElement from "../../core/js/smart-base";
 import {elementFromManifest} from "../../core/js/element-manifest";
 import {renderMailStructureTemplate} from "./js/templates/default.js";
+import {matchesShortcut, parseShortcuts} from "../../component/kbd/js/shortcut";
 import manifest from "./component.json";
 import en from "./lang/en.json";
 import ru from "./lang/ru.json";
+
+// The row's keys in the SIMAI Framework notation (core/js/shortcuts/keys.mjs,
+// read through the kbd helper): the ⋯ menu draws these words and the row
+// hears them, so what the menu shows is what the keys do. They are the keys of
+// ui-mail's canvas toolbar (one key set for both surfaces, ui-mail 0.15.0,
+// BLOCK-CANVAS-SPEC item 11): ⌥↑ ⌥↓ ⌘D ⌫ on a Mac, Alt+↑ Alt+↓ Ctrl+D ⌫
+// elsewhere. Delete is heard as Backspace is and never drawn: a quiet alias.
+const KEYS = Object.freeze({up: "alt+up", down: "alt+down", duplicate: "mod+d", remove: "backspace"});
+const HEARD = Object.freeze({up: KEYS.up, down: KEYS.down, duplicate: KEYS.duplicate, remove: `${KEYS.remove} delete`});
+// The id the copy key is registered under in SF.shortcuts, one entry per element.
+const DUPLICATE_ID = "sf-mail-structure.duplicate";
+
+const heard = (event, keys) => parseShortcuts(keys).some((parsed) => matchesShortcut(event, parsed));
 
 const applied = () => ({outcome: "applied"});
 const refused = (reason) => ({outcome: "refused", reason});
@@ -101,6 +115,49 @@ class SfMailStructure extends MailStructureElement {
         this.menuFor = "";
         this.stop = "";
         this.notice = "";
+        this._duplicateKey = null;
+    }
+
+    // Ctrl/⌘+D on a focused row copies its block. The key is the page's one
+    // registry's (SF.shortcuts, core.runtime 1.82.0): it is heard by the
+    // printed key, or by the physical one where the key prints no Latin letter
+    // (a Russian layout's «в»), it is listed in the shortcuts help, a second
+    // claim on it is said on the console, and the browser's bookmark is
+    // prevented. Scope component on this element: the nearest entry wins, so
+    // a host's own mod+d elsewhere on the page keeps its keys. Under a core
+    // without the registry the row hears it itself (onRowKeydown).
+    onConnected() {
+        super.onConnected?.();
+        const registry = globalThis.SF?.shortcuts;
+        if (this._duplicateKey || typeof registry?.register !== "function") return;
+        this._duplicateKey = registry.register(DUPLICATE_ID, KEYS.duplicate, (event) => {
+            const id = this.rowOfKey(event);
+            if (!id) return false;
+            this.duplicate({id});
+            return true;
+        }, {
+            scope: "component",
+            element: this,
+            label: this.sfWord("duplicate-text"),
+            group: this.sfWord("list-label"),
+            when: (event) => Boolean(this.rowOfKey(event)),
+            overrides: "browser",
+        });
+    }
+
+    onDisconnected() {
+        this._duplicateKey?.();
+        this._duplicateKey = null;
+        super.onDisconnected?.();
+    }
+
+    /** The id of the row a key was pressed on: the row itself in focus, not its ⋯ or a held row's part. */
+    rowOfKey(event) {
+        const target = event?.composedPath?.()[0] ?? event?.target;
+        if (!target?.matches?.("[data-sf-sortable-item].sf-mail-structure-row")) return "";
+        if (target.closest(this.localName) !== this) return "";
+        const id = target.dataset.sfSortableItem;
+        return this.rowOf(id) ? id : "";
     }
 
     // [{id, title, summary, icon, family}]: one row per block, in the letter's
@@ -144,11 +201,11 @@ class SfMailStructure extends MailStructureElement {
         const rows = this.rowList();
         const at = rows.indexOf(row);
         return [
-            {id: "up", text: this.sfWord("up-text"), icon: "arrow_upward", shortcut: "Alt+↑", disabled: this.clamped(at - 1, rows.length - 1) === at},
-            {id: "down", text: this.sfWord("down-text"), icon: "arrow_downward", shortcut: "Alt+↓", disabled: this.clamped(at + 1, rows.length - 1) === at},
-            {id: "duplicate", text: this.sfWord("duplicate-text"), icon: "content_copy"},
+            {id: "up", text: this.sfWord("up-text"), icon: "arrow_upward", shortcut: KEYS.up, disabled: this.clamped(at - 1, rows.length - 1) === at},
+            {id: "down", text: this.sfWord("down-text"), icon: "arrow_downward", shortcut: KEYS.down, disabled: this.clamped(at + 1, rows.length - 1) === at},
+            {id: "duplicate", text: this.sfWord("duplicate-text"), icon: "content_copy", shortcut: KEYS.duplicate},
             {type: "separator"},
-            {id: "remove", text: this.sfWord("delete-text"), icon: "delete", shortcut: "Delete", danger: true},
+            {id: "remove", text: this.sfWord("delete-text"), icon: "delete", shortcut: KEYS.remove, danger: true},
         ];
     }
 
@@ -207,9 +264,15 @@ class SfMailStructure extends MailStructureElement {
         if ((event.key === "Enter" || event.key === " ") && !event.altKey) {
             stopped();
             this.sfEmit("select", {id, keyboard: true});
-        } else if (event.altKey && vertical) {
+        } else if (heard(event, HEARD.up) || heard(event, HEARD.down)) {
             stopped();
-            this.move({id, by: event.key === "ArrowUp" ? -1 : 1});
+            this.move({id, by: heard(event, HEARD.up) ? -1 : 1});
+        } else if (heard(event, HEARD.duplicate)) {
+            // The registry hears it at the document (onConnected); only a core
+            // without one leaves it to the row.
+            if (this._duplicateKey) return;
+            stopped();
+            this.duplicate({id});
         } else if (vertical || event.key === "Home" || event.key === "End") {
             stopped();
             const rows = this.rowList();
@@ -219,7 +282,7 @@ class SfMailStructure extends MailStructureElement {
         } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
             stopped();
             this.openMenu(id, event.currentTarget.querySelector("sf-button-icon"));
-        } else if (event.key === "Delete" || event.key === "Backspace") {
+        } else if (heard(event, HEARD.remove)) {
             stopped();
             this.delete({id});
         }

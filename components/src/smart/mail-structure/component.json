@@ -2,7 +2,7 @@
   "$comment": "The source of sf-mail-structure's element plumbing (core/js/element-manifest.js); standard simai.smart-component 1.4, vocabulary 1.1.5. Written for simai/ui-mail by the owner's decision D31 of 2026-10-29: a product repository makes no component set of its own, the shared components live in ui-pro. Written by hand in the 1.4 form on the shape of sf-mail-letters; x-decisions says how each point was decided.",
   "id": "smart.mail-structure",
   "tag": "sf-mail-structure",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "kind": "leaf",
   "family": "list",
   "settings": {
@@ -110,7 +110,7 @@
         "id": "id"
       },
       "own-verb": true,
-      "x-summary": "«Дублировать» under ⋯ (a verb of this element).",
+      "x-summary": "«Дублировать» under ⋯ or Ctrl/⌘+D on a row (a verb of this element).",
       "summary": "Make a copy of this block: {id}."
     },
     "delete": {
@@ -118,7 +118,7 @@
         "ids": "list",
         "id": "id"
       },
-      "x-summary": "«Удалить» under ⋯ or the Delete key (vocabulary §5 delete {ids}); one row is one block, so ids holds it and id names it. A pinned row never sends it.",
+      "x-summary": "«Удалить» under ⋯ or Backspace (Delete as well) on a row (vocabulary §5 delete {ids}); one row is one block, so ids holds it and id names it. A pinned row never sends it.",
       "summary": "Remove this block: {ids: [id], id}."
     },
     "replace": {
@@ -262,8 +262,9 @@
       "End": "last",
       "Alt+ArrowUp": "move",
       "Alt+ArrowDown": "move",
-      "Delete": "delete",
+      "Mod+D": "duplicate",
       "Backspace": "delete",
+      "Delete": "delete",
       "Shift+F10": "menu",
       "ContextMenu": "menu"
     }
@@ -316,10 +317,11 @@
       "End": "last",
       "Alt+ArrowUp": "move",
       "Alt+ArrowDown": "move",
-      "Delete": "delete",
+      "Mod+D": "duplicate",
+      "Backspace": "delete",
       "Shift+F10": "menu"
     },
-    "x-keys": "the settings row, then the list as one tab stop on the chosen row; arrows go between rows, Enter and Space choose, Alt+arrows move, Delete removes, Shift+F10 opens ⋯; a held row is sf-sortable's own keyboard; a refusal of a pinned place is said in a status line"
+    "x-keys": "the settings row, then the list as one tab stop on the chosen row; arrows go between rows, Enter and Space choose, Alt+arrows move, Ctrl/⌘+D copies (by the printed key, or the physical one on a layout without Latin letters; registered in SF.shortcuts, the browser's bookmark prevented), Backspace removes (Delete too, not drawn), Shift+F10 opens ⋯, whose entries draw the same keys; a held row is sf-sortable's own keyboard; a refusal of a pinned place is said in a status line"
   },
   "host-states": {},
   "css-variables": {},
@@ -344,7 +346,8 @@
     "version 1.0.6 (2026-11-10): a patch (first paint only). The first-paint snapshots are retaken over SIMAI Framework ui-2bd5a3ab478a: the pair's sf-menu-context prints its panel without the flex utility class (class=\"sf-context-menu\"); static/sheets.json is unchanged (no sheet drift). Code, settings, values and events are unchanged.",
     "version 1.1.1 (2026-11-17): a patch (a look). An element's ⋯ button names its scheme, on-surface-variant (C15: an icon button's look is two axes, appearance and scheme): ghost without a scheme drew the icon in the primary ink (rgb(0 68 145)) where the panel's other quiet icons are grey. Settings, values and events unchanged. 1.1.0 is on ui-pro fix/toolbar-tl1 (unmerged), so the number is 1.1.1.",
     "version 1.1.2 (2026-11-21): a patch, rebuilt over SIMAI Framework ui-9ceecc24c988 (group build 15; ui-source e7ea89e07, core.runtime 1.65.0, core.styles 1.21.0): its first-paint snapshots (static/) are retaken from the build through scripts/run-first-paint.mjs, since the Framework segmented and button parts it prints write pointer-events-none on their glyphs and labels (the former pointer-event-none matched no utility). Its own code, settings, values and events are unchanged. 1.1.2 is above 1.1.1 (ui-pro), the highest on any origin branch.",
-    "version 1.1.3 (2026-12-01): a patch, over SIMAI Framework ui-a2bff293ba2a (group build 23; ui-source bb3b4cd81): its sf-icon sizes are ladder names with data-sf-icon-scale=\"ladder\" (old 1 -> 1/3, 2 -> 1/2, 3 -> 1: the same 16, 20 and 24 px at desktop; one step down on a phone and in a compact region, as the ladder is), instead of the old icon scale the pair notes in SF.deprecations (journal value-icon-size-ladder, 2026-11-14). Settings, values and events are unchanged. Found by the package probe package-deprecations, which reads SF.deprecations on every example and probe page. 1.1.3 is above 1.1.2, the highest on any origin branch."
+    "version 1.1.3 (2026-12-01): a patch, over SIMAI Framework ui-a2bff293ba2a (group build 23; ui-source bb3b4cd81): its sf-icon sizes are ladder names with data-sf-icon-scale=\"ladder\" (old 1 -> 1/3, 2 -> 1/2, 3 -> 1: the same 16, 20 and 24 px at desktop; one step down on a phone and in a compact region, as the ladder is), instead of the old icon scale the pair notes in SF.deprecations (journal value-icon-size-ladder, 2026-11-14). Settings, values and events are unchanged. Found by the package probe package-deprecations, which reads SF.deprecations on every example and probe page. 1.1.3 is above 1.1.2, the highest on any origin branch.",
+    "version 1.2.0 (2026-12-14): a minor (a new key). The row's keys are ui-mail's canvas keys, one set for both surfaces (ui-mail 0.15.0, BLOCK-CANVAS-SPEC item 11), in the SIMAI Framework notation the ⋯ menu draws and the row hears: alt+up, alt+down, mod+d and backspace (⌥↑ ⌥↓ ⌘D ⌫ on a Mac, Alt+↑ Alt+↓ Ctrl+D ⌫ elsewhere). Ctrl/⌘+D on a focused row now copies its block (sf-mail-structure-duplicate {id}); it is registered in SF.shortcuts (core.runtime 1.82.0) in the component scope of the element, heard by the printed key or, on a layout that prints no Latin letter, the physical one (a Russian layout's «в»), with the browser's bookmark prevented; under a core without SF.shortcuts the row hears it through the Framework parser. «Дублировать» shows mod+d, «Удалить» backspace instead of delete (it drew ⌦ on a Mac, where the canvas shows ⌫); Delete still removes, a quiet alias. Alt+arrows and Backspace are matched through the Framework parser: a press with another modifier held (Shift+Backspace, Ctrl+Alt+↑) is no longer taken. Settings, values and event details are unchanged. 1.2.0 is above 1.1.3, the highest on any origin branch."
   ],
   "x-rule": {
     "$comment": [
@@ -411,7 +414,7 @@
         ]
       },
       "choice": {
-        "const": "A row dispatches sf-mail-structure-select {id, keyboard}; a drag or Alt+arrows sf-mail-structure-move {id, index}; an insertion point sf-mail-structure-insert {type, index}; «Добавить блок» sf-mail-structure-add {}; ⋯ sf-mail-structure-duplicate {id}, sf-mail-structure-delete {ids, id} and, on a pinned place, sf-mail-structure-replace {family}. The element changes nothing: the host does, and passes rows back."
+        "const": "A row dispatches sf-mail-structure-select {id, keyboard}; a drag or Alt+arrows sf-mail-structure-move {id, index}; an insertion point sf-mail-structure-insert {type, index}; «Добавить блок» sf-mail-structure-add {}; ⋯ or Ctrl/⌘+D sf-mail-structure-duplicate {id}; ⋯ or Backspace sf-mail-structure-delete {ids, id} and, on a pinned place, ⋯ sf-mail-structure-replace {family}. The element changes nothing: the host does, and passes rows back."
       }
     },
     "state": {
@@ -485,6 +488,13 @@
     },
     "compatibility": {
       "migrations": [
+        {
+          "from": "1.1.3",
+          "to": "1.2.0",
+          "changes": [
+            "Ctrl/⌘+D on a focused row sends sf-mail-structure-duplicate {id} and keeps the browser from bookmarking; the ⋯ menu draws the row's keys in the Framework notation (⌥↑ ⌥↓ ⌘D ⌫ on a Mac), «Удалить» showing Backspace where it showed Delete. A host that copied the block on its own Ctrl/⌘+D listener while focus was on a row stops doing so, or listens to the event only. Delete still removes. Needs a SIMAI Framework pair with SF.shortcuts (core.runtime 1.82.0) for the registry; an older pair gets the same key through the row."
+          ]
+        },
         {
           "from": "1.0.0",
           "to": "1.0.1",
