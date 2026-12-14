@@ -88,6 +88,14 @@ const EDGE_MARGIN = '200px';
 const scrollerOf = () => null;
 const watchEdge = () => () => {};
 const renderPaginationTemplate = () => null;
+// sf-pagination 1.11 (sf.data migration plan step D3, ui-source 18b530527)
+// follows an sf.data source named by data-sf-source or data-sf-for
+// (core/js/data/follow.mjs, ./data.mjs); these checks give it none.
+const connectDeclared = () => {};
+const followData = () => {};
+const followFor = () => {};
+const paginationData = () => null;
+const paginationFollower = () => null;
 `;
 
 let loaded;
@@ -112,7 +120,7 @@ export async function loadPagination() {
       // {en: {runtime: en.json's runtime}}; Russian comes from a language file.
       read('src/smart/pagination/lang/en.json'),
     ]);
-    const element = stripImports(index, 10, 'src/smart/pagination/index.js')
+    const element = stripImports(index, 12, 'src/smart/pagination/index.js')
       .replace(/^SfPagination\.define\("sf-pagination"\);$/mu, 'export default SfPagination;');
     if (!/export default SfPagination;/u.test(element)) {
       throw new Error('src/smart/pagination/index.js: SfPagination.define("sf-pagination") not found');

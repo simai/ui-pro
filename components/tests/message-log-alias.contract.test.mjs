@@ -32,6 +32,9 @@ const code = (path) => read(path)
 const SINCE = '2026-11-05';
 const UNTIL = '2027-01-01';
 const VERBS = ['load-more', 'begun', 'chunk', 'completed', 'failed', 'cancelled'];
+// sf-list-feed 1.6.0 (sf.data D3, pair ui-56abd2750024) added retry; its former
+// name follows from 2.1.0 (2026-12-14), to the same end date.
+const LATER = {retry: '2026-12-14'};
 
 test('the element is the heir of sf-list-feed and carries none of its code', () => {
   const source = code(`${folder}/index.js`);
@@ -78,13 +81,13 @@ test('the former properties and methods are answered under the feed\'s names', (
 test('every event of the feed goes out under its former name, dated, with one cancel', () => {
   const rows = json(`${folder}/aliases.json`).aliases;
   const feed = json('src/smart/list-feed/component.json');
-  assert.deepEqual(Object.keys(feed.events).sort(), [...VERBS].sort(), 'the feed sends these verbs');
-  for (const verb of VERBS) {
+  assert.deepEqual(Object.keys(feed.events).sort(), [...VERBS, ...Object.keys(LATER)].sort(), 'the feed sends these verbs');
+  for (const verb of [...VERBS, ...Object.keys(LATER)]) {
     const row = rows.find((one) => one.kind === 'event' && one.from === `sf-message-log-${verb}`);
     assert.ok(row, `sf-message-log-${verb} has a row`);
     assert.equal(row.to, `sf-list-feed-${verb}`);
     assert.equal(row.mode, 'same-detail');
-    assert.equal(row.since, SINCE);
+    assert.equal(row.since, LATER[verb] ?? SINCE);
     assert.equal(row.remove_after, UNTIL);
     assert.equal(Boolean(row.cancelable), Boolean(feed.events[verb].cancelable), `${verb}: cancelable as the feed's`);
   }
@@ -107,7 +110,7 @@ test('the rule relates the feed, and the folder names one component', () => {
   assert.equal(manifest.custom_element, 'sf-message-log');
   assert.deepEqual(manifest.composition.uses, ['smart.list-feed']);
   assert.equal(contract.tag, 'sf-message-log');
-  assert.equal(contract.version, '2.0.8');
+  assert.equal(contract.version, '2.1.0');
   assert.equal(manifest.version, contract.version);
   assert.equal(contract.templates, undefined, 'no template of its own');
   assert.equal(manifest.ownership.source, 'simai/ui-pro');
@@ -136,7 +139,7 @@ test('the docs name every former name with the one that replaces it', () => {
   const docs = read(`${folder}/docs.md`);
   for (const name of ['sf-list-feed', 'messages', 'items', 'setMessages', 'setItems', 'prependMessages', 'prependItems',
     'renderMessage', 'renderItem', 'announceMessage', 'announceItem', 'setHasMore', 'isNearBottom', 'isAtLatest', 'cl-list-feed', 'sf-message-log-load-earlier',
-    ...VERBS.flatMap((verb) => [`sf-message-log-${verb}`, `sf-list-feed-${verb}`])]) {
+    ...[...VERBS, ...Object.keys(LATER)].flatMap((verb) => [`sf-message-log-${verb}`, `sf-list-feed-${verb}`])]) {
     assert.match(docs, new RegExp(`\`${name}(\\(|\`)`, 'u'), `docs.md names ${name}`);
   }
   assert.match(docs, new RegExp(UNTIL, 'u'));

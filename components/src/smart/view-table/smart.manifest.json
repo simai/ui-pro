@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.38.1",
+  "version": "1.45.2",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2781,6 +2781,13 @@
         "changes": [
           "version 1.38.1 (2026-11-25): a patch (no visible change), over SIMAI Framework ui-3963bfe39302 (group build 18; ui-source 96234dd71, core.runtime 1.68.0, core.styles 1.24.0): smart.manifest.json is written again by the pair's generate-component-files, which names the release that carries a manifest by the release pair marker (compatibility.runtime_pair, forty zeros; manifest schema 2.6.0) instead of a fixed pair revision. Code, settings, values, events and markup are unchanged. 1.38.1 is above 1.38.0 (simai/ui-view round/view-r18), the highest on any origin branch. The view set's own changes after this copy are not in it; ui-pro drops the copy once the View release takes its place (D31)."
         ]
+      },
+      {
+        "from": "1.38.1",
+        "to": "1.45.2",
+        "changes": [
+          "version 1.45.2 (2026-12-14): a patch (no visible change), over SIMAI Framework ui-56abd2750024 (group build 34; ui-source a8449c5d8): smart.manifest.json's provenance of the Framework helper src/smart/pagination/index.js follows the pair (sf-pagination 1.11.0, sf.data migration plan step D3: it follows an sf.data source named by data-sf-source or data-sf-for), Framework code the table builds in. Its own code, settings, values and events are unchanged. 1.45.2 is above 1.45.1 (simai/ui-view release/view-1.26.1), the highest on any origin branch. The view set's own changes after this copy are not in it; ui-pro drops the copy once the View release takes its place (D31)."
+        ]
       }
     ]
   },
@@ -2814,7 +2821,7 @@
       },
       {
         "path": "src/smart/pagination/index.js",
-        "sha256": "b3edc530b8c4c41533f25ad23b1ea134dfbda9fb910366e1e7784211dcf35bd9"
+        "sha256": "d4f736b81da1e00ade8a9538654223b61f90ad53ff39f7b5a9c694e857d79be3"
       }
     ],
     "generated_runtime": []

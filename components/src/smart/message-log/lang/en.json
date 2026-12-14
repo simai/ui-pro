@@ -3,8 +3,10 @@
   "runtime": {
     "earlier-text": "Show earlier messages",
     "empty-text": "No messages yet",
+    "error-text": "The messages could not be loaded",
     "latest-label": "To the latest message",
     "loading-earlier-text": "Loading earlier messages",
+    "loading-text": "Loading messages",
     "new-text": "New",
     "log-label": "Messages",
     "region-label": "Conversation",

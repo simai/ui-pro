@@ -40,6 +40,7 @@
 | `sf-message-log-completed` | `sf-list-feed-completed` |
 | `sf-message-log-failed` | `sf-list-feed-failed` |
 | `sf-message-log-cancelled` | `sf-list-feed-cancelled` |
+| `sf-message-log-retry` | `sf-list-feed-retry` |
 | `setHasMore(value)` | the `has-more` setting (`hasMore`) |
 | `isNearBottom()` | `isAtLatest()` |
 | `cl-message-log` | `cl-list-feed` |
@@ -71,11 +72,14 @@ The markup and the internal layer are the feed's. A page that styled
 Those of `sf-list-feed`, under their former names above: `has-more`, `changes`,
 `label`, `live`; `upsert`, `setView`, `detach`, `cancel`, `redraw`,
 `requestEarlier`, `earlierFailed`, `scrollToLatest`, `announce`; the events
-`load-more`, `begun`, `chunk`, `completed`, `failed`, `cancelled`.
+`load-more`, `begun`, `chunk`, `completed`, `failed`, `cancelled`, `retry`; since 2.1.0
+the `loading` setting and the `loadFailed` action of the feed's first read (a
+loading sign, then a failure with «Повторить» in place of the empty state).
 
 ## Words
 
 The conversation's own words stay (`lang/en.json`, `lang/ru.json`: «Переписка»,
 «Сообщения»), under the feed's keys `region-label`, `log-label`, `earlier-text`,
-`loading-earlier-text`, `latest-label`, `you-text`. The two tags share one entry
+`loading-earlier-text`, `latest-label`, `you-text`, and since 2.1.0 `loading-text`
+(«Загружаю сообщения») and `error-text` («Не удалось загрузить сообщения»). The two tags share one entry
 in `SF.language`: a word registered for `sf-message-log` or `sf-list-feed` wins.

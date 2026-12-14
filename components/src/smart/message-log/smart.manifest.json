@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.message-log",
-  "version": "2.0.8",
+  "version": "2.1.0",
   "title": "Message log",
   "summary": "Dated alias of SIMAI Framework's sf-list-feed (until 2027-01-01): the feed under its former tag, with the former names (messages, setMessages, prependMessages, renderMessage, announceMessage, sf-message-log-* events) still answered.",
   "kind": "composite",
@@ -62,6 +62,11 @@
         "type": "boolean",
         "default": false,
         "description": "Earlier history exists: the earlier button shows, and reaching the top asks for it."
+      },
+      "loading": {
+        "type": "boolean",
+        "default": false,
+        "description": "The first page is on its way: in place of the empty state, the spinner and \"Loading messages\" (loading-text), never \"No messages yet\". set-items and load-failed end it (sf-list-feed 1.6.0)."
       },
       "label": {
         "type": "string",
@@ -541,6 +546,42 @@
         "description": "{outcome: applied}"
       }
     },
+    "loadFailed": {
+      "summary": "The first read failed and nothing is shown: in place of the empty state, a failure (sf-empty-state). error: the source is unavailable, \"Retry\" sends retry; no-access: forbidden; refused: the host's sentence (text), nothing to press. The next set-messages takes it away (sf-list-feed 1.6.0).",
+      "arguments": [
+        {
+          "name": "args",
+          "type": "object",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "error",
+                  "no-access",
+                  "refused"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ]
+          }
+        }
+      ],
+      "returns": {
+        "type": "object",
+        "description": "{outcome: applied}"
+      }
+    },
     "scrollToLatest": {
       "summary": "Scroll to the last message; with focus, focus moves to it.",
       "arguments": [
@@ -714,6 +755,15 @@
         "additionalProperties": true
       }
     },
+    "sf-message-log-retry": {
+      "summary": "\"Retry\" of the failure state (load-failed error): the feed shows its loading sign and the host reads the same messages again. Cancel it to keep the failure. The former name sf-message-log-retry follows with the same detail (sf-list-feed 1.6.0).",
+      "payload": {
+        "type": "object",
+        "required": [],
+        "properties": {},
+        "additionalProperties": true
+      }
+    },
     "sf-message-log-load-earlier": {
       "summary": "Dated alias of sf-list-feed-load-more until 2026-12-01 (detail-adds).",
       "payload": {
@@ -881,23 +931,23 @@
       },
       {
         "path": "src/smart/message-log/docs.md",
-        "sha256": "c972c98c333b5722c2d103799c14664895aa9393b4ba8fcff68ac0c4c78867e7"
+        "sha256": "efe651413227c4cc84c0277ac2813c075b577ceaa25d67cfde77e47f56c417a8"
       },
       {
         "path": "src/smart/message-log/component.json",
-        "sha256": "4b5068419fb0a81593a64f42bc0c4349eecfa07a371ccfcb4b326436daf0a90e"
+        "sha256": "2c914db2c379d2d3f138446c8178886d3728dbb0dd3717a2b117f1d7f57fd46e"
       },
       {
         "path": "src/smart/message-log/aliases.json",
-        "sha256": "ff9dc22f4dec8aef91b37008e9adf69b67b29f91957072c8abdc9b8ef7e4dc66"
+        "sha256": "f68fde09d1001b469747169429c84d112e7a1acea41f481f04990e131ed07e0a"
       },
       {
         "path": "src/smart/message-log/lang/en.json",
-        "sha256": "defb2bc69c0208b5ddedf9eed8dbe414f1448b0ecb8222d1b0402e85910d8775"
+        "sha256": "bb30e3a1a1c928ddab6a72c439646a1a284873a540b477f0b1fbdd5cdc95de62"
       },
       {
         "path": "src/smart/message-log/lang/ru.json",
-        "sha256": "60f1f237b55480c5d6fc4a1dd6c38d453bc04e7f24b522f8acd3383c0dd5a15a"
+        "sha256": "fdfcc649ad0eda26421de9cad44e4591f71f5f8590d864f9a1e22956a76829a9"
       }
     ],
     "generated_runtime": []

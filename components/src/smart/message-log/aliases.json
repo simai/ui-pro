@@ -72,6 +72,18 @@
       "note": "the element is sf-list-feed's heir; the feed sends sf-list-feed-* and the former name follows"
     },
     {
+      "from": "sf-message-log-retry",
+      "to": "sf-list-feed-retry",
+      "kind": "event",
+      "component": "sf-message-log",
+      "since": "2026-12-14",
+      "remove_after": "2027-01-01",
+      "mode": "same-detail",
+      "cancelable": true,
+      "section": "sets split plan 2026-11-05 §3 S2; duplication audit A-6; sf-list-feed 1.6.0 (sf.data D3)",
+      "note": "the element is sf-list-feed's heir; the feed sends sf-list-feed-* and the former name follows"
+    },
+    {
       "from": "sf-message-log-load-earlier",
       "to": "sf-list-feed-load-more",
       "kind": "event",

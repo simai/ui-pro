@@ -121,7 +121,7 @@
     {
       "tag": "sf-message-log",
       "package": "pro",
-      "version": "2.0.8",
+      "version": "2.1.0",
       "loaded_by": "loader",
       "rule": "cl-message-log",
       "id": "smart.message-log"
@@ -140,7 +140,7 @@
     {
       "tag": "sf-table",
       "package": "pro",
-      "version": "1.38.1",
+      "version": "1.45.2",
       "loaded_by": "loader",
       "rule": "cl-view-table",
       "id": "smart.view-table",
@@ -178,7 +178,7 @@
     {
       "tag": "sf-view-table",
       "package": "pro",
-      "version": "1.38.1",
+      "version": "1.45.2",
       "loaded_by": "loader",
       "rule": "cl-view-table",
       "id": "smart.view-table"
