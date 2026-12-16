@@ -201,9 +201,12 @@ const scenario = {
     const before = await look(page);
     expect(run, before.add?.visible && !before.field, {case: 'optional: «Указать причину» is drawn and the field is not', got: before});
     await page.locator('#v [data-action="reason"]').filter({visible: true}).first().click();
+    const pressed = Date.now();
     await page.locator(`${REASON} textarea`).first().waitFor({timeout: 8000});
-    await page.waitForTimeout(150);
-    const opened = await look(page);
+    // The focus follows the field once its element is there (a lazy relation).
+    const focusMs = await page.waitForFunction((REASON) => document.querySelector(REASON)?.contains(document.activeElement), REASON, {timeout: 2000})
+      .then(() => Date.now() - pressed, () => null);
+    const opened = {...await look(page), focusMs};
     expect(run, opened.field?.shown && opened.field.focused && !opened.add && opened.field.label === 'Причина изменения',
       {case: 'optional: the press opens «Причина изменения» with the focus in it and the button goes', got: opened});
     await page.keyboard.type('Скидка по договору');
@@ -271,7 +274,7 @@ const scenario = {
       && asked.modal && asked.confirm && asked.deletes.length === 1 && asked.deletes[0].confirm === null,
     {case: 'delete: the host asks first; the window says «Удалить запись «Клиент 12»?» with its summary and a reason field', got: asked});
     // «Отмена» deletes nothing.
-    await page.locator(`${ask} [data-sf-action$=".cancel"]`).filter({visible: true}).first().click();
+    await page.locator(`${ask} [data-action="decline"]`).filter({visible: true}).first().click();
     await page.waitForFunction((modal) => !document.querySelector(modal), modal, {timeout: 8000}).catch(() => {});
     const kept = await page.evaluate(() => ({deleted: window.state.deleted, deletes: window.asked.filter((entry) => entry.intent === 'record.delete').length}));
     expect(run, !kept.deleted && kept.deletes === 1, {case: 'delete: «Отмена» deletes nothing', got: kept});
@@ -281,7 +284,7 @@ const scenario = {
     await area.waitFor({timeout: 10000});
     await area.click();
     await page.keyboard.type('Дубль карточки');
-    await page.locator(`${ask} [data-sf-action$=".confirm"]`).filter({visible: true}).first().click();
+    await page.locator(`${ask} [data-action="accept"]`).filter({visible: true}).first().click();
     await page.waitForFunction(() => window.state.deleted, null, {timeout: 8000}).catch(() => {});
     await page.waitForTimeout(700);
     const done = await page.evaluate((modal) => ({deleted: window.state.deleted, window: Boolean(document.querySelector(modal)),
