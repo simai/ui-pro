@@ -24,6 +24,13 @@
 // 3. a press on the third row's title opens it (the host's open-record event
 //    names it), the pointer going down and up on the same title;
 // 4. the console stays clean.
+// 5. in forced colours (Chromium and Firefox; WebKit does not apply them), a
+//    selectable table with pinned cells at both ends, a selected row with the
+//    keyboard focus shows the ring on every cell in view, pinned or not, and
+//    on its start edge, and its pinned cells take the colour of its loose
+//    cells; a row not selected does too (desk return R1, 2026-12-16: the
+//    pinned cells stayed Canvas and the ring, HighlightText, was white on
+//    white there).
 import {join, resolve} from 'node:path';
 import {existsSync} from 'node:fs';
 import {chromium, firefox, webkit} from 'playwright';
@@ -60,8 +67,13 @@ const ROWS = Array.from({length: 5}, (_, index) => ({
   title: `Решение ${index + 1}`,
   code: `solution-${index + 1}`,
   updated: `2026-12-${String(10 + index).padStart(2, '0')} 12:0${index}`,
+  state: 'Активно',
   actions: ['view'],
 }));
+
+// Forced colours (point 5): the box pinned at the start with the title, a
+// column pinned at the end.
+const FORCED_COLUMNS = [...COLUMNS, {key: 'state', label: 'Статус', width: 120, sticky: 'end'}];
 
 const ENGINES = {chromium, firefox, webkit};
 const WIDTHS = [1440, 768, 390];
@@ -204,6 +216,125 @@ try {
       if (!opened.some((entry) => entry.id === 'r-3')) note({point: 3, said: 'a press on the third row\'s title opens it', got: opened});
       if (errors.length) note({point: 4, said: 'the console is clean', got: errors});
       report.push({stand, layout: idle.layout, head: idle.head, heights: [idle.heights[1], ringed.heights[1]], focused: focused.id, ring: focused.ringColour, ringStep: pixels, shift, opened: opened.map((entry) => entry.name)});
+      await page.close();
+    }
+    await browsers[engine].close();
+    delete browsers[engine];
+  }
+  // 5: forced colours (desk return R1, 2026-12-16). Chromium and Firefox
+  // (WebKit does not apply forced colours), 1440, 768 and 390, light and
+  // dark, three loads. A selectable table with the title pinned at the start
+  // and a column pinned at the end: a real click on the second row's box
+  // selects it, a real click on the first row's title cell puts the person
+  // there, ArrowDown puts the keyboard focus on the selected row. Each cell
+  // draws its share of the ring in its own colour, HighlightText on a
+  // selected row, so on every cell of that row the page shows (pinned or
+  // not) the pixel just inside its top edge, and the first cell's start edge,
+  // must change against the same pixel before the focus and stand apart from
+  // the cell's own background; the pinned cells of the selected row are drawn
+  // in the colour of its loose cells where one is in view. ArrowDown to the
+  // third row, not selected, holds the same for it.
+  for (const [engine, type] of Object.entries({chromium, firefox})) {
+    browsers[engine] = await type.launch(engine === 'chromium' ? {ignoreDefaultArgs: ['--hide-scrollbars']} : {});
+    for (const width of WIDTHS) for (const theme of ['light', 'dark']) for (let load = 1; load <= LOADS; load += 1) {
+      const stand = `${engine}-${width}-${theme}-forced-${load}`;
+      const note = (detail) => failures.push({stand, ...detail});
+      const page = await browsers[engine].newPage({viewport: {width, height: 900}});
+      await page.emulateMedia({colorScheme: theme, forcedColors: 'active'});
+      const errors = [];
+      page.on('console', (message) => { if (message.type() === 'error' && !/publicPath/u.test(message.text())) errors.push(message.text()); });
+      page.on('pageerror', (error) => { if (!/publicPath/u.test(error.message)) errors.push(error.message); });
+      await page.setContent(`<!doctype html><html class="theme-${theme}" lang="ru"><head><meta charset="utf-8"></head><body style="margin:0;padding:16px;background:var(--sf-surface-page)">
+        <sf-view-table id="t" layout="table" toolbar="false" selectable="true" aria-label="Решения"></sf-view-table></body></html>`);
+      for (const path of styles) await page.addStyleTag({path});
+      for (const path of modules) await page.addScriptTag({path, type: 'module'});
+      await page.waitForFunction(() => Boolean(customElements.get('sf-view-table')), null, {timeout: 15000});
+      if (!await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {
+        note({point: 5, said: 'the page is in forced colours', got: false});
+        await page.close();
+        continue;
+      }
+      await page.evaluate(({columns, rows}) => {
+        const table = document.querySelector('#t');
+        table.setColumns(columns);
+        table.setRows(rows);
+      }, {columns: FORCED_COLUMNS, rows: ROWS});
+      await page.waitForFunction(() => document.querySelectorAll('#t tbody tr[data-row-id]').length === 5, null, {timeout: 10000});
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(400);
+
+      const boxCell = await page.locator('#t tbody tr[data-row-id="r-2"] td[data-key="select"]').boundingBox();
+      if (!boxCell) { note({point: 5, said: 'the second row has its box', got: null}); await page.close(); continue; }
+      await page.mouse.click(boxCell.x + boxCell.width / 2, boxCell.y + boxCell.height / 2);
+      await page.waitForTimeout(150);
+      const first = page.locator('#t tbody tr[data-row-id="r-1"] td[data-key="title"]');
+      const firstBox = await first.boundingBox();
+      await page.mouse.click(firstBox.x + firstBox.width - 6, firstBox.y + firstBox.height / 2);
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(250);
+      const idle = await page.screenshot();
+      const stepReport = [];
+      for (const [rowId, selected] of [['r-2', true], ['r-3', false]]) {
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(250);
+        const ringShot = await page.screenshot();
+        const found = await page.evaluate(async ({id, idlePng, ringPng}) => {
+          const decode = async (png) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${png}`;
+            await image.decode();
+            const canvas = Object.assign(document.createElement('canvas'), {width: image.width, height: image.height});
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            return (x, y) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+          };
+          const [before, after] = [await decode(idlePng), await decode(ringPng)];
+          const step = (a, b) => Math.max(...[0, 1, 2].map((channel) => Math.abs(a[channel] - b[channel])));
+          const probe = document.createElement('div');
+          probe.style.blockSize = 'var(--sf-focus--width)';
+          document.body.append(probe);
+          const ring = probe.getBoundingClientRect().height;
+          probe.remove();
+          const line = Math.floor(ring / 2);
+          const row = document.querySelector(`#t tbody tr[data-row-id="${id}"]`);
+          const area = row.closest('.sf-table-scroll');
+          const box = area.getBoundingClientRect();
+          const left = box.left + area.clientLeft;
+          const right = Math.min(left + area.clientWidth, window.innerWidth);
+          const cells = [];
+          for (const cell of row.children) {
+            const rect = cell.getBoundingClientRect();
+            const from = Math.max(rect.left, left);
+            const to = Math.min(rect.right, right);
+            if (to - from < 8) continue;
+            const x = Math.floor((from + to) / 2);
+            const y = Math.floor(rect.top) + line;
+            if (document.elementFromPoint(x, y)?.closest('td, th') !== cell) continue;
+            const ground = after(x, Math.floor(rect.top) + Math.ceil(ring) + 3);
+            cells.push({key: cell.dataset.key ?? cell.cellIndex, pinned: cell.hasAttribute('data-sf-pinned'),
+              changed: step(before(x, y), after(x, y)), apart: step(after(x, y), ground), ground});
+          }
+          const start = row.children[0].getBoundingClientRect();
+          const sx = Math.floor(start.left) + line;
+          const sy = Math.floor(start.top + start.height / 2);
+          const startBand = sx >= left ? {changed: step(before(sx, sy), after(sx, sy)), apart: step(after(sx, sy), after(sx + Math.ceil(ring) + 2, sy))} : null;
+          return {focused: document.activeElement === row && row.matches(':focus-visible'), selected: row.hasAttribute('data-selected'), cells, startBand};
+        }, {id: rowId, idlePng: idle.toString('base64'), ringPng: ringShot.toString('base64')});
+        if (!found.focused) note({point: 5, row: rowId, said: 'ArrowDown puts the keyboard focus on the row', got: found.focused});
+        if (found.selected !== selected) note({point: 5, row: rowId, said: selected ? 'the row is selected' : 'the row is not selected', got: found.selected});
+        if (!found.cells.some((cell) => cell.pinned)) note({point: 5, row: rowId, said: 'a pinned cell of the row is in view', got: found.cells.map((cell) => cell.key)});
+        const dark = found.cells.filter((cell) => cell.changed <= 30 || cell.apart <= 30);
+        if (dark.length) note({point: 5, row: rowId, said: 'the ring shows inside the top edge of every cell in view', got: dark});
+        if (!found.startBand || found.startBand.changed <= 30 || found.startBand.apart <= 30) note({point: 5, row: rowId, said: 'the ring shows on the row\'s start edge', got: found.startBand});
+        if (selected) {
+          const loose = found.cells.find((cell) => !cell.pinned);
+          const off = loose ? found.cells.filter((cell) => cell.pinned && Math.max(...[0, 1, 2].map((channel) => Math.abs(cell.ground[channel] - loose.ground[channel]))) > 24) : [];
+          if (off.length) note({point: 5, row: rowId, said: 'the selected row\'s pinned cells take the colour of its loose cells', got: {loose: loose.ground, pinned: off}});
+        }
+        stepReport.push({row: rowId, cells: found.cells.map(({key, pinned, changed, apart}) => ({key, pinned, changed, apart})), start: found.startBand});
+      }
+      if (errors.length) note({point: 4, said: 'the console is clean', got: errors});
+      report.push({stand, forced: true, steps: stepReport});
       await page.close();
     }
     await browsers[engine].close();

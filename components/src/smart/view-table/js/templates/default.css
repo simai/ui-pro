@@ -1554,6 +1554,16 @@
       background-color: Highlight;
       color: HighlightText;
     }
+
+    /* A selected row's pinned cells take the selection too. Their own
+       background (inherit, the pinned rule above) outranks the rule before,
+       so they stayed Canvas, and the keyboard focus ring each cell draws in
+       its colour (HighlightText) was white on white there, black on black in
+       dark. */
+    :is(sf-view-table, sf-table) .sf-table-scroll tbody tr[data-selected] > [data-sf-pinned] {
+      background-color: Highlight;
+      color: HighlightText;
+    }
   }
 
   /* The guide is one line, 1px in the colour of every other line in the table —
