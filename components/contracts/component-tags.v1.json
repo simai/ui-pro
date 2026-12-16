@@ -129,7 +129,7 @@
     {
       "tag": "sf-property-view",
       "package": "pro",
-      "version": "1.37.3",
+      "version": "1.38.0",
       "loaded_by": "loader",
       "rule": "cl-view-properties",
       "id": "smart.view-properties",
@@ -170,7 +170,7 @@
     {
       "tag": "sf-view-properties",
       "package": "pro",
-      "version": "1.37.3",
+      "version": "1.38.0",
       "loaded_by": "loader",
       "rule": "cl-view-properties",
       "id": "smart.view-properties"

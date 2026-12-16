@@ -263,7 +263,7 @@ digest; going back sends nothing and keeps every entry. A host whose digest no
 longer matches what the save would do asks again, and the new summary is shown:
 a person confirms what will actually happen. A create is never confirmed.
 
-## The reason of a change and the delete question (since 1.37.3)
+## The reason of a change and the delete question (since 1.38.0)
 
 A host that keeps the reason of a change announces the capability
 `change-reason` (port 1.23.0, owner decision C460). An edit then has «Указать

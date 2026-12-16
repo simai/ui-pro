@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.37.3",
+  "version": "1.38.0",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1738,9 +1738,9 @@
       },
       {
         "from": "1.37.2",
-        "to": "1.37.3",
+        "to": "1.38.0",
         "changes": [
-          "Shows the person the answers of simai.property-view-port 1.23.0 (group build 27, owner decision C460, variant R-B) it only accepted since 1.37.1, ported from the View set's sf-view-properties 1.39 (View 1.27.1): with the host capability change-reason, an edit draws «Add a reason» at the end of the bar and, once pressed or when the record's change_reason says required, the reason field above the bar (sf-input-textarea, the host's hint, max_length up to 500); the save sends reason (trimmed, control characters but a line feed taken out, only when not empty), a required reason left empty or one over the limit is held before anything is sent, and a refusal reason_required or reason_invalid shows the host's message under the field with nothing written and every entry kept; a confirmation's own confirm.reason opens the field above the question, and the reason survives the confirmation. record.delete may be refused confirm_required (or the record requires a reason): the card asks in the C39 question window (sf-modal size question with sf-confirm appearance window, danger), «Delete the record «…»?» with the host's summary and the reason field, raises the delete again with the digest and the reason, asks again in the same window when a new confirmation comes, and keeps the window with the host's words for reason_required / reason_invalid. A host without change-reason and without confirm_required sees exactly what 1.37.2 drew. The words of the reason and the delete question ship in every language of the localization registry (C278; lang/<code>.json for zh-hans, es, pt-br, de, fr, it, ja, ko, ar beside en and ru); the copy's other words stay en and ru. Not ported: the reason in the record's history (this copy draws no history level; the View set's C305 history is the bundle's to take). View 1.27.1's other change to this folder, the feed landing (1.39.1), has nothing to land in this copy, which has no feed. sf-modal and sf-confirm are asked for through SF.Loader.ensure when the question opens. 1.37.3 is above 1.37.2, the highest on any ui-pro or ui-view ref. Nothing to change for a host that sends none of these answers."
+          "Shows the person the answers of simai.property-view-port 1.23.0 (group build 27, owner decision C460, variant R-B) it only accepted since 1.37.1, ported from the View set's sf-view-properties 1.39 (View 1.27.1): with the host capability change-reason, an edit draws «Add a reason» at the end of the bar and, once pressed or when the record's change_reason says required, the reason field above the bar (sf-input-textarea, the host's hint, max_length up to 500); the save sends reason (trimmed, control characters but a line feed taken out, only when not empty), a required reason left empty or one over the limit is held before anything is sent, and a refusal reason_required or reason_invalid shows the host's message under the field with nothing written and every entry kept; a confirmation's own confirm.reason opens the field above the question, and the reason survives the confirmation. record.delete may be refused confirm_required (or the record requires a reason): the card asks in the C39 question window (sf-modal size question with sf-confirm appearance window, danger), «Delete the record «…»?» with the host's summary and the reason field, raises the delete again with the digest and the reason, asks again in the same window when a new confirmation comes, and keeps the window with the host's words for reason_required / reason_invalid. A host without change-reason and without confirm_required sees exactly what 1.37.2 drew. The words of the reason and the delete question ship in every language of the localization registry (C278; lang/<code>.json for zh-hans, es, pt-br, de, fr, it, ja, ko, ar beside en and ru); the copy's other words stay en and ru. Not ported: the reason in the record's history (this copy draws no history level; the View set's C305 history is the bundle's to take). View 1.27.1's other change to this folder, the feed landing (1.39.1), has nothing to land in this copy, which has no feed. sf-modal and sf-confirm are asked for through SF.Loader.ensure when the question opens. 1.38.0 is above 1.37.2, the highest on any ui-pro or ui-view ref. Nothing to change for a host that sends none of these answers."
         ]
       }
     ]
@@ -1751,7 +1751,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "490bfe04409dd23bc57f5487375ce52aaf6a2b58dd330b1f55a6998c130ec7ea"
+        "sha256": "79ced3e4ca8e2d42fb09dfd881ba06812d4bee74952a8a3beedb460554f1b061"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1803,7 +1803,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "a07aa9136eace6028b5fca4a12ecd89c620f8608dcf5de348552a36fb04469bc"
+        "sha256": "deb2d944f75f0af57b8ce2fa0f4b6f21c5a068b8a633c4411349900c56850c77"
       }
     ],
     "generated_runtime": []

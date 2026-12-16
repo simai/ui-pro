@@ -165,7 +165,7 @@ const camelWords = (words = {}) => Object.fromEntries(Object.entries(words)
 const PROPERTY_VIEW_TEXT = {
     en: camelWords(en.runtime),
     ru: camelWords(ru.runtime),
-    // The words of the change reason and the delete question (1.37.3, port
+    // The words of the change reason and the delete question (1.38.0, port
     // 1.23.0) in the other languages of the localization registry (C278); the
     // rest of this copy's words are en and ru only, as before.
     "zh-hans": camelWords(zhhans.runtime),

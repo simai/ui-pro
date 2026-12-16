@@ -2,7 +2,7 @@
 // Usage: node this-file /absolute/path/to/output
 //
 // The answers of simai.property-view-port 1.23.0 shown to the person by this
-// package's copy of sf-view-properties (1.37.3; owner decision C460, variant
+// package's copy of sf-view-properties (1.38.0; owner decision C460, variant
 // R-B, ported from the View set's sf-view-properties 1.39), and the
 // conversation's words of sf-message-log in every registry language (2.1.1).
 // Served over HTTP as a distr, driven by real clicks and typing:
