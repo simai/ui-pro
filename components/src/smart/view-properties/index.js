@@ -2930,9 +2930,8 @@ class SfPropertyView extends PropertyViewElement {
     openReason() {
         if (!this.reasonOffered || this.reasonOpen) return false;
         this.reasonOpen = true;
-        this._ensureTags(["sf-input-textarea"]);
         this.requestComponentUpdate("reason");
-        this.whenRendered?.(() => requestAnimationFrame(() => this._focusReason()), {next: true});
+        this._focusReasonSoon();
         return true;
     }
 
@@ -2991,9 +2990,8 @@ class SfPropertyView extends PropertyViewElement {
     _showReasonError(message) {
         this.reasonOpen = true;
         this.reasonError = String(message);
-        this._ensureTags(["sf-input-textarea"]);
         this.requestComponentUpdate("reason");
-        this.whenRendered?.(() => requestAnimationFrame(() => this._focusReason()), {next: true});
+        this._focusReasonSoon();
     }
 
     _reasonControl() {
@@ -3003,9 +3001,29 @@ class SfPropertyView extends PropertyViewElement {
 
     _focusReason() {
         const control = this._reasonControl();
-        (control?.querySelector?.("textarea") ?? control)?.focus?.({preventScroll: false});
-        control?.scrollIntoView?.({block: "nearest"});
-        return Boolean(control);
+        const area = control?.querySelector?.("textarea");
+        if (!area) return false;
+        area.focus({preventScroll: false});
+        control.scrollIntoView?.({block: "nearest"});
+        return true;
+    }
+
+    // The field's element may arrive after the press (sf-input-textarea is a
+    // lazy relation, asked for here): the focus waits for its textarea, a few
+    // frames at most, and never takes the focus from somewhere the person
+    // moved it meanwhile.
+    async _focusReasonSoon() {
+        const before = globalThis.document?.activeElement ?? null;
+        await this._ensureTags(["sf-input-textarea"]);
+        await this.whenRendered?.(null, {next: false});
+        for (let frame = 0; frame < 20; frame += 1) {
+            await new Promise((done) => requestAnimationFrame(done));
+            if (!this.reasonShown) return false;
+            const now = globalThis.document?.activeElement ?? null;
+            if (now !== before && now !== globalThis.document?.body && !this.contains(now) && !this.panelContent?.()?.contains?.(now)) return false;
+            if (this._focusReason()) return true;
+        }
+        return false;
     }
 
     confirmSave() {

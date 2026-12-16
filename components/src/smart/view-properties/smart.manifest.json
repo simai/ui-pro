@@ -1751,7 +1751,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "a02ade78ea603ef8027f7773a2565de6079be71b7c4d7ec5eed06e864d442ab9"
+        "sha256": "b031adb8779908712ebcfc3a44eff84ed8bcf59abfda8c83b615b1995f348f5d"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",

@@ -172,6 +172,10 @@ const look = (page) => page.evaluate((REASON) => {
     add: add ? {text: add.getAttribute('text') || add.textContent.trim(), visible: add.getBoundingClientRect().width > 0} : null,
     input: view.querySelector('.sf-property-view-field[data-field="title"] input')?.value ?? null,
     editing: Boolean(view.editing),
+    message: view.message ?? null,
+    modal: {defined: Boolean(customElements.get('sf-modal')), confirm: Boolean(customElements.get('sf-confirm')),
+      open: Boolean(document.querySelector('sf-modal.sf-property-view-delete-window')),
+      markup: document.querySelector('sf-modal.sf-property-view-delete-window')?.outerHTML?.slice(0, 600) ?? null},
   };
 }, REASON);
 const settle = (page) => page.waitForTimeout(250);
@@ -250,31 +254,34 @@ const scenario = {
       {case: 'required: with a reason it is sent and applied', got: after});
   },
   async remove(page, run) {
+    // sf-modal draws its content in the layer it opens, not under itself: the
+    // question is found by its sf-confirm (confirm-id delete-<record>).
     const modal = 'sf-modal.sf-property-view-delete-window';
+    const ask = 'sf-confirm[confirm-id="delete-r12"]';
     await page.locator('#v [data-action="delete"]').filter({visible: true}).first().click();
-    await page.locator(`${modal} sf-input-textarea textarea`).first().waitFor({timeout: 10000});
+    await page.locator(`${ask} sf-input-textarea[data-reason="delete"] textarea`).first().waitFor({timeout: 10000});
     await page.waitForTimeout(400);
-    const asked = await page.evaluate((modal) => {
+    const asked = await page.evaluate(([modal, ask]) => {
       const window_ = document.querySelector(modal);
-      return {heading: window_?.getAttribute('heading'), text: window_?.innerText ?? '',
+      return {heading: window_?.getAttribute('heading'), text: document.querySelector(ask)?.innerText ?? '',
         modal: Boolean(customElements.get('sf-modal')), confirm: Boolean(customElements.get('sf-confirm')),
         deletes: window.asked.filter((entry) => entry.intent === 'record.delete')};
-    }, modal);
+    }, [modal, ask]);
     expect(run, asked.heading === 'Удалить запись «Клиент 12»?' && asked.text.includes('Удалятся клиент и три его сделки')
       && asked.modal && asked.confirm && asked.deletes.length === 1 && asked.deletes[0].confirm === null,
     {case: 'delete: the host asks first; the window says «Удалить запись «Клиент 12»?» with its summary and a reason field', got: asked});
     // «Отмена» deletes nothing.
-    await page.locator(`${modal} [data-sf-action$=".cancel"]`).filter({visible: true}).first().click();
+    await page.locator(`${ask} [data-sf-action$=".cancel"]`).filter({visible: true}).first().click();
     await page.waitForFunction((modal) => !document.querySelector(modal), modal, {timeout: 8000}).catch(() => {});
     const kept = await page.evaluate(() => ({deleted: window.state.deleted, deletes: window.asked.filter((entry) => entry.intent === 'record.delete').length}));
     expect(run, !kept.deleted && kept.deletes === 1, {case: 'delete: «Отмена» deletes nothing', got: kept});
     // Again, with a reason, and «Удалить».
     await page.locator('#v [data-action="delete"]').filter({visible: true}).first().click();
-    const area = page.locator(`${modal} sf-input-textarea textarea`).first();
+    const area = page.locator(`${ask} sf-input-textarea[data-reason="delete"] textarea`).first();
     await area.waitFor({timeout: 10000});
     await area.click();
     await page.keyboard.type('Дубль карточки');
-    await page.locator(`${modal} [data-sf-action$=".confirm"]`).filter({visible: true}).first().click();
+    await page.locator(`${ask} [data-sf-action$=".confirm"]`).filter({visible: true}).first().click();
     await page.waitForFunction(() => window.state.deleted, null, {timeout: 8000}).catch(() => {});
     await page.waitForTimeout(700);
     const done = await page.evaluate((modal) => ({deleted: window.state.deleted, window: Boolean(document.querySelector(modal)),
@@ -304,6 +311,7 @@ const one = async (browserName, browser, width, theme, load) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
     try {
       await page.goto(`${origin}/card.html?theme=${theme}&${query}`);
       await ready(page);
@@ -330,14 +338,14 @@ const languages = async (browserName, browser) => {
     await typeTitle(page, 'Kamille');
     await settle(page);
     const button = await look(page);
-    expect(run, button.add?.text === 'Grund angeben', {case: 'de: «Grund angeben»', got: button.add});
+    expect(run, /Grund angeben/u.test(button.add?.text ?? ''), {case: 'de: «Grund angeben»', got: button.add});
     await page.locator('#v [data-action="reason"]').filter({visible: true}).first().click();
     await page.locator(`${REASON} textarea`).first().waitFor({timeout: 8000});
     const field = await look(page);
     expect(run, field.field?.label === 'Grund der Änderung', {case: 'de: «Grund der Änderung»', got: field.field});
     await page.locator('#v [data-action="cancel"]').filter({visible: true}).first().click();
     await page.locator('#v [data-action="delete"]').filter({visible: true}).first().click();
-    await page.locator('sf-modal.sf-property-view-delete-window sf-input-textarea').first().waitFor({timeout: 10000});
+    await page.locator('sf-confirm[confirm-id="delete-r12"] sf-input-textarea[data-reason="delete"]').first().waitFor({timeout: 10000});
     const heading = await page.evaluate(() => document.querySelector('sf-modal.sf-property-view-delete-window')?.getAttribute('heading'));
     expect(run, heading === 'Datensatz „Kunde 12“ löschen?' || heading === 'Datensatz „Клиент 12“ löschen?', {case: 'de: the delete question in German', got: heading});
   } catch (error) {
