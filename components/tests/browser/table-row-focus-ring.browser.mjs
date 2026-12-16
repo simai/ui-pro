@@ -310,9 +310,17 @@ try {
             const x = Math.floor((from + to) / 2);
             const y = Math.floor(rect.top) + line;
             if (document.elementFromPoint(x, y)?.closest('td, th') !== cell) continue;
-            const ground = after(x, Math.floor(rect.top) + Math.ceil(ring) + 3);
+            // The cell's own ground: just inside its top start corner, clear of
+            // the ring and of what the cell holds (a control drawn in the middle).
+            const gx = Math.floor(from) + Math.ceil(ring) + 3;
+            const gy = Math.floor(rect.top) + Math.ceil(ring) + 3;
+            const ground = after(gx, gy);
+            // A pinned cell over a scrolled one: where Highlight is see-through
+            // (Chromium's emulation on macOS; Windows draws it solid) the cell
+            // beneath shows through, so its colour is not compared there.
+            const over = document.elementsFromPoint(gx, gy).filter((element) => element.matches('td, th')).length > 1;
             cells.push({key: cell.dataset.key ?? cell.cellIndex, pinned: cell.hasAttribute('data-sf-pinned'),
-              changed: step(before(x, y), after(x, y)), apart: step(after(x, y), ground), ground});
+              changed: step(before(x, y), after(x, y)), apart: step(after(x, y), ground), ground, over});
           }
           const start = row.children[0].getBoundingClientRect();
           const sx = Math.floor(start.left) + line;
@@ -328,10 +336,10 @@ try {
         if (!found.startBand || found.startBand.changed <= 30 || found.startBand.apart <= 30) note({point: 5, row: rowId, said: 'the ring shows on the row\'s start edge', got: found.startBand});
         if (selected) {
           const loose = found.cells.find((cell) => !cell.pinned);
-          const off = loose ? found.cells.filter((cell) => cell.pinned && Math.max(...[0, 1, 2].map((channel) => Math.abs(cell.ground[channel] - loose.ground[channel]))) > 24) : [];
+          const off = loose ? found.cells.filter((cell) => cell.pinned && !cell.over && Math.max(...[0, 1, 2].map((channel) => Math.abs(cell.ground[channel] - loose.ground[channel]))) > 24) : [];
           if (off.length) note({point: 5, row: rowId, said: 'the selected row\'s pinned cells take the colour of its loose cells', got: {loose: loose.ground, pinned: off}});
         }
-        stepReport.push({row: rowId, cells: found.cells.map(({key, pinned, changed, apart}) => ({key, pinned, changed, apart})), start: found.startBand});
+        stepReport.push({row: rowId, cells: found.cells.map(({key, pinned, changed, apart, over}) => ({key, pinned, changed, apart, over})), start: found.startBand});
       }
       if (errors.length) note({point: 4, said: 'the console is clean', got: errors});
       report.push({stand, forced: true, steps: stepReport});
