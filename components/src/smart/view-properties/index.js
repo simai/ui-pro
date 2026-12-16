@@ -3023,7 +3023,13 @@ class SfPropertyView extends PropertyViewElement {
             if (!this.reasonShown) return false;
             const now = globalThis.document?.activeElement ?? null;
             if (now !== before && now !== globalThis.document?.body && !this.contains(now) && !this.panelContent?.()?.contains?.(now)) return false;
-            if (this._focusReason()) return true;
+            // A focus the textarea lost again at once (its element drawing
+            // itself once more, Firefox under load) is given back: the field
+            // holds the focus one frame before the wait ends.
+            if (this._focusReason()) {
+                await new Promise((done) => requestAnimationFrame(done));
+                if (this._reasonControl()?.contains?.(globalThis.document?.activeElement)) return true;
+            }
         }
         return false;
     }
