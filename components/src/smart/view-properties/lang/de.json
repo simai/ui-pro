@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "Datensatz „{record}“ löschen?",
+    "delete-text": "Löschen",
+    "reason-add-text": "Grund angeben",
+    "reason-delete-required-text": "Geben Sie den Grund für das Löschen an",
+    "reason-hint-text": "Wird im Verlauf des Datensatzes gespeichert",
+    "reason-invalid-text": "Der Grund wurde nicht angenommen: Formulieren Sie ihn anders",
+    "reason-required-text": "Geben Sie den Grund für die Änderung an",
+    "reason-text": "Grund der Änderung",
+    "reason-too-long-text": "Kürzen Sie den Grund auf {n} Zeichen"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "Supprimer l’enregistrement « {record} » ?",
+    "delete-text": "Supprimer",
+    "reason-add-text": "Ajouter un motif",
+    "reason-delete-required-text": "Indiquez le motif de la suppression",
+    "reason-hint-text": "Il sera inscrit dans l’historique de l’enregistrement",
+    "reason-invalid-text": "Le motif n’a pas été accepté : formulez-le autrement",
+    "reason-required-text": "Indiquez le motif de la modification",
+    "reason-text": "Motif de la modification",
+    "reason-too-long-text": "Raccourcissez le motif à {n} caractères"
+  }
+}

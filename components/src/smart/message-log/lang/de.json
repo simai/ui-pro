@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "earlier-text": "Frühere Nachrichten anzeigen",
+    "empty-text": "Noch keine Nachrichten",
+    "error-text": "Die Nachrichten konnten nicht geladen werden",
+    "latest-label": "Zur neuesten Nachricht",
+    "loading-earlier-text": "Frühere Nachrichten werden geladen",
+    "loading-text": "Nachrichten werden geladen",
+    "new-text": "Neu",
+    "log-label": "Nachrichten",
+    "region-label": "Unterhaltung",
+    "you-text": "Sie"
+  }
+}

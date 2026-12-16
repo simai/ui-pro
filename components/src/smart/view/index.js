@@ -954,6 +954,10 @@ class SfDataView extends DataViewElement {
         delete query.filters_chosen;
         delete query.saved_filter;
         this.query = query;
+        // The search box shows the new group's search, not the old one's (View
+        // 1.27.1, sf-view 1.51.2 there): the query starts without a search, and
+        // a box the person had typed into kept the old group's words.
+        this._syncSearchBoxes(this.query.search ?? "");
         this._setState("loading", pageText(DATA_VIEW_TEXT, "stateLoading", this));
         this._requestHostPort();
     }

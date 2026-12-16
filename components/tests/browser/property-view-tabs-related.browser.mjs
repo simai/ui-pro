@@ -111,7 +111,7 @@ const listPort = (group, record) => ({
     const records = Array.from({length: 8}, (_, index) => ({id: group + '-' + index, name: NAMES[group] + ' ' + (index + 1), revision: 'r1', actions: []}));
     return {answer: 'applied', sequence: payload.sequence, data: {records, total: 8,
       columns: [{key: 'name', label: 'Название', role: 'title', width: 240}],
-      echo: {search: '', filters: {}, sort: [], page: payload.query?.page ?? 1, per_page: 10}}};
+      echo: {search: payload.query?.search ?? '', filters: {}, sort: [], page: payload.query?.page ?? 1, per_page: 10}}};
   },
 });
 document.addEventListener('sf-host-port-request', (event) => {
@@ -168,6 +168,15 @@ const COMPOSER = () => `${head()}<body style="margin:0"><script>${HOST}</script>
 </sf-view>
 ${scripts()}</body></html>`;
 
+// View 1.27.1 (sf-view 1.47.3 here): the same composer with the table's own
+// toolbar, so a person can search before the group changes.
+const COMPOSER_SEARCH = () => `${head()}<body style="margin:0"><script>${HOST}</script>
+<sf-view id="list" row-cap="5" port-owner="dashboard" port-record="r1" port-group="sites">
+  <sf-view-table slot="content"></sf-view-table>
+</sf-view>
+<button id="elsewhere" type="button">elsewhere</button>
+${scripts()}</body></html>`;
+
 const PLAIN = (title, id) => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${title}</title></head><body><h1 id="${id}">${title}</h1><script>addEventListener('unload', () => {});</script></body></html>`;
 
 const TYPES = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -180,6 +189,7 @@ const server = createServer(async (request, response) => {
   };
   if (url.pathname === '/card.html') return send(CARD());
   if (url.pathname === '/composer.html') return send(COMPOSER());
+  if (url.pathname === '/composer-search.html') return send(COMPOSER_SEARCH());
   if (url.pathname === '/list.html') return send(PLAIN(`list:${url.searchParams.get('group')}`, 'list'));
   if (url.pathname === '/other.html') return send(PLAIN('other', 'other'));
   if (url.pathname.startsWith('/d/')) {
@@ -380,12 +390,48 @@ const composer = async (browserName, browser) => {
   await context.close();
 };
 
+// A search typed in the toolbar, then port-group written again: the box shows
+// the new group's (empty) search, as the query does (View 1.27.1, sf-view 1.47.3).
+const composerSearch = async (browserName, browser) => {
+  const run = {browser: browserName, width: 1440, load: 'composer-search'};
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}});
+  const page = await context.newPage();
+  const steps = {};
+  try {
+    await page.goto(`${origin}/composer-search.html`);
+    await page.waitForFunction(() => customElements.get('sf-view') && document.querySelectorAll('#list tbody tr, #list .sf-table-list-item').length > 0, null, {timeout: 15000});
+    const box = page.locator('#list .sf-search-input input, #list sf-input[name="sf_table_search"] input').filter({visible: true}).first();
+    await box.click();
+    await page.keyboard.type('Сайт 1');
+    await page.waitForFunction(() => document.getElementById('list').query?.search === 'Сайт 1', null, {timeout: 6000});
+    await page.locator('#elsewhere').click();
+    steps.typed = await box.inputValue();
+    await page.evaluate(() => document.getElementById('list').setAttribute('port-group', 'licences'));
+    // While the new group is on its way (the host answers after SLOW ms).
+    await page.waitForTimeout(SLOW / 4);
+    steps.waiting = await box.inputValue();
+    await page.waitForFunction(() => {
+      const rows = [...document.querySelectorAll('#list tbody tr, #list .sf-table-list-item')].map((row) => row.innerText);
+      return rows.length > 0 && rows.every((text) => text.includes('Лицензия'));
+    }, null, {timeout: 6000}).catch(() => {});
+    steps.after = {box: await box.inputValue(), query: await page.evaluate(() => document.getElementById('list').query?.search ?? null)};
+    if (steps.typed !== 'Сайт 1' || steps.waiting !== '' || steps.after.box !== '' || steps.after.query !== '') {
+      note(run, {case: 'a written port-group empties the search box at once, with the query, not when the new group answers', got: steps});
+    }
+  } catch (error) {
+    note(run, {case: 'the composer search run did not finish', message: String(error.message).split('\n')[0], steps});
+  }
+  runs.push({...run, steps});
+  await context.close();
+};
+
 try {
   for (const name of BROWSERS) {
     const browser = await playwright[name].launch(name === 'chromium' ? {ignoreDefaultArgs: ['--hide-scrollbars']} : {});
     try {
       for (const width of WIDTHS) for (let load = 1; load <= LOADS; load += 1) await one(name, browser, width, load);
       await composer(name, browser);
+      await composerSearch(name, browser);
       await semantics(name, browser);
     } finally {
       await browser.close();

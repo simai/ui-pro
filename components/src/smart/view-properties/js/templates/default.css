@@ -545,6 +545,22 @@
   /* Save and cancel hold the end of the bar; what is said about the edit, and
      the record's own actions, hold the start. */
 
+  /* The reason of the change (C460, port 1.23.0), above the bar it belongs to:
+     on the bar's own inline geometry, so its label stands on the axis of Save
+     (in a panel the bar takes back the drawer's gutter; in place both are 0). */
+  .sf-property-view-reason {
+    display: block;
+    flex: 0 0 auto;
+    margin-inline: calc(-1 * var(--sf-property-view--panel-bleed, 0px));
+    padding: var(--sf-space-1) var(--sf-property-view--panel-axis, 0px) 0;
+  }
+
+  /* «Add a reason» stands at the far end of the bar (C159 (4)). */
+  .sf-property-view-reason-add {
+    display: flex;
+    margin-inline-start: auto;
+  }
+
 
   /* The group being edited says so, so a person can see which card the bar at the
      bottom belongs to. */

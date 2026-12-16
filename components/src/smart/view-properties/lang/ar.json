@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "هل تريد حذف السجل «{record}»؟",
+    "delete-text": "حذف",
+    "reason-add-text": "إضافة سبب",
+    "reason-delete-required-text": "اذكر سبب الحذف",
+    "reason-hint-text": "سيُحفظ في سجل تغييرات السجل",
+    "reason-invalid-text": "لم يُقبل السبب: صِغه بطريقة أخرى",
+    "reason-required-text": "اذكر سبب التغيير",
+    "reason-text": "سبب التغيير",
+    "reason-too-long-text": "اختصر السبب إلى {n} حرفًا"
+  }
+}

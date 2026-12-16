@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "earlier-text": "以前のメッセージを表示",
+    "empty-text": "まだメッセージはありません",
+    "error-text": "メッセージを読み込めませんでした",
+    "latest-label": "最新のメッセージへ",
+    "loading-earlier-text": "以前のメッセージを読み込み中",
+    "loading-text": "メッセージを読み込んでいます",
+    "new-text": "新着",
+    "log-label": "メッセージ",
+    "region-label": "会話",
+    "you-text": "あなた"
+  }
+}

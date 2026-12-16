@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.37.2",
+  "version": "1.37.3",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1735,6 +1735,13 @@
         "changes": [
           "The record card tabs fix of the View set (View 1.27.0, view-5440809a1c9b; sf-view-properties 1.39.0 there, ui-view ec4c4df6..5c30b922), ported to this copy: (1) js/templates/default.js renderRelatedList wraps the related group's sf-view in lit keyed(`${recordId}:${groupKey}`), so each record and group is its own element and asks for its own port; before, switching «Лицензии» -> «Сайты» showed the licences in «Сайты» and «Показать все» opened the licences (Larena, update-server cabinet). (2) index.js: the attribute section (observed; requestedSection) chooses the section in load() before the answered one, and a later write turns to it quietly (selectSection quiet); load() reads group.load answer_data.section before the section of the answered group; _sectionChanged sends sf-view-properties-section {section, record_id} from selectSection when the person turns to another section (a tab, the section column, the phone's list), not for the section the card opens on, nor for one the host wrote; on the phone (this copy's list of sections, each its own screen, as the View set's levels) the requested section opens its own screen (openPhoneSection quiet). This copy has no feed, page address or levels arrangement, so the View set's parts for those have nothing to port. 1.37.2 is a new number above this copy's 1.37.1 and not the View set's 1.38.0 or 1.39.0, which carry changes this copy does not have. Nothing to change for a host; a host may keep the section and write it back."
         ]
+      },
+      {
+        "from": "1.37.2",
+        "to": "1.37.3",
+        "changes": [
+          "Shows the person the answers of simai.property-view-port 1.23.0 (group build 27, owner decision C460, variant R-B) it only accepted since 1.37.1, ported from the View set's sf-view-properties 1.39 (View 1.27.1): with the host capability change-reason, an edit draws «Add a reason» at the end of the bar and, once pressed or when the record's change_reason says required, the reason field above the bar (sf-input-textarea, the host's hint, max_length up to 500); the save sends reason (trimmed, control characters but a line feed taken out, only when not empty), a required reason left empty or one over the limit is held before anything is sent, and a refusal reason_required or reason_invalid shows the host's message under the field with nothing written and every entry kept; a confirmation's own confirm.reason opens the field above the question, and the reason survives the confirmation. record.delete may be refused confirm_required (or the record requires a reason): the card asks in the C39 question window (sf-modal size question with sf-confirm appearance window, danger), «Delete the record «…»?» with the host's summary and the reason field, raises the delete again with the digest and the reason, asks again in the same window when a new confirmation comes, and keeps the window with the host's words for reason_required / reason_invalid. A host without change-reason and without confirm_required sees exactly what 1.37.2 drew. The words of the reason and the delete question ship in every language of the localization registry (C278; lang/<code>.json for zh-hans, es, pt-br, de, fr, it, ja, ko, ar beside en and ru); the copy's other words stay en and ru. Not ported: the reason in the record's history (this copy draws no history level; the View set's C305 history is the bundle's to take). View 1.27.1's other change to this folder, the feed landing (1.39.1), has nothing to land in this copy, which has no feed. sf-modal and sf-confirm are asked for through SF.Loader.ensure when the question opens. 1.37.3 is above 1.37.2, the highest on any ui-pro or ui-view ref. Nothing to change for a host that sends none of these answers."
+        ]
       }
     ]
   },
@@ -1744,15 +1751,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "91a9150490165a3fc4322e4a8b753557a5969ba4d9d8ab95459a18e29e8a069e"
+        "sha256": "490bfe04409dd23bc57f5487375ce52aaf6a2b58dd330b1f55a6998c130ec7ea"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "ce5db8f12cad3358c4908b64d5e9a4ea2d6846003585cd63055ddeed9bedf047"
+        "sha256": "e08054bf3fe34085bb79c0c58315288f7921d01d35eb8f02fba710cf02a0779d"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
-        "sha256": "2993291d144b447e3ebd947eafff75fdbf892884d5a94299f083f2c886295fb0"
+        "sha256": "e0c4f59b0bc31368e3e5d6093b6e21fd5e4ae56bbd4e5611fdf280b5e84b7b21"
       },
       {
         "path": "src/smart/view-properties/js/conditions.js",
@@ -1796,7 +1803,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "1de55d4e1f6cda4b85cfe6908ea318668c19045af2b97e28853795c9994a5715"
+        "sha256": "a07aa9136eace6028b5fca4a12ecd89c620f8608dcf5de348552a36fb04469bc"
       }
     ],
     "generated_runtime": []

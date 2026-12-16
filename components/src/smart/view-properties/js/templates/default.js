@@ -822,7 +822,7 @@ function sizeStyle(context) {
 // arrangement as the view's reset question. Going back sends nothing and keeps
 // what was entered.
 function renderConfirmation(context) {
-    return html`
+    return html`${renderReasonField(context)}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group"
              data-confirming="true">
             <span class="sf-property-view-confirm-text" role="alert">${context.confirmation.text}</span>
@@ -850,7 +850,7 @@ function renderConfirmation(context) {
 function renderOpenAllBar(context) {
     if (context.confirmation) return renderConfirmation(context);
     const creating = context.mode === 'create';
-    return html`
+    return html`${creating ? nothing : renderReasonField(context)}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group">
             <sf-button
                     appearance="default"
@@ -873,8 +873,49 @@ function renderOpenAllBar(context) {
             ${context.conflict
                     ? html`<span class="sf-property-view-conflict color-error" role="alert">${context.conflict}</span>`
                     : nothing}
+            ${creating ? nothing : renderReasonButton(context)}
         </div>
     `;
+}
+
+// The reason of the change (owner decision C460, variant R-B; port 1.23.0),
+// as the View set's sf-view-properties 1.39 draws it: above the bar, the
+// field's own label and the host's hint, the limit and the error under it
+// (sf-input-textarea). It stays through a confirmation and a conflict and is
+// cleared when the save applies.
+function renderReasonField(context) {
+    if (!context.reasonShown) return nothing;
+    // The wrapper takes the full row: the Framework draws the field's host as display:contents.
+    return html`<div class="sf-property-view-reason"><sf-input-textarea
+            data-reason="edit"
+            size=${context.controlSize ?? nothing}
+            name="reason"
+            label=${context.reasonLabel}
+            hint=${context.reasonHint}
+            maxlength=${String(context.reasonLimit)}
+            ?required=${context.reasonRequired}
+            .value=${context.reasonText}
+            ?invalid=${Boolean(context.reasonError)}
+            error-message=${context.reasonError || nothing}
+            @input=${(event) => context.component.setReason(event.target?.value ?? '')}
+    ></sf-input-textarea></div>`;
+}
+
+// «Add a reason»: a quiet button at the far end of the bar (C159 (4): a
+// separate action at the end), only while the field is closed and not
+// required.
+function renderReasonButton(context) {
+    if (!context.reasonOffered || context.reasonShown) return nothing;
+    // The wrapper carries the push to the end (sf-button's host is display: contents).
+    return html`<span class="sf-property-view-reason-add"><sf-button
+            appearance="ghost"
+            scheme="on-surface"
+            size=${context.controlSize ?? nothing}
+            icon-start="edit_note"
+            text=${context.reasonAddText}
+            data-action="reason"
+            @click=${() => context.component.openReason()}
+    ></sf-button></span>`;
 }
 
 function renderActions(context, {panel = false} = {}) {
@@ -895,7 +936,7 @@ function renderActions(context, {panel = false} = {}) {
     const hosted = panel && context.hasHostSlot('footer');
     if (!context.editing && !removable && !hosted) return nothing;
 
-    return html`
+    return html`${context.editing ? renderReasonField(context) : nothing}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group">
             ${context.editing
                     ? html`
@@ -921,6 +962,7 @@ function renderActions(context, {panel = false} = {}) {
             ${context.conflict
                     ? html`<span class="sf-property-view-conflict color-error" role="alert">${context.conflict}</span>`
                     : nothing}
+            ${context.editing ? renderReasonButton(context) : nothing}
             <span class="grow"></span>
             ${hosted ? html`<div class="sf-property-view-host-footer flex flex-wrap items-cross-center gap-2">${context.hostSlot('footer')}</div>` : nothing}
             ${removable

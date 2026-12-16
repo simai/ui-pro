@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.47.2",
+  "version": "1.47.3",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1662,6 +1662,13 @@
         "changes": [
           "The record card tabs fix of the View set (View 1.27.0, view-5440809a1c9b; sf-view 1.51.1 there), ported to this copy: index.js PORT_CONTEXT (port-owner, port-record, port-group) observed; attributeChangedCallback calls _askPortAgain on a connected list (not while it upgrades: _controller is set in connectedCallback): epoch + 1, hostPort null, _portRequested false, the query back to the first page without search, sort or filters, loading, _requestHostPort. A list whose port-owner, port-record or port-group is written again while it stands in the page drops the port it was given, ignores the answers still on the way and raises sf-host-port-request again with the new context; before, it went on listing the old group through the old port, and «Показать все» (list.open) went to the old group (Larena, record card tabs). This copy keeps no history entry, so the View set's port:<owner>:<record>:<group> history key has nothing to port. Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.47.2",
+        "to": "1.47.3",
+        "changes": [
+          "View 1.27.1 (view-63bb9e2a06d7; sf-view 1.51.2 there), ported to this copy: _askPortAgain writes the new query's search into the search boxes (_syncSearchBoxes), so a list given another port-group no longer shows the previous group's search text over a query that has none (a box with the focus is left as it is, as there). View 1.27.1's other change to this folder, the history key of a named list in a composite (name|port:<owner>:<record>:<group>), has nothing to port: this copy keeps no history entry. Nothing to change for a host."
+        ]
       }
     ]
   },
@@ -1671,7 +1678,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "bc8a54421b2edac88bf8b8230b25af2067b37f794b2a3c4c6836b1878c21935a"
+        "sha256": "b1818addef42b4297b2c72b75004d2553db2075ac129fd36d14f3d80617e7a73"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

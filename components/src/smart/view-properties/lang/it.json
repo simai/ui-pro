@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "Eliminare il record «{record}»?",
+    "delete-text": "Elimina",
+    "reason-add-text": "Aggiungi un motivo",
+    "reason-delete-required-text": "Indica il motivo dell’eliminazione",
+    "reason-hint-text": "Verrà registrato nella cronologia del record",
+    "reason-invalid-text": "Il motivo non è stato accettato: formulalo in un altro modo",
+    "reason-required-text": "Indica il motivo della modifica",
+    "reason-text": "Motivo della modifica",
+    "reason-too-long-text": "Riduci il motivo a {n} caratteri"
+  }
+}

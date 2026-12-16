@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "레코드 \"{record}\"을(를) 삭제할까요?",
+    "delete-text": "삭제",
+    "reason-add-text": "사유 추가",
+    "reason-delete-required-text": "삭제 사유를 입력하세요",
+    "reason-hint-text": "레코드 기록에 남습니다",
+    "reason-invalid-text": "사유가 받아들여지지 않았습니다. 다르게 작성해 주세요",
+    "reason-required-text": "변경 사유를 입력하세요",
+    "reason-text": "변경 사유",
+    "reason-too-long-text": "사유를 {n}자 이내로 줄여 주세요"
+  }
+}
