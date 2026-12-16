@@ -93,8 +93,11 @@ const strip = async (page, rowId) => {
     document.body.append(probe);
     const ring = probe.getBoundingClientRect().height;
     probe.remove();
-    // On a phone the cell runs past the window: the part in it is enough.
-    const right = Math.min(rect.right, window.innerWidth);
+    // On a phone the cell runs past the table's scroll area: the part in it
+    // is enough (inside the area's own scroll bar, which a picture shows).
+    const area = cell.closest('.sf-table-scroll');
+    const areaRight = area ? area.getBoundingClientRect().left + area.clientLeft + area.clientWidth : Infinity;
+    const right = Math.min(rect.right, areaRight, window.innerWidth);
     return {x: Math.round(rect.left), y: Math.round(rect.top), width: Math.floor(right - rect.left), height: Math.round(rect.height), line: Math.floor(ring / 2)};
   }, rowId);
   const png = await page.screenshot({clip: {x: box.x, y: box.y, width: box.width, height: box.height}});
