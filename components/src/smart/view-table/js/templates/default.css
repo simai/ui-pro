@@ -1453,30 +1453,54 @@
      person is is answered by the focus ring instead, and only when the keyboard
      is what put them there.
 
-     The ring is one ring around the row, drawn by a pseudo-element above the
-     pinned cells. A plain outline on the row is painted over by them — a cell
-     is a child of the row, so its background covers the parent's outline — and
-     that is what the consumer saw: blue segments across the loose cells only,
-     appearing the moment a modifier key switched the browser into keyboard
-     modality. */
-  /* Only a row that has the keyboard focus is positioned, because only then is
-     there a ring to hang on it. Positioning every row made each one a stacking
-     context of its own, and a consumer saw pinned cells left unpainted while
-     scrolling a table with two pinned columns — the kind of compositing
-     difference that costs nothing to avoid. */
+     The ring is one ring around the row, drawn above the pinned cells. A
+     plain outline on the row is painted over by them — a cell is a child of
+     the row, so its background covers the parent's outline — and that is what
+     the consumer saw: blue segments across the loose cells only, appearing the
+     moment a modifier key switched the browser into keyboard modality. */
+  /* The ring is drawn by the row's cells, each its share of it (the top and
+     the bottom, the first cell the start, the last the end), on a
+     pseudo-element above the cell's content. A pseudo-element on the row
+     itself -- the ring until 1.19.0 -- moved a cell pinned at the row's end
+     out of its place while the row had the focus: Chrome lays a row's own
+     generated box out against the sticky cells. A cell that is not pinned
+     is positioned only while its row has the ring.
+
+     This copy kept the row's own pseudo-element until sf-view-table 1.45.3
+     (ported from the View set, 2026-12-16), and a table with a fixed layout
+     takes such a box for one more cell: on focus the column that takes the
+     spare room lost half its width and every row grew (48 to 56 in
+     ui-admin), in Chromium, Firefox and WebKit alike. In WebKit the rows then
+     shrank back under a press on another row's title, so the press ended
+     beside the title and opened nothing (ui-admin N1). A box inside a cell
+     is out of the table's layout: the focus moves and the table stands
+     still. */
   :is(sf-view-table, sf-table) tbody tr:focus-visible {
-    position: relative;
     outline: none;
   }
 
-  :is(sf-view-table, sf-table) tbody tr:focus-visible::after {
+  :is(sf-view-table, sf-table) tbody tr:focus-visible > * {
+    position: relative;
+  }
+
+  /* Written short: each logical side and each selector of a ring rule is
+     multiplied by the build's fallbacks (direction, :focus-visible). */
+  :is(sf-view-table, sf-table) tbody tr:focus-visible > *::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 3;
     pointer-events: none;
-    outline: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
-    outline-offset: calc(var(--sf-focus--width) * -1);
+    border: var(--sf-focus--width) var(--sf-focus--style) var(--sf-focus--color);
+    border-inline-width: 0;
+  }
+
+  :is(sf-view-table, sf-table) tbody tr:focus-visible > :first-child::before {
+    border-inline-start-width: var(--sf-focus--width);
+  }
+
+  :is(sf-view-table, sf-table) tbody tr:focus-visible > :last-child::before {
+    border-inline-end-width: var(--sf-focus--width);
   }
 
   :is(sf-view-table, sf-table) tbody tr[data-selected]:hover {
