@@ -3009,14 +3009,16 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     // The field's element may arrive after the press (sf-input-textarea is a
-    // lazy relation, asked for here): the focus waits for its textarea, a few
-    // frames at most, and never takes the focus from somewhere the person
-    // moved it meanwhile.
+    // lazy relation, asked for here): the focus waits for its textarea, three
+    // seconds at most (a busy page draws a fetched element some frames
+    // late), and never takes the focus from somewhere the person moved it
+    // meanwhile.
     async _focusReasonSoon() {
         const before = globalThis.document?.activeElement ?? null;
         await this._ensureTags(["sf-input-textarea"]);
         await this.whenRendered?.(null, {next: false});
-        for (let frame = 0; frame < 20; frame += 1) {
+        const until = Date.now() + 3000;
+        while (Date.now() < until) {
             await new Promise((done) => requestAnimationFrame(done));
             if (!this.reasonShown) return false;
             const now = globalThis.document?.activeElement ?? null;

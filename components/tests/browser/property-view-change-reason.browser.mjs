@@ -204,7 +204,7 @@ const scenario = {
     const pressed = Date.now();
     await page.locator(`${REASON} textarea`).first().waitFor({timeout: 8000});
     // The focus follows the field once its element is there (a lazy relation).
-    const focusMs = await page.waitForFunction((REASON) => document.querySelector(REASON)?.contains(document.activeElement), REASON, {timeout: 2000})
+    const focusMs = await page.waitForFunction((REASON) => document.querySelector(REASON)?.contains(document.activeElement), REASON, {timeout: 4000})
       .then(() => Date.now() - pressed, () => null);
     const opened = {...await look(page), focusMs};
     expect(run, opened.field?.shown && opened.field.focused && !opened.add && opened.field.label === 'Причина изменения',
