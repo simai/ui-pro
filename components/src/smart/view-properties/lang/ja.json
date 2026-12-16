@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "レコード「{record}」を削除しますか？",
+    "delete-text": "削除",
+    "reason-add-text": "理由を追加",
+    "reason-delete-required-text": "削除の理由を入力してください",
+    "reason-hint-text": "レコードの履歴に記録されます",
+    "reason-invalid-text": "理由が受け付けられませんでした。別の表現で入力してください",
+    "reason-required-text": "変更の理由を入力してください",
+    "reason-text": "変更の理由",
+    "reason-too-long-text": "理由を {n} 文字以内にしてください"
+  }
+}

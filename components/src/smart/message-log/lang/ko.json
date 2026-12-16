@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "earlier-text": "이전 메시지 보기",
+    "empty-text": "아직 메시지가 없습니다",
+    "error-text": "메시지를 불러오지 못했습니다",
+    "latest-label": "최신 메시지로",
+    "loading-earlier-text": "이전 메시지를 불러오는 중",
+    "loading-text": "메시지를 불러오는 중",
+    "new-text": "새 메시지",
+    "log-label": "메시지",
+    "region-label": "대화",
+    "you-text": "나"
+  }
+}

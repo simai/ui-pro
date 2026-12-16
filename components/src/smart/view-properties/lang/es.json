@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "¿Eliminar el registro «{record}»?",
+    "delete-text": "Eliminar",
+    "reason-add-text": "Añadir un motivo",
+    "reason-delete-required-text": "Indique el motivo de la eliminación",
+    "reason-hint-text": "Quedará en el historial del registro",
+    "reason-invalid-text": "No se aceptó el motivo: expréselo de otra forma",
+    "reason-required-text": "Indique el motivo del cambio",
+    "reason-text": "Motivo del cambio",
+    "reason-too-long-text": "Acorte el motivo a {n} caracteres"
+  }
+}

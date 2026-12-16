@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "earlier-text": "عرض الرسائل الأقدم",
+    "empty-text": "لا توجد رسائل بعد",
+    "error-text": "تعذّر تحميل الرسائل",
+    "latest-label": "إلى أحدث رسالة",
+    "loading-earlier-text": "جارٍ تحميل الرسائل الأقدم",
+    "loading-text": "جارٍ تحميل الرسائل",
+    "new-text": "جديدة",
+    "log-label": "الرسائل",
+    "region-label": "المحادثة",
+    "you-text": "أنت"
+  }
+}

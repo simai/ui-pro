@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "earlier-text": "Mostra i messaggi precedenti",
+    "empty-text": "Ancora nessun messaggio",
+    "error-text": "Impossibile caricare i messaggi",
+    "latest-label": "Vai all’ultimo messaggio",
+    "loading-earlier-text": "Caricamento dei messaggi precedenti",
+    "loading-text": "Caricamento dei messaggi",
+    "new-text": "Nuovi",
+    "log-label": "Messaggi",
+    "region-label": "Conversazione",
+    "you-text": "Tu"
+  }
+}

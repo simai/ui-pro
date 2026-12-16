@@ -29,8 +29,17 @@ import {noteTagAlias, registerTagAliasRows} from "../../core/js/tag-aliases.js";
 import {noteDeprecated} from "../../core/js/deprecations";
 import {language, pageLocale, pageWord} from "../../core/js/page-language.js";
 import aliases from "./aliases.json";
+import ar from "./lang/ar.json";
+import de from "./lang/de.json";
 import en from "./lang/en.json";
+import es from "./lang/es.json";
+import fr from "./lang/fr.json";
+import it from "./lang/it.json";
+import ja from "./lang/ja.json";
+import ko from "./lang/ko.json";
+import ptbr from "./lang/pt-br.json";
 import ru from "./lang/ru.json";
+import zhhans from "./lang/zh-hans.json";
 import "./js/templates/default.css";
 
 const TAG = "sf-message-log";
@@ -107,11 +116,33 @@ const objectForm = (args, names) => {
 // in a language it ships it reads that entry first; a page changes one of
 // them with SF.language.register("sf-message-log:own", code, words). In any
 // other language the shared entry and its packs speak, as before.
+//
+// Since 2.1.1 it ships every language of the localization registry (C278:
+// en, ru, zh-Hans, es, pt-BR, de, fr, it, ja, ko, ar), so the conversation's
+// loading and failure words (2.1.0) and its older ones are its own in each:
+// before, a German page said the feed's «Einträge werden geladen» under a
+// conversation (ui-control desk note N3 of the Pro acceptance over GB34). The
+// keys are the registry's codes as the page language reads them (lowercase):
+// zh-hans, pt-br.
 const WORDS = {en: {...en.runtime}, ru: {...ru.runtime}};
+Object.assign(WORDS, {
+    "zh-hans": {...zhhans.runtime}, es: {...es.runtime}, "pt-br": {...ptbr.runtime}, de: {...de.runtime},
+    fr: {...fr.runtime}, it: {...it.runtime}, ja: {...ja.runtime}, ko: {...ko.runtime}, ar: {...ar.runtime},
+});
 const OWN = "sf-message-log:own";
+// The shipped language a page locale reads: the locale itself (pt-br), else
+// its language (de-CH -> de), else the registry language of that language
+// (zh-CN, zh -> zh-hans; pt-PT, pt -> pt-br), as the Framework's chain does.
+const shippedOf = (node) => {
+    const locale = String(pageLocale(node) || "").toLowerCase().replace("_", "-");
+    const base = locale.split("-")[0];
+    if (WORDS[locale]) return locale;
+    if (WORDS[base]) return base;
+    return Object.keys(WORDS).find((code) => code.split("-")[0] === base) ?? null;
+};
 const shipsLanguage = (node, key) => {
-    const base = String(pageLocale(node) || "").toLowerCase().split("-")[0];
-    return Boolean(WORDS[base] && Object.prototype.hasOwnProperty.call(WORDS[base], key));
+    const code = shippedOf(node);
+    return Boolean(code && Object.prototype.hasOwnProperty.call(WORDS[code], key));
 };
 
 function defineMessageLog(Feed) {

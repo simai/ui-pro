@@ -1,0 +1,13 @@
+{
+  "runtime": {
+    "delete-question-text": "删除记录“{record}”？",
+    "delete-text": "删除",
+    "reason-add-text": "添加原因",
+    "reason-delete-required-text": "请填写删除原因",
+    "reason-hint-text": "将记入该记录的历史",
+    "reason-invalid-text": "原因未被接受：请换一种说法",
+    "reason-required-text": "请填写更改原因",
+    "reason-text": "更改原因",
+    "reason-too-long-text": "请将原因缩短到 {n} 个字符以内"
+  }
+}

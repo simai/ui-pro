@@ -18,7 +18,7 @@
 // than TAKEN's: View released a change to a component ui-pro ships, and pro
 // has not looked at it. To go green: take the release (the bundle, or the
 // released folders with tests/view-folders-frozen updated), or port its
-// changes to the copies (as for 1.27.0 here), or record why a change does not
+// changes to the copies (as for 1.27.0 and 1.27.1 here), or record why a change does not
 // apply; then move TAKEN to that release.
 //
 // The ui-view checkout is UI_VIEW_ROOT, else ui-view beside the main ui-pro
@@ -32,14 +32,19 @@ import {existsSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import test from 'node:test';
 
-// view-5440809a1c9b: `git -C ui-view rev-parse view-5440809a1c9b:package/src/smart/<folder>`.
+// view-63bb9e2a06d7: `git -C ui-view rev-parse view-63bb9e2a06d7:package/src/smart/<folder>`.
+// View 1.27.1 (2026-12-15; sf-view 1.51.2, sf-view-properties 1.39.1), taken
+// 2026-12-16 (ui-control desk R4 of the 1.27.1 release): sf-view's search box
+// after a new port-group is ported (sf-view 1.47.3); the named list's history
+// key per group and the feed landing have no counterpart in these copies (no
+// history entry, no feed). view-table did not move.
 const TAKEN = {
-  release: 'view-5440809a1c9b',
-  version: '1.27.0',
+  release: 'view-63bb9e2a06d7',
+  version: '1.27.1',
   trees: {
-    'view': '86de6e73cd6286d1945519cbe54b8ae7e03f6059',
+    'view': 'b7e8d21272bcb8902fbb89ebc378788d4c70391f',
     'view-table': '96374033c80e5bb168437032cda4a9de11bad7a2',
-    'view-properties': '5548753590b3ab17f800598853eed3e929c35742',
+    'view-properties': 'cb5631729620f5de49a2150c24870b9c08234dfe',
   },
 };
 const FOLDERS = Object.keys(TAKEN.trees);

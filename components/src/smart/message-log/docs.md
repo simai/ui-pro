@@ -82,4 +82,7 @@ The conversation's own words stay (`lang/en.json`, `lang/ru.json`: «Переп�
 «Сообщения»), under the feed's keys `region-label`, `log-label`, `earlier-text`,
 `loading-earlier-text`, `latest-label`, `you-text`, and since 2.1.0 `loading-text`
 («Загружаю сообщения») and `error-text` («Не удалось загрузить сообщения»). The two tags share one entry
-in `SF.language`: a word registered for `sf-message-log` or `sf-list-feed` wins.
+in `SF.language`: a word registered for `sf-message-log` or `sf-list-feed` wins. Since 2.1.1 every
+language of the localization registry has the conversation's words (`lang/de.json`,
+`lang/zh-hans.json`, `lang/pt-br.json`, …: «Nachrichten werden geladen»), so a page in
+one of them no longer says the feed's generic «entries».

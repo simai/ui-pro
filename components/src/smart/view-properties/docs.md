@@ -263,6 +263,35 @@ digest; going back sends nothing and keeps every entry. A host whose digest no
 longer matches what the save would do asks again, and the new summary is shown:
 a person confirms what will actually happen. A create is never confirmed.
 
+## The reason of a change and the delete question (since 1.37.3)
+
+A host that keeps the reason of a change announces the capability
+`change-reason` (port 1.23.0, owner decision C460). An edit then has «Указать
+причину» («Add a reason») at the end of its bar; pressed, the field «Причина
+изменения» opens above the bar with the host's hint. A record whose answer
+carries `change_reason: {required: true, max_length, hint}` opens the field
+from the start, marked required, and nothing is sent while it is empty or over
+`max_length` (500 at most). The save carries `reason` beside the values,
+trimmed, and only when something is written. A host that refuses
+`reason_required` or `reason_invalid` has its `message` shown under the field;
+nothing is written and every entry stays. A confirmation may ask the reason
+itself (`confirm.reason: {offered: true, required, hint}`): the field opens
+above the question and the reason travels with the confirmed save.
+
+A delete the host confirms first is refused `confirm_required` with
+`confirm: {summary, digest}`; a record that requires a reason asks before
+anything is sent. The card asks in a question window: «Удалить запись «…»?»,
+the host's summary, the reason field when the host takes one, the red
+«Удалить» and «Отмена». The delete is raised again with `confirm` and
+`reason`; a new confirmation is asked in the same window, and a refusal for
+the reason keeps the window with the host's words under the field.
+
+A host without `change-reason` and without `confirm_required` sees nothing
+new. The words of the reason and of the delete question are in every language
+of the registry; the card's other words are English and Russian. This copy
+draws no history of the record, so a reason the host keeps is not shown in a
+history here.
+
 ## Conditional fields
 
 A field's `when` says when it is shown, required and enabled (port 1.14.0):
