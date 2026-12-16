@@ -143,6 +143,14 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
+// Firefox reports the icon subset font as failed when the probe's own
+// navigation aborts its download (status 2152398850, NS_BINDING_ABORTED); the
+// desks recorded the same. Not the card's.
+const KNOWN = /downloadable font: download failed .*status=2152398850/u;
+const consoleError = (errors) => (message) => {
+  if (message.type() === 'error' && !KNOWN.test(message.text())) errors.push(message.text());
+};
+
 const failures = [];
 const runs = [];
 let checks = 0;
@@ -313,7 +321,7 @@ const one = async (browserName, browser, width, theme, load) => {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('console', consoleError(errors));
     page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
     try {
       await page.goto(`${origin}/card.html?theme=${theme}&${query}`);
@@ -334,7 +342,7 @@ const languages = async (browserName, browser) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', consoleError(errors));
   try {
     await page.goto(`${origin}/card.html?lang=de&cap=reason`);
     await ready(page);
