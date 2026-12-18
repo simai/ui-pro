@@ -140,7 +140,7 @@
     {
       "tag": "sf-table",
       "package": "pro",
-      "version": "1.45.2",
+      "version": "1.45.3",
       "loaded_by": "loader",
       "rule": "cl-view-table",
       "id": "smart.view-table",
@@ -178,7 +178,7 @@
     {
       "tag": "sf-view-table",
       "package": "pro",
-      "version": "1.45.2",
+      "version": "1.45.3",
       "loaded_by": "loader",
       "rule": "cl-view-table",
       "id": "smart.view-table"
