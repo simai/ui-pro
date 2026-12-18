@@ -292,6 +292,45 @@ of the registry; the card's other words are English and Russian. This copy
 draws no history of the record, so a reason the host keeps is not shown in a
 history here.
 
+## A save pressed again (since 1.41.0, port 1.24.0)
+
+A press of «Сохранить» or «Создать» is named by one client key. With a host
+that declares `simai.property-view-port` 1.24.0 (accepted here before a pair
+carries the edition, as in the View set's sf-view-properties 1.40.0; the
+declared contract stays 1.18.0), record.create, record.save and group.save
+carry `client_key`: 32 lowercase hex digits from `crypto.getRandomValues`,
+made by the component (`js/client-key.js`). The name is the one every SIMAI
+port gives the client's idempotency key (backend data standard D15). It
+answers Larena T-039: a create retried after a lost answer made a second
+record, and a save retried after a lost answer was refused by the revision the
+first save had already moved.
+
+- The same values sent again to the same place while the outcome is not
+  known -- the host threw, answered `unavailable`, or the answer never reached
+  the card -- go with the same client key.
+- An answer that says what happened (`applied`, `conflict`, `refused`,
+  `confirm_required` included) ends the client key; the next press is a new
+  one, even with the same values.
+- Any change of a value, of the place (record, collection, section, group) or
+  of the reason is a new client key, even a value put back to what it was.
+- The revision and the confirmation digest are not part of what identifies a
+  client key, and the revision check does not change.
+- A press while the same save is still on its way sends nothing: a double
+  click or Enter twice is one request, on every host edition. A host that has
+  not answered within 10 seconds no longer holds the button: a press then goes
+  again, with the same client key.
+
+`client_key` is optional. A host that ignores it behaves as before; a host on
+an earlier edition gets no `client_key` at all (its payloads are closed). A
+host that answers a repeated client key with what the first request did
+declares the capability `client-key-replay`, keys the replay by the person,
+the intent and the client key, keeps a key at least 24 hours, refuses a
+malformed key (`record_invalid`) and a key seen with other values
+(`client_key_reused`).
+
+After a create the card shows the created record with its edit: it takes mode
+`auto` before the new `record-id`, so the read that follows is not a create's.
+
 ## Conditional fields
 
 A field's `when` says when it is shown, required and enabled (port 1.14.0):

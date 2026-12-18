@@ -40,12 +40,13 @@ import {renderPropertyViewTemplate} from "./js/templates/default";
 // copy from before it was lifted into the Framework.
 import {fieldConditions} from "./js/conditions.js";
 import {formatDateValue} from "../view-table/js/format-value.js";
+import {SaveKeys} from "./js/client-key.js";
 
 // Every port version this composite accepts, in one place, the way sf-view
 // keeps its list -- a guard naming a narrower set than the published versions is
 // a component refusing a host it asked to move. The contract test beside this
 // file compares the list with the manifest.
-const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.22.1", "1.23.0"];
+const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.22.1", "1.23.0", "1.24.0"];
 
 // The surface's mode (owner, 2026-10-14). view: show the object, never offer
 // a change. auto: show it and offer what this person may do. edit: every group
@@ -317,6 +318,10 @@ class SfPropertyView extends PropertyViewElement {
         this.arrangementEntered = null;
         this.resetAsked = false;
         this.epoch = 0;
+        // The client key of the save being made (port 1.24.0, js/client-key.js):
+        // the same values pressed again after a lost answer go with the same key,
+        // and a press while the same save is on its way sends nothing.
+        this.saveKeys = new SaveKeys();
         // Reading by group (port 1.15.0, capability group-load): the revision of
         // the record each group's fields were read at. A group read at another
         // revision than the record's now is read again the next time it is shown;
@@ -2548,8 +2553,11 @@ class SfPropertyView extends PropertyViewElement {
         // with the record: a time put back to the stored one was written.
         const stored = Object.hasOwn(field ?? {}, "value") && value !== undefined
             && JSON.stringify(value) === JSON.stringify(field.value ?? null);
+        const held = this.changed.has(key) ? JSON.stringify(this.changed.get(key)) : undefined;
         if (value === undefined || stored) this.changed.delete(key);
         else this.changed.set(key, value);
+        // Any change of a value is a new client key, even one put back later.
+        if ((this.changed.has(key) ? JSON.stringify(this.changed.get(key)) : undefined) !== held) this.saveKeys.forget();
         this.errors.delete(key);
         // A confirmation described the save as it stood; an entry changed after
         // it is a different save, and the question goes until save is pressed again.
@@ -2700,6 +2708,32 @@ class SfPropertyView extends PropertyViewElement {
         this.sfEmit("saved", {id, revision: revision === null ? "" : String(revision)});
     }
 
+    // The client key of a save (port 1.24.0; Larena T-039; data standard
+    // D15): record.create, record.save and group.save carry `client_key`, 32
+    // lowercase hex digits, so a host can answer a press again after a lost
+    // answer with what the first press did. The same values sent again while
+    // the outcome is unknown go with the same key; an answer that says what
+    // happened, or any change of what is sent, makes the next one new
+    // (js/client-key.js). A host on an earlier edition gets no key: its
+    // payloads are closed. Ported from the View set's sf-view-properties 1.40.0.
+    _withClientKey(intent, payload) {
+        if (!versionAtLeast(this.hostPort?.version, "1.24.0")) return {payload, clientKey: null};
+        const clientKey = this.saveKeys.take(intent, payload);
+        return {payload: {...payload, client_key: clientKey}, clientKey};
+    }
+
+    // A save raised and marked as on its way until its answer (or none) is
+    // back: a press of the same save meanwhile sends nothing (the busy guard,
+    // js/client-key.js).
+    async _raiseSave(intent, payload, options) {
+        const done = this.saveKeys.begin(intent, payload);
+        try {
+            return await this._raise(intent, payload, options);
+        } finally {
+            done();
+        }
+    }
+
     async saveGroup({confirm = null} = {}) {
         if (this.openAll) return this.saveAll({confirm});
         if (this.editing && this.inputErrors.size) return this._inputsInvalid();
@@ -2708,9 +2742,7 @@ class SfPropertyView extends PropertyViewElement {
         if (!Object.keys(values).length) return null;
         if (!this._checkReason()) return null;
         const reasonPayload = this._reasonPayload();
-        this.confirmation = null;
-        const epoch = ++this.epoch;
-        const answer = await this._raise("group.save", {
+        const request = {
             record_id: this.recordId || null,
             collection: this.collection || null,
             section: this.editing.section,
@@ -2719,7 +2751,15 @@ class SfPropertyView extends PropertyViewElement {
             revision: this.record?.revision ?? null,
             ...reasonPayload,
             ...(confirm ? {confirm} : {}),
-        }, {stale: () => epoch !== this.epoch});
+        };
+        // A press while this same save is on its way sends nothing: a double
+        // click or Enter twice is one request, and the first answer is kept.
+        if (this.saveKeys.pending("group.save", request)) return null;
+        this.confirmation = null;
+        const epoch = ++this.epoch;
+        const {payload, clientKey} = this._withClientKey("group.save", request);
+        const answer = await this._raiseSave("group.save", payload, {stale: () => epoch !== this.epoch});
+        if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
         if (this._askedToConfirm(answer)) return answer;
         if (this._refusedForReason(answer)) return answer;
@@ -2771,21 +2811,27 @@ class SfPropertyView extends PropertyViewElement {
         if (!creating && !Object.keys(values).length) return null;
         if (!creating && !this._checkReason()) return null;
         const reasonPayload = creating ? {} : this._reasonPayload();
-        this.confirmation = null;
-        const epoch = ++this.epoch;
-        const answer = creating
-            ? await this._raise("record.create", {
+        const intent = creating ? "record.create" : "record.save";
+        const request = creating
+            ? {
                 collection: this.collection || null,
                 values,
-            }, {stale: () => epoch !== this.epoch})
-            : await this._raise("record.save", {
+            }
+            : {
                 record_id: this.recordId || null,
                 collection: this.collection || null,
                 values,
                 revision: this.record?.revision ?? null,
                 ...reasonPayload,
                 ...(confirm ? {confirm} : {}),
-            }, {stale: () => epoch !== this.epoch});
+            };
+        // A press while this same save is on its way sends nothing (as above).
+        if (this.saveKeys.pending(intent, request)) return null;
+        this.confirmation = null;
+        const epoch = ++this.epoch;
+        const {payload, clientKey} = this._withClientKey(intent, request);
+        const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
+        if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
         // A create is not confirmed: record.create carries no digest.
         if (!creating && this._askedToConfirm(answer)) return answer;
@@ -2804,8 +2850,12 @@ class SfPropertyView extends PropertyViewElement {
                 // The new object is shown as any object is: read, with what
                 // this person may do with it.
                 if (id !== null) {
-                    this.setAttribute("record-id", String(id));
+                    // The mode first: record-id reads the record at once
+                    // (attributeChangedCallback), and read while the mode was
+                    // still create it asked for the empty object again, whose
+                    // late answer replaced the created record (no edit, no id).
                     this.setAttribute("mode", "auto");
+                    this.setAttribute("record-id", String(id));
                     if (answer.record) {
                         this.record = answer.record;
                         this._takeSections(answer.record);

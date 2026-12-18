@@ -28,9 +28,11 @@ test('the answers stay the four the standard names', () => {
 });
 
 test('both saves raise the digest again, and a create is never confirmed', () => {
-  assert.match(body(view, '    async saveGroup({confirm = null} = {}) {'), /\.\.\.\(confirm \? \{confirm\} : \{\}\),\n\s+\}, \{stale/u);
+  // Since 1.41.0 the request is built first, held back while the same save is
+  // on its way, and given its client key (port 1.24.0; View's 1.40.0).
+  assert.match(body(view, '    async saveGroup({confirm = null} = {}) {'), /\.\.\.\(confirm \? \{confirm\} : \{\}\),\n\s+\};\n[\s\S]*?const answer = await this\._raiseSave\("group\.save", payload, \{stale/u);
   const all = body(view, '    async saveAll({confirm = null} = {}) {');
-  assert.match(all, /: await this\._raise\("record\.save", \{[\s\S]*?\.\.\.\(confirm \? \{confirm\} : \{\}\),/u);
+  assert.match(all, /: \{\n\s+record_id: this\.recordId \|\| null,[\s\S]*?\.\.\.\(confirm \? \{confirm\} : \{\}\),/u);
   assert.doesNotMatch(all.slice(all.indexOf('"record.create"'), all.indexOf('"record.save"')), /confirm/u);
   assert.match(all, /if \(!creating && this\._askedToConfirm\(answer\)\) return answer;/u);
   // Asked before the answer is read as a refusal with errors.

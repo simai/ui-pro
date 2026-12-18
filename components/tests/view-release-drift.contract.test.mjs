@@ -18,7 +18,7 @@
 // than TAKEN's: View released a change to a component ui-pro ships, and pro
 // has not looked at it. To go green: take the release (the bundle, or the
 // released folders with tests/view-folders-frozen updated), or port its
-// changes to the copies (as for 1.27.0 and 1.27.1 here), or record why a change does not
+// changes to the copies (as for 1.27.0, 1.27.1 and 1.28.0 here), or record why a change does not
 // apply; then move TAKEN to that release.
 //
 // The ui-view checkout is UI_VIEW_ROOT, else ui-view beside the main ui-pro
@@ -32,19 +32,23 @@ import {existsSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import test from 'node:test';
 
-// view-63bb9e2a06d7: `git -C ui-view rev-parse view-63bb9e2a06d7:package/src/smart/<folder>`.
-// View 1.27.1 (2026-12-15; sf-view 1.51.2, sf-view-properties 1.39.1), taken
-// 2026-12-16 (ui-control desk R4 of the 1.27.1 release): sf-view's search box
-// after a new port-group is ported (sf-view 1.47.3); the named list's history
-// key per group and the feed landing have no counterpart in these copies (no
-// history entry, no feed). view-table did not move.
+// view-bd27b4d12d83: `git -C ui-view rev-parse view-bd27b4d12d83:package/src/smart/<folder>`.
+// View 1.28.0 (2026-12-18; sf-view 1.51.3, sf-view-table 1.45.4,
+// sf-view-properties 1.40.0), taken 2026-12-18 (Pro round for port 1.24.0):
+// sf-view's focused search box after a new port-group is ported (sf-view
+// 1.47.4); sf-view-properties' client_key of port 1.24.0, the save guard and
+// the create's mode before record-id are ported (sf-view-properties 1.41.0),
+// its feed landing follow-ups have no counterpart here (no feed);
+// sf-view-table's forced-colours ring on a selected row's pinned cells came
+// with sf-view-table 1.45.3 (fix/sf-view-table-focus-ring). Before: View
+// 1.27.1 (view-63bb9e2a06d7), taken 2026-12-16.
 const TAKEN = {
-  release: 'view-63bb9e2a06d7',
-  version: '1.27.1',
+  release: 'view-bd27b4d12d83',
+  version: '1.28.0',
   trees: {
-    'view': 'b7e8d21272bcb8902fbb89ebc378788d4c70391f',
-    'view-table': '96374033c80e5bb168437032cda4a9de11bad7a2',
-    'view-properties': 'cb5631729620f5de49a2150c24870b9c08234dfe',
+    'view': 'f4ee2e93630cbd044f3dd0366b9f226da95041b5',
+    'view-table': '3e659039314b6ce37a5959e8c2982e74760dab38',
+    'view-properties': 'd57f2605e15767fde2f3b69c2244c74376dba663',
   },
 };
 const FOLDERS = Object.keys(TAKEN.trees);
