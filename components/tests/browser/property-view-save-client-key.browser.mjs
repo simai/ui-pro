@@ -219,10 +219,14 @@ const startEdit = async (page, mode) => {
 
 const run = async (browser, base) => {
   const {mode} = base;
-  const {context, page, errors} = await open(browser, {...base, version: '1.24.0'});
   const result = {...base, cases: {}};
   const at = (name) => ({...base, case: name});
+  let context = null;
+  let page = null;
+  let errors = [];
   try {
+    // A card that refuses the host's edition never draws its fields: noted.
+    ({context, page, errors} = await open(browser, {...base, version: '1.24.0'}));
     // 1. A press whose answer is lost: the host wrote, then threw.
     expect(at('edit offered'), await startEdit(page, mode), {});
     await type(page, 'Бета');
@@ -283,7 +287,7 @@ const run = async (browser, base) => {
   } catch (error) {
     expect(at('ran to the end'), false, {got: String(error?.stack || error).slice(0, 600)});
   } finally {
-    await context.close();
+    await context?.close();
   }
   return result;
 };
@@ -291,10 +295,13 @@ const run = async (browser, base) => {
 // A host on 1.23.0 gets no client_key: its payloads are closed.
 const legacy = async (browser, base) => {
   const {mode} = base;
-  const {context, page, errors} = await open(browser, {...base, version: '1.23.0'});
   const at = (name) => ({...base, legacy: true, case: name});
   let got = null;
+  let context = null;
+  let page = null;
+  let errors = [];
   try {
+    ({context, page, errors} = await open(browser, {...base, version: '1.23.0'}));
     expect(at('edit offered'), await startEdit(page, mode), {});
     await type(page, 'Бета');
     await press(page);
@@ -305,7 +312,7 @@ const legacy = async (browser, base) => {
   } catch (error) {
     expect(at('ran to the end'), false, {got: String(error?.stack || error).slice(0, 600)});
   } finally {
-    await context.close();
+    await context?.close();
   }
   return {...base, legacy: true, got};
 };
