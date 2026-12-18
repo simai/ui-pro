@@ -392,8 +392,11 @@ const composer = async (browserName, browser) => {
 
 // A search typed in the toolbar, then port-group written again: the box shows
 // the new group's (empty) search, as the query does (View 1.27.1, sf-view 1.47.3).
-const composerSearch = async (browserName, browser) => {
-  const run = {browser: browserName, width: 1440, load: 'composer-search'};
+// focused: the person's focus is still in the box when the group is written;
+// the box follows too (View 1.28.0, sf-view 1.51.3 there, desk R2-a; sf-view
+// 1.47.4 here), and keeps the focus.
+const composerSearch = async (browserName, browser, {focused = false} = {}) => {
+  const run = {browser: browserName, width: 1440, load: focused ? 'composer-search-focused' : 'composer-search'};
   const context = await browser.newContext({viewport: {width: 1440, height: 900}});
   const page = await context.newPage();
   const steps = {};
@@ -404,8 +407,9 @@ const composerSearch = async (browserName, browser) => {
     await box.click();
     await page.keyboard.type('Сайт 1');
     await page.waitForFunction(() => document.getElementById('list').query?.search === 'Сайт 1', null, {timeout: 6000});
-    await page.locator('#elsewhere').click();
+    if (!focused) await page.locator('#elsewhere').click();
     steps.typed = await box.inputValue();
+    steps.focusedBefore = await box.evaluate((node) => node === node.getRootNode().activeElement || node.contains(document.activeElement) || document.activeElement === node);
     await page.evaluate(() => document.getElementById('list').setAttribute('port-group', 'licences'));
     // While the new group is on its way (the host answers after SLOW ms).
     await page.waitForTimeout(SLOW / 4);
@@ -416,8 +420,9 @@ const composerSearch = async (browserName, browser) => {
     }, null, {timeout: 6000}).catch(() => {});
     steps.after = {box: await box.inputValue(), query: await page.evaluate(() => document.getElementById('list').query?.search ?? null)};
     if (steps.typed !== 'Сайт 1' || steps.waiting !== '' || steps.after.box !== '' || steps.after.query !== '') {
-      note(run, {case: 'a written port-group empties the search box at once, with the query, not when the new group answers', got: steps});
+      note(run, {case: `a written port-group empties the search box at once, with the query, not when the new group answers${focused ? ' (focus in the box)' : ''}`, got: steps});
     }
+    if (focused && !steps.focusedBefore) note(run, {case: 'the focus was in the box when port-group was written', got: steps});
   } catch (error) {
     note(run, {case: 'the composer search run did not finish', message: String(error.message).split('\n')[0], steps});
   }
@@ -432,6 +437,7 @@ try {
       for (const width of WIDTHS) for (let load = 1; load <= LOADS; load += 1) await one(name, browser, width, load);
       await composer(name, browser);
       await composerSearch(name, browser);
+      await composerSearch(name, browser, {focused: true});
       await semantics(name, browser);
     } finally {
       await browser.close();

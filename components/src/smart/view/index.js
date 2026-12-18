@@ -956,8 +956,10 @@ class SfDataView extends DataViewElement {
         this.query = query;
         // The search box shows the new group's search, not the old one's (View
         // 1.27.1, sf-view 1.51.2 there): the query starts without a search, and
-        // a box the person had typed into kept the old group's words.
-        this._syncSearchBoxes(this.query.search ?? "");
+        // a box the person had typed into kept the old group's words. Also
+        // while the person's focus is still in it (View 1.28.0, sf-view 1.51.3
+        // there, desk R2-a): the text there was typed for the old group.
+        this._syncSearchBoxes(this.query.search ?? "", {focused: true});
         this._setState("loading", pageText(DATA_VIEW_TEXT, "stateLoading", this));
         this._requestHostPort();
     }
@@ -1405,12 +1407,14 @@ class SfDataView extends DataViewElement {
         return this._raise("query.change", {sequence, query: copy(this.query), reason}, {query: true});
     }
 
-    _syncSearchBoxes(value) {
+    // A box the person is typing in is left alone (the text is theirs), unless
+    // focused is asked: the group changed under it.
+    _syncSearchBoxes(value, {focused = false} = {}) {
         const text = String(value ?? "");
         const own = this.shadowRoot?.querySelector("input[data-search]");
-        if (own && own.value !== text && this.shadowRoot.activeElement !== own) own.value = text;
+        if (own && own.value !== text && (focused || this.shadowRoot.activeElement !== own)) own.value = text;
         const table = this.table;
-        if (table?.updateSearchState && (table.state?.search?.value ?? "") !== text && !table.contains(document.activeElement)) {
+        if (table?.updateSearchState && (table.state?.search?.value ?? "") !== text && (focused || !table.contains(document.activeElement))) {
             table.updateSearchState({value: text}, false);
         }
     }

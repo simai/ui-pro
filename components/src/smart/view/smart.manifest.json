@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.47.3",
+  "version": "1.47.4",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1669,6 +1669,13 @@
         "changes": [
           "View 1.27.1 (view-63bb9e2a06d7; sf-view 1.51.2 there), ported to this copy: _askPortAgain writes the new query's search into the search boxes (_syncSearchBoxes), so a list given another port-group no longer shows the previous group's search text over a query that has none (a box with the focus is left as it is, as there). View 1.27.1's other change to this folder, the history key of a named list in a composite (name|port:<owner>:<record>:<group>), has nothing to port: this copy keeps no history entry. Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.47.3",
+        "to": "1.47.4",
+        "changes": [
+          "View 1.28.0 (view-bd27b4d12d83; sf-view 1.51.3 there, desk R2-a), ported to this copy: _syncSearchBoxes(value, {focused}) writes a box the person's focus is in too when asked, and _askPortAgain asks it, so a list embedded in a composite (port-group) whose group is written while the focus is still in its search box shows the new group's search at once (1.47.3 left the old group's text in the focused box while it asked the new group without it). The copy's own shadow search box and the table's toolbar box both follow. A box the person is typing in is still left alone on every other path. 1.47.4 is a patch (no new look) and a new number, not one of the View set's. Nothing to change for a host."
+        ]
       }
     ]
   },
@@ -1678,7 +1685,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "b1818addef42b4297b2c72b75004d2553db2075ac129fd36d14f3d80617e7a73"
+        "sha256": "3ca24dc312d89278970ffca1ecfe17290667f79251192500e18ba70ca1107e1c"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

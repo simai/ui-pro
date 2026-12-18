@@ -25,7 +25,9 @@ test('changeField takes a change back when the value is the stored one again', (
   const start = source.indexOf('    changeField(field, value) {');
   const body = source.slice(start + '    changeField(field, value) {'.length, source.indexOf('\n    }\n', start));
   const changeField = new Function('field', 'value', body);
-  const view = {changed: new Map(), errors: new Map(), requestComponentUpdate() {}, changeField};
+  // A change of a value ends the open client key of a save (port 1.24.0).
+  let forgotten = 0;
+  const view = {changed: new Map(), errors: new Map(), saveKeys: {forget: () => { forgotten += 1; }}, requestComponentUpdate() {}, changeField};
   const time = {key: 'remind', value: '09:30'};
   view.changeField(time, '10:15');
   assert.equal(view.changed.get('remind'), '10:15');
@@ -42,6 +44,8 @@ test('changeField takes a change back when the value is the stored one again', (
   // A write-only field: what was typed is never its stored state.
   view.changeField({key: 'secret', value: {set: true}}, 'новый');
   assert.equal(view.changed.get('secret'), 'новый');
+  // Every call above changed what is held but the empty field cleared again.
+  assert.equal(forgotten, 5);
 });
 
 test('a save sends only the recorded changes', () => {
