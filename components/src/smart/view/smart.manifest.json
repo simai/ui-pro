@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.47.4",
+  "version": "1.47.5",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -170,7 +170,8 @@
           "1.14.0",
           "1.15.0",
           "1.16.0",
-          "1.17.0"
+          "1.17.0",
+          "1.18.0"
         ]
       }
     }
@@ -1676,6 +1677,13 @@
         "changes": [
           "View 1.28.0 (view-bd27b4d12d83; sf-view 1.51.3 there, desk R2-a), ported to this copy: _syncSearchBoxes(value, {focused}) writes a box the person's focus is in too when asked, and _askPortAgain asks it, so a list embedded in a composite (port-group) whose group is written while the focus is still in its search box shows the new group's search at once (1.47.3 left the old group's text in the focused box while it asked the new group without it). The copy's own shadow search box and the table's toolbar box both follow. A box the person is typing in is still left alone on every other path. 1.47.4 is a patch (no new look) and a new number, not one of the View set's. Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.47.4",
+        "to": "1.47.5",
+        "changes": [
+          "Accepts simai.dataview-port 1.18.0 (SIMAI Framework ui-source feat/dataview-port-1.18.0 995bf089c, group build 37; Larena order Z-032, desk note N4) beside 1.0.0..1.17.0; accept only, code unchanged but the list of editions. The edition only adds, and every addition is optional: the capability saved-filters with data.saved_filters and the six filter.* intents (filter.save, filter.update, filter.rename, filter.default, filter.share, filter.delete), query.saved_filter and its echo, and data.view_config. A 1.17.0 host is a 1.18.0 host that keeps no saved filters and sends no view document, and is drawn and written exactly as before. This copy has no list head and no saved filters: it never offers or raises a filter.* intent, never reads data.saved_filters or data.view_config, and sends no saved_filter (it already drops one from the query when a written port-group asks for the port again). So the View set's other changes since 1.28.0 have nothing to land here: View 1.28.1's sf-view 1.52.0 (Z-032, the list head offers saved filters only where the host keeps them) and View 1.28.2's sf-view 1.53.0 (the COMPAT reading of a sent saved_filters list as the capability until 2027-02-01, and a filter.update conflict that writes the host's revision into the open saved filter, N4) are both about the list head this copy does not have. The contract it is checked against stays 1.15.0. 1.47.5 is a patch and a new number, not one of the View set's (1.47.0 there is the highest 1.47). Nothing to change for a host."
+        ]
       }
     ]
   },
@@ -1685,7 +1693,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "3ca24dc312d89278970ffca1ecfe17290667f79251192500e18ba70ca1107e1c"
+        "sha256": "3c10b212cf8189d62c1623231942524b72ee0d911e4b7fedf117a20bd777d9e7"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

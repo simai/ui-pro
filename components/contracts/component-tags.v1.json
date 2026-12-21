@@ -62,7 +62,7 @@
     {
       "tag": "sf-data-view",
       "package": "pro",
-      "version": "1.47.4",
+      "version": "1.47.5",
       "loaded_by": "loader",
       "rule": "cl-view",
       "id": "smart.view",
@@ -162,7 +162,7 @@
     {
       "tag": "sf-view",
       "package": "pro",
-      "version": "1.47.4",
+      "version": "1.47.5",
       "loaded_by": "loader",
       "rule": "cl-view",
       "id": "smart.view"
