@@ -18,7 +18,7 @@
 // than TAKEN's: View released a change to a component ui-pro ships, and pro
 // has not looked at it. To go green: take the release (the bundle, or the
 // released folders with tests/view-folders-frozen updated), or port its
-// changes to the copies (as for 1.27.0, 1.27.1 and 1.28.0 here), or record why a change does not
+// changes to the copies (as for 1.27.0, 1.27.1, 1.28.0 and 1.28.2 here), or record why a change does not
 // apply; then move TAKEN to that release.
 //
 // The ui-view checkout is UI_VIEW_ROOT, else ui-view beside the main ui-pro
@@ -32,8 +32,18 @@ import {existsSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import test from 'node:test';
 
-// view-bd27b4d12d83: `git -C ui-view rev-parse view-bd27b4d12d83:package/src/smart/<folder>`.
-// View 1.28.0 (2026-12-18; sf-view 1.51.3, sf-view-table 1.45.4,
+// view-56b41129e943: `git -C ui-view rev-parse view-56b41129e943:package/src/smart/<folder>`.
+// View 1.28.2 (2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
+// sf-view-properties 1.40.1), taken 2026-12-21 (Pro round for
+// simai.dataview-port 1.18.0): the edition is accepted (sf-view 1.47.5, accept
+// only). View 1.28.1's sf-view 1.52.0 (Z-032, saved filters offered only where
+// the host keeps them) and 1.28.2's sf-view 1.53.0 (the COMPAT reading of a
+// sent saved_filters list, the filter.update conflict's revision, N4) are about
+// the list head and its saved filters, which this copy does not have; 1.28.1's
+// sf-view-properties 1.40.1 (Z-031, the quick editor's inner padding) is about
+// the quick editor of one value, which this copy does not have either.
+// view-table did not move. Before: View 1.28.0 (view-bd27b4d12d83,
+// 2026-12-18; sf-view 1.51.3, sf-view-table 1.45.4,
 // sf-view-properties 1.40.0), taken 2026-12-18 (Pro round for port 1.24.0):
 // sf-view's focused search box after a new port-group is ported (sf-view
 // 1.47.4); sf-view-properties' client_key of port 1.24.0, the save guard and
@@ -43,12 +53,12 @@ import test from 'node:test';
 // with sf-view-table 1.45.3 (fix/sf-view-table-focus-ring). Before: View
 // 1.27.1 (view-63bb9e2a06d7), taken 2026-12-16.
 const TAKEN = {
-  release: 'view-bd27b4d12d83',
-  version: '1.28.0',
+  release: 'view-56b41129e943',
+  version: '1.28.2',
   trees: {
-    'view': 'f4ee2e93630cbd044f3dd0366b9f226da95041b5',
+    'view': '7d7b0e438e8e4ad2403918d427cd5b547e6231b3',
     'view-table': '3e659039314b6ce37a5959e8c2982e74760dab38',
-    'view-properties': 'd57f2605e15767fde2f3b69c2244c74376dba663',
+    'view-properties': 'db0fea4c1a8a6577123ecc9e9e2d817c4822709f',
   },
 };
 const FOLDERS = Object.keys(TAKEN.trees);
