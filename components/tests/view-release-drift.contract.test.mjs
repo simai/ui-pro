@@ -32,8 +32,20 @@ import {existsSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import test from 'node:test';
 
-// view-56b41129e943: `git -C ui-view rev-parse view-56b41129e943:package/src/smart/<folder>`.
-// View 1.28.2 (2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
+// view-d0581b49e665: `git -C ui-view rev-parse view-d0581b49e665:package/src/smart/<folder>`.
+// View 1.29.0 (sf-view 1.56.1, sf-view-table 1.46.5, sf-view-properties
+// 1.47.1), taken 2026-12-27; the commits named are ui-view's. Ported in
+// d71d2740: c3dfd0ed, ec6a450e, e5c7cfd7, 7bce5a8d, 2208b1d0, and the question
+// of 228598ab and e3a7a541. Ported in part: 0fd3c2fd (without the public cause
+// field), 7f9cbd92 (the card), cfa6bc4a (the row's button), 1eef59ff (the
+// button). Ported in b85d3df9 and b5bb4c7c: the question before arranging, and
+// arranging that waits for a save on its way (e2889b31). Nothing to port:
+// 0c4d210a, this copy always waited; aa35dbc1 changes probes only.
+// AHEAD of View, not in 1.29.0: the key of a new view, 97b56d8a (969c36c8) and
+// 1659c84f (0617c02a), sf-view-table 1.45.11 and 1.45.12: nothing to port for
+// them at View's next release. Later: the toolbar row wrap (sf-view-table
+// 1.45.13), the busy save buttons (sf-view-properties 1.42.3).
+// Before: View 1.28.2 (view-56b41129e943, 2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
 // sf-view-properties 1.40.1), taken 2026-12-21 (Pro round for
 // simai.dataview-port 1.18.0): the edition is accepted (sf-view 1.47.5, accept
 // only). View 1.28.1's sf-view 1.52.0 (Z-032, saved filters offered only where
@@ -53,12 +65,12 @@ import test from 'node:test';
 // with sf-view-table 1.45.3 (fix/sf-view-table-focus-ring). Before: View
 // 1.27.1 (view-63bb9e2a06d7), taken 2026-12-16.
 const TAKEN = {
-  release: 'view-56b41129e943',
-  version: '1.28.2',
+  release: 'view-d0581b49e665',
+  version: '1.29.0',
   trees: {
-    'view': '7d7b0e438e8e4ad2403918d427cd5b547e6231b3',
-    'view-table': '3e659039314b6ce37a5959e8c2982e74760dab38',
-    'view-properties': 'db0fea4c1a8a6577123ecc9e9e2d817c4822709f',
+    'view': '831f1e1379f882808e4b3c7726e641ba342edccb',
+    'view-table': '9108006bcda35bc8723ab123d42eff42eb03ecdc',
+    'view-properties': '65bf31fbcc42808765703efa1a5ad37199b2c071',
   },
 };
 const FOLDERS = Object.keys(TAKEN.trees);
