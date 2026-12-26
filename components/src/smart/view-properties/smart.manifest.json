@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.1",
+  "version": "1.42.2",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1759,6 +1759,14 @@
         "changes": [
           "Accepts simai.property-view-port 1.25.0 (SIMAI Framework ui-source feat/dataview-port-1.19.0-property-view-port-1.25.0 bf2626c06, group build 41; ahead of the pair that carries it) beside 1.0.0..1.24.0; the declared contract stays 1.18.0. A host that answers a write applied with message and message_status \"warning\" (done, something is left to do) has the message shown as a warning of the page's one notification area (SF.notify), which stays until it is closed. Without the field, or with another word in it, and on every read, nothing changes. Every write of the card: a save, a create, a delete, an upload, the arrangement. Ported from the View set (sf-view 1.48.1's js/answer-warning.js; sf-view-properties 1.46.0 and 1.47.0 there). The declarations also name edition 1.9.0, which the code has always accepted. Minor; the number is not one of the View set's."
         ]
+      },
+      {
+        "from": "1.42.1",
+        "to": "1.42.2",
+        "changes": [
+          "version 1.42.2 (2026-12-26): a patch, nothing typed into the card is lost or written elsewhere. What is entered while a save is on its way stays, unsaved, with the edit open (after a create, as an edit of the new record, mode=\"edit\"); the answer to one group's save leaves the entries of the group opened after it, and a save not made is said beside Save; another record-id drops what was entered for the one before, which the next Save wrote into the new record; a create pressed again after an edit makes one record. Ported from the View set (its sf-view-properties 1.42.0 and the record change of C305 (4)), without its busy buttons",
+          "Ported from the View set (its sf-view-properties 1.40.2): a field's error is said once, by the control where it can say it, by the card's line where it cannot (js/field-error.js)"
+        ]
       }
     ]
   },
@@ -1768,11 +1776,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "3f3ecf1c87af5ba4372574c717b8ad8bae522c64aa4d579b11bd4be2f7967e7d"
+        "sha256": "2bf7e50ecb61bc470dccd0fe328d4c0330413f92da5aa130a2684879ad95d426"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "e08054bf3fe34085bb79c0c58315288f7921d01d35eb8f02fba710cf02a0779d"
+        "sha256": "5a54310dad3106d2b7ffb815e66e09e236f3d49516998cf3476c6b07ac5a86b3"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1781,6 +1789,10 @@
       {
         "path": "src/smart/view-properties/js/client-key.js",
         "sha256": "244f83aed29689993962bab94b3bec1e046c5d102baa0dc9e258ad0610ddca52"
+      },
+      {
+        "path": "src/smart/view-properties/js/field-error.js",
+        "sha256": "f0a378dd42b9385e508cf5957524ef9ec354a8f26a49a6625b38a0f0a8258cd8"
       },
       {
         "path": "src/smart/view-properties/js/conditions.js",
@@ -1824,7 +1836,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "7260730b344f18ca25346acf6094191444017666b9fa62dba9e9f13a33ab6e7c"
+        "sha256": "1266c4b2fc3895e5bf65458da6c1d778a9a14839b7ebfc2c7c1f21ca614e21a1"
       }
     ],
     "generated_runtime": []

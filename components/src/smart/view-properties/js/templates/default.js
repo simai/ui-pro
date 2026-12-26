@@ -3,6 +3,7 @@ import {keyed} from 'lit/directives/keyed.js';
 import "./default.css";
 import {renderViewField, renderEditField} from '../../../field-renderers/index.js';
 import {renderFieldValue} from '../field-value.js';
+import {fieldError} from '../field-error.js';
 
 // The arrangement, drawn in the component's own light DOM. Not in a shadow root:
 // the field controls are Smart elements whose stylesheets are document-level, and
@@ -406,8 +407,9 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                             <i class="sf-icon sf-icon--size-1/2 sf-property-view-pen" aria-hidden="true">edit</i>
                         </button>`}
             ${context.configuring ? renderFieldActions(context, field, key) : nothing}
-            ${error || arrangementError
-                    ? html`<div class="sf-property-view-field-error color-error" role="alert">${error || arrangementError}</div>`
+            ${fieldError(editing ? error : null)}
+            ${(!editing && error) || arrangementError
+                    ? html`<div class="sf-property-view-field-error color-error" role="alert">${(!editing && error) || arrangementError}</div>`
                     : nothing}
         </div>
     `;

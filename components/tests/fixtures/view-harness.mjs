@@ -113,13 +113,15 @@ class FakeElement extends EventNode {
   }
 }
 
+// Where the view sends the reader when it follows an address itself.
+export const location = {assign() {}};
 const elements = new Map();
 vm.runInNewContext(source, {
   HTMLElement: FakeElement,
   customElements: {get: (name) => elements.get(name), define: (name, value) => elements.set(name, value)},
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
   Option: class { constructor(label, value) { this.label = label; this.value = value; } },
-  AbortController, WeakSet, Promise, Set, Map,
+  AbortController, WeakSet, Promise, Set, Map, location,
   // The import lines are stripped above, so anything the element imports has to
   // be supplied here. `pageText` resolves a word against the page language; the
   // English table is what this fake answers with, which is enough for a test

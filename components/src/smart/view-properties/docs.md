@@ -331,6 +331,15 @@ malformed key (`record_invalid`) and a key seen with other values
 After a create the card shows the created record with its edit: it takes mode
 `auto` before the new `record-id`, so the read that follows is not a create's.
 
+## What is typed while a save is on its way (since 1.42.2)
+
+The answer takes only what the save carried. An entry changed or made after the
+press stays, unsaved, and the edit stays open with it; after a create it is an
+edit of the record just made, and the card is then `mode="edit"`. When another
+group was opened meanwhile, its entries stay too, and a save that was refused is
+said beside «Сохранить». Another `record-id` drops what was entered for the
+record before.
+
 ## Done, with something left to do (since 1.42.1, port 1.25.0)
 
 A host that did the write and leaves the person a step answers `applied` with

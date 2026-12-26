@@ -1477,7 +1477,10 @@ class SfPropertyView extends PropertyViewElement {
         // the port, when it comes, reads the record (setHostPort). Read here,
         // a record-id the page printed failed at once with «port not
         // connected» while the element upgraded, before it asked for a port.
-        if (name === "record-id" && this.hostPort) this.load("record-id-changed");
+        if (name === "record-id" && this.hostPort) {
+            this._dropEntries();
+            this.load("record-id-changed");
+        }
         if (name === "hidden" || name === "open" || name === "full") this.syncPanelOpen();
         // The section a host opens the card on, written after it drew: the
         // card turns to it when the record has it (and says nothing back:
@@ -1488,6 +1491,18 @@ class SfPropertyView extends PropertyViewElement {
             if (this.wide) this.selectSection(next, {quiet: true});
             else this.openPhoneSection(next, {quiet: true});
         }
+    }
+
+    // Another record: nothing entered for the one before stays (docs.md,
+    // record-id). It stayed, and the next Save wrote it into the new record.
+    _dropEntries() {
+        this.editing = null;
+        this.changed.clear();
+        this._clearInputs();
+        this.errors.clear();
+        this.conflict = null;
+        this.confirmation = null;
+        this._resetReason();
     }
 
     // The section the host asks the card to open on (attribute section):
@@ -2374,6 +2389,16 @@ class SfPropertyView extends PropertyViewElement {
         if (this.contains(active) || panel?.contains(active)) active.blur();
     }
 
+    // The same for a save's answer that comes while the person types: the field
+    // reports, and the focus stays where it is.
+    _commitTyping() {
+        let active = globalThis.document?.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        if (!active?.matches?.("input, textarea, [contenteditable]")) return;
+        this._commitFocusedEntry();
+        if (active.isConnected && !active.disabled) active.focus({preventScroll: true});
+    }
+
     // What a person pastes is a page they can open, so the host's address is
     // resolved against the page it is read on (owner, 2026-10-08). The event
     // still carries the host's own address, because that is what the host knows
@@ -2738,6 +2763,43 @@ class SfPropertyView extends PropertyViewElement {
         }
     }
 
+    // What the surface holds that this save did not carry: an entry changed
+    // while the save was on its way, and one put back to what the record held
+    // before it. Read before the record is replaced. This and _keepEntries come
+    // from the View set's sf-view-properties 1.42.0: the answer wiped them.
+    _entriesSince(sent) {
+        this._commitTyping();
+        const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        const left = new Map([...this.changed].filter(([key, value]) => !sent.has(key) || !same(value, sent.get(key))));
+        for (const key of sent.keys()) {
+            const field = this.changed.has(key) ? null : this._fieldAt(key);
+            if (field && Object.hasOwn(field, "value")) left.set(key, field.value ?? null);
+        }
+        return left;
+    }
+
+    // The save applied: only the later entries stay, with what is wrong in them.
+    _keepEntries(left) {
+        this.changed = new Map(left);
+        for (const key of [...this.inputErrors.keys()]) {
+            if (left.has(key)) continue;
+            this.inputErrors.delete(key);
+            this.controlErrors.delete(key);
+        }
+        this.errors.clear();
+        this.conflict = null;
+    }
+
+    _fieldAt(key) {
+        for (const section of this.sections ?? []) {
+            for (const group of section?.groups ?? []) {
+                const field = (group?.fields ?? []).find((one) => String(one?.key) === String(key));
+                if (field) return field;
+            }
+        }
+        return null;
+    }
+
     async saveGroup({confirm = null} = {}) {
         if (this.openAll) return this.saveAll({confirm});
         if (this.editing && this.inputErrors.size) return this._inputsInvalid();
@@ -2762,21 +2824,25 @@ class SfPropertyView extends PropertyViewElement {
         this.confirmation = null;
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey("group.save", request);
+        const target = this.editing;
+        const sent = new Map(this.changed);
         const answer = await this._raiseSave("group.save", payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
+        // Another group is edited by now, or none: the answer is the record's,
+        // what is typed there is not its own.
+        if (this.editing !== target) return this._savedElsewhere(answer);
         if (this._askedToConfirm(answer)) return answer;
         if (this._refusedForReason(answer)) return answer;
         if (answer.answer === "applied") {
             this._resetReason();
             this.record = answer.record ? {...answer.record, revision: answer.revision ?? answer.record.revision}
                 : {...this.record, revision: answer.revision ?? this.record?.revision ?? null};
+            const left = this._entriesSince(sent);
             this._takeSections(this.record);
-            this.editing = null;
-            this.changed.clear();
-        this._clearInputs();
-            this.errors.clear();
-            this.conflict = null;
+            this._keepEntries(left);
+            // Something was entered meanwhile: the edit stays open with it.
+            if (!left.size) this.editing = null;
             this._setState("ready");
             this.announceSaved(answer);
             return answer;
@@ -2801,6 +2867,28 @@ class SfPropertyView extends PropertyViewElement {
             return answer;
         }
         this._setState("error", answer.message || pageText(PROPERTY_VIEW_TEXT, "saveFailedText", this));
+        return answer;
+    }
+
+    // The answer to a group's save after the person left that group. Applied,
+    // the record is taken and what is edited now stays; anything else was not
+    // written, and is said beside Save rather than at another group's fields.
+    _savedElsewhere(answer) {
+        if (answer.answer === "applied") {
+            this.record = answer.record ? {...answer.record, revision: answer.revision ?? answer.record.revision}
+                : {...this.record, revision: answer.revision ?? this.record?.revision ?? null};
+            this._takeSections(this.record);
+            this._setState("ready");
+            this.announceSaved(answer);
+            return answer;
+        }
+        if (this.getAttribute("data-state") === "error" && this.record) this._setState("ready");
+        // Left by Cancel: a save that was not made is what was asked for.
+        if (!this.editing) return answer;
+        const words = [...new Set(Object.values(answer.errors ?? {}).map(String))].join(" ");
+        this.conflict = answer.message || words || (answer.answer === "conflict" ? this.conflictText
+            : pageText(PROPERTY_VIEW_TEXT, "saveFailedText", this));
+        this.requestComponentUpdate("conflict");
         return answer;
     }
 
@@ -2829,11 +2917,15 @@ class SfPropertyView extends PropertyViewElement {
                 ...reasonPayload,
                 ...(confirm ? {confirm} : {}),
             };
-        // A press while this same save is on its way sends nothing (as above).
-        if (this.saveKeys.pending(intent, request)) return null;
+        // A press while this same save is on its way sends nothing (as above). A
+        // create holds also when a field was edited meanwhile: it made a second
+        // record.
+        if (this.saveKeys.pending(intent, creating ? this._createSent ?? request : request)) return null;
+        if (creating) this._createSent = request;
         this.confirmation = null;
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
+        const sent = new Map(this.changed);
         const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
@@ -2842,10 +2934,8 @@ class SfPropertyView extends PropertyViewElement {
         if (!creating && this._refusedForReason(answer)) return answer;
         if (answer.answer === "applied") {
             this._resetReason();
-            this.changed.clear();
-        this._clearInputs();
-            this.errors.clear();
-            this.conflict = null;
+            const left = this._entriesSince(sent);
+            this._keepEntries(left);
             if (creating) {
                 const id = answer.record_id ?? answer.record?.record_id ?? null;
                 this.dispatchEvent(new CustomEvent("sf-view-properties-created", {
@@ -2858,8 +2948,11 @@ class SfPropertyView extends PropertyViewElement {
                     // (attributeChangedCallback), and read while the mode was
                     // still create it asked for the empty object again, whose
                     // late answer replaced the created record (no edit, no id).
-                    this.setAttribute("mode", "auto");
+                    // What was entered while the create was on its way is an
+                    // unsaved edit of the new record, with every field open.
+                    this.setAttribute("mode", left.size ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
+                    this._keepEntries(left);
                     if (answer.record) {
                         this.record = answer.record;
                         this._takeSections(answer.record);

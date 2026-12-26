@@ -1156,8 +1156,7 @@ class SfDataView extends DataViewElement {
         // A load the person caused -- a search or a filter they set -- that
         // fails is an alert; any other failed load is said politely.
         if (this.table && state === "error") {
-            this.table.emptyContext = {caused: ["search", "filter"].includes(this._queryReason),
-                ...(this._queryMessage ? {message: this._queryMessage} : {})};
+            this.table.emptyContext = {caused: ["search", "filter"].includes(this._queryReason), ...this._errorContext()};
         }
         this.table?.setDataState?.(state);
         // A failed or refused list has nothing to count: the page row goes with
@@ -1170,6 +1169,17 @@ class SfDataView extends DataViewElement {
         this.dispatchEvent(new CustomEvent("sf-view-state", {
             bubbles: true, composed: true, detail: {state, message, instance_id: this.instanceId},
         }));
+    }
+
+    // What a list that could not come says: the host's sentence, and for a
+    // refused query what can help instead of a retry -- the same question
+    // brings the same refusal (Larena, 2026-12-23). A real failure
+    // (unavailable, a broken call) carries no hint and keeps «Повторить».
+    _errorContext() {
+        const message = this._queryMessage ? {message: this._queryMessage} : {};
+        if (!this._queryDeclined) return message;
+        const narrowed = String(this.query.search ?? "").trim() !== "" || hasValue(this.query.filters) || Boolean(this.query.saved_filter);
+        return {...message, refused: true, hint: pageText(DATA_VIEW_TEXT, narrowed ? "stateRefusedChange" : "stateRefusedAsk", this)};
     }
 
     // Why the list is empty, from what the view already knows (owner,
@@ -1194,9 +1204,10 @@ class SfDataView extends DataViewElement {
         return BASELINE_UNTIL_1_10.has(capability) && !portAtLeast(port.version, "1.10.0");
     }
 
-    async _raise(intent, payload, {query = false} = {}) {
+    async _raise(intent, payload, {query = false, quiet = false} = {}) {
         if (!this.hostPort) {
             if (query) this._queryMessage = "";
+            if (query) this._queryDeclined = false;
             this._setState("error", pageText(DATA_VIEW_TEXT, "statePortNotConnected", this));
             this.notify(pageText(DATA_VIEW_TEXT, "noticePortNotConnected", this));
             return {answer: "unavailable", reason: "port-not-connected"};
@@ -1222,6 +1233,9 @@ class SfDataView extends DataViewElement {
             this.sfEmit("tree", {intent, payload: copy(payload)});
         }
         const epoch = this.epoch;
+        // «Показать ещё»: what is on screen answers the query still, so only a
+        // refusal of access takes it.
+        const more = query && this.continuing;
         const sequence = query ? payload.sequence : null;
         try {
             const answer = await this.hostPort.raise(intent, copy(payload), {signal: this._controller?.signal});
@@ -1238,11 +1252,13 @@ class SfDataView extends DataViewElement {
             // Refused for access: «no access», without the toolbar. Refused for
             // the query: the query stays on screen to be corrected (isAccessRefusal).
             if (query) this._queryRefused = answer.answer === "refused" && isAccessRefusal(answer.reason);
+            if (query) this._queryDeclined = answer.answer === "refused" && !this._queryRefused && !more;
+            if (more && answer.answer !== "applied") this.query.page = this._pageBefore;
             // The host's own sentence for a list it cannot give or will not
             // give (Larena, 2026-10-21: «Список готовится…» while a large
             // storage's read model is built). It is shown as the state's own
             // words, as text: it is the host's, and never markup.
-            if (query) this._queryMessage = ["refused", "unavailable"].includes(answer.answer) ? hostMessage(answer) : "";
+            if (query) this._queryMessage = ["refused", "unavailable"].includes(answer.answer) && (this._queryRefused || !more) ? hostMessage(answer) : "";
             // A write the host confirms first (port 1.8.0): it answered with what
             // it is about to do and a digest of it. The person reads it; if they
             // confirm, the same intent goes again with the digest, which the
@@ -1276,6 +1292,8 @@ class SfDataView extends DataViewElement {
                 // the page host's outputs (simai.interface-fragment, effects);
                 // the page's routes take it to whoever listens.
                 if (Array.isArray(answer.effects) && answer.effects.length) globalThis.SF?.Composition?.publishEffects?.(answer.effects, {origin: this});
+            } else if (more && !this._queryRefused) {
+                this._moreFailed(answer, "noticeFetchFailed");
             } else if (query && answer.answer === "refused" && !this._queryRefused) {
                 // A query the host would not answer as asked -- a search
                 // longer than it takes, a filter it does not allow. The rows of
@@ -1311,13 +1329,18 @@ class SfDataView extends DataViewElement {
                 this._setState("error", this._queryMessage || pageText(DATA_VIEW_TEXT, "stateUnavailable", this));
                 if (!this._queryMessage) this.notify(pageText(DATA_VIEW_TEXT, "noticeFetchFailed", this), {code: answer.reason || ""});
             }
-            this._showAnswer(intent, answer);
+            this._showAnswer(intent, answer, {quiet: quiet === "conflict" ? answer.answer === "conflict" : quiet});
             return answer;
         } catch (error) {
-            if (!this.isConnected || epoch !== this.epoch) return null;
+            if (!this.isConnected || epoch !== this.epoch || (more && sequence !== this.sequence)) return null;
             const answer = {answer: "unavailable", reason: error?.message || "port-error"};
-            if (query) {
+            if (more) {
+                this.pending = null;
+                this.query.page = this._pageBefore;
+                this._moreFailed(answer, "noticeLoadFailed");
+            } else if (query) {
                 this._queryMessage = "";
+                this._queryDeclined = false;
                 this._setState("error", pageText(DATA_VIEW_TEXT, "stateLoadFailed", this));
                 this.notify(pageText(DATA_VIEW_TEXT, "noticeLoadFailed", this), {code: answer.reason || ""});
             }
@@ -1326,9 +1349,22 @@ class SfDataView extends DataViewElement {
         }
     }
 
-    _showAnswer(intent, answer, {stated = false} = {}) {
+    // The next part did not come: the button is given back and asks for the
+    // same part again. A refusal is said by _showAnswer, as any is. Ported from
+    // the View set's sf-view 1.54.1.
+    _moreFailed(answer, word) {
+        this.pagination?.setState?.({showMoreBusy: false});
+        if (answer.answer !== "unavailable") return;
+        const text = hostMessage(answer) || pageText(DATA_VIEW_TEXT, word, this);
+        this._setState(this.records.length ? "populated" : "empty", text);
+        this.notify(text, {code: answer.reason || ""});
+    }
+
+    // quiet: nothing is said to the person; the page still gets sf-view-answer.
+    _showAnswer(intent, answer, {stated = false, quiet = false} = {}) {
+        if (quiet) stated = true;
         if (!stated && ["conflict", "refused"].includes(answer.answer)
-            || (answer.answer === "unavailable" && intent !== "query.change")) {
+            || (!quiet && answer.answer === "unavailable" && intent !== "query.change")) {
             const text = this._noticeText(answer);
             this._setState(this.records.length ? "populated" : "empty", text);
             this.notify(text, {kind: answer.answer === "conflict" ? "warning" : "error", code: answer.reason || ""});
@@ -1426,6 +1462,8 @@ class SfDataView extends DataViewElement {
 
     changeQuery(patch, reason = "query-change") {
         if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TypeError("Query patch must be an object");
+        // The page the list goes back to if the next one does not come.
+        if (reason === "show-more" && !(this.continuing && this.pending !== null)) this._pageBefore = this.query.page;
         this.query = {...this.query, ...copy(patch)};
         if (!["page-change", "page-size-change", "show-more"].includes(reason)) this.query.page = 1;
         return this.refresh(reason);
@@ -1695,7 +1733,10 @@ class SfDataView extends DataViewElement {
         const key = String(parent);
         this._treeAppend.add(key);
         const node = this.tree.nodes.get(key);
-        return this._raise("tree.expand", {id: node?.id ?? parent, cursor: cursor ?? null, sequence: ++this.treeSequence});
+        return this._raise("tree.expand", {id: node?.id ?? parent, cursor: cursor ?? null, sequence: ++this.treeSequence}).then((answer) => {
+            if (answer?.answer !== "applied") this._treeAppend.delete(key);
+            return answer;
+        });
     }
 
     // Where a node may go is the host's: it is asked first, and only the places
@@ -2253,7 +2294,9 @@ class SfDataView extends DataViewElement {
         }
     }
 
-    saveView({key, label, level = "personal", revision, roles, layout, settings} = {}) {
+    saveView(view = {}) { return this._saveView(view, this.query); }
+
+    _saveView({key, label, level = "personal", revision, roles, layout, settings} = {}, query) {
         if (!key || !label) throw new TypeError("Saved view needs key and label");
         if (!["personal", "shared"].includes(level)) throw new TypeError("Only personal and shared views can be written");
         // Shared views came with port 1.1.0 and stay in every later edition: the
@@ -2263,7 +2306,7 @@ class SfDataView extends DataViewElement {
             return Promise.resolve({answer: "unavailable", reason: "saved-view-levels-require-port-1.1.0"});
         }
         return this._raise(level === "shared" ? "view.save_shared" : "view.save", {
-            key, label, revision, query: copy(this.query),
+            key, label, revision, query: copy(query ?? {}),
             roles: copy(roles ?? {}), layout: copy(layout ?? {columns: this.columns}),
             // With the layout switch the view's list or table rides with it (C31).
             settings: copy(settings ?? {...(this.columnSettings ?? {}),
@@ -2273,6 +2316,52 @@ class SfDataView extends DataViewElement {
     }
 
     deleteView(key) { return this._raise("view.delete", {key}); }
+
+    // What the table's «template-save» asks for. A press on «Сохранить» writes
+    // the conditions on screen. The other saves do not (`changed`): Apply on
+    // the templates tab changes the choice, the order, the pin and the default
+    // mark, which view.save carries no field for, so nothing is written; a new
+    // name goes with the stored view's own query, columns and settings.
+    // Choosing view B wrote the conditions on screen over both A and B.
+    _saveTemplates(templates, changed) {
+        if (changed === "marks") return Promise.resolve([]);
+        return Promise.all(templates.map((view) => {
+            const label = view.label ?? view.name ?? view.key;
+            const level = view.level ?? "personal";
+            const stored = this.savedViews.find((candidate) => String(candidate?.key) === String(view.key));
+            if (changed === "name" && stored) {
+                return this._saveView({key: view.key, label, level, revision: stored.revision ?? view.revision,
+                    roles: stored.roles, layout: stored.layout ?? {}, settings: stored.settings ?? {}}, stored.query);
+            }
+            // Its opening is not answered yet: the screen is another view's.
+            if (stored && this._awaitedView === String(view.key)) {
+                this._unsavedPress = true;
+                return null;
+            }
+            return this.saveView({key: view.key, label, revision: view.revision, level,
+                roles: view.roles, layout: view.layout, settings: view.settings});
+        }));
+    }
+
+    // The view chosen in the table. Until the host opens it, the rows and the
+    // conditions are those of the view left; not opened, the table goes back to it.
+    async _openTemplate(detail) {
+        const table = this.table;
+        const key = String(detail.key ?? "");
+        if (this._awaitedView == null) this._leftView = table?._leftTemplateKey ?? null;
+        this._awaitedView = key;
+        const answer = await this._raise("view.open", detail);
+        const opened = answer?.answer === "applied";
+        if (this._awaitedView !== key) {
+            if (opened) this._leftView = key;
+            return answer;
+        }
+        this._awaitedView = null;
+        if (answer && !opened && this._leftView) table?._returnToTemplate?.(this._leftView, {dirty: this._unsavedPress === true});
+        this._unsavedPress = false;
+        return answer;
+    }
+
     // Which view was opened, so its own settings can be put back when the
     // answer arrives: the fields the filter was showing are saved with it.
     openView(key) {
@@ -2343,7 +2432,7 @@ class SfDataView extends DataViewElement {
         }
         return this._listRolesColumns;
     }
-    saveColumnSettings(columnSettings, {shared = false, base_revision} = {}) {
+    saveColumnSettings(columnSettings, {shared = false, base_revision, quiet = false} = {}) {
         const layer = shared ? "shared" : "personal";
         // The port's target.revision is the base when the host sent no layer of
         // that kind yet: the first personal save had none, and a column drag
@@ -2357,7 +2446,7 @@ class SfDataView extends DataViewElement {
         }
         return this._raise(shared ? "settings.save_shared" : "settings.save_personal", {
             columnSettings: copy(columnSettings), base_revision: revision, ...(shared ? {target: "shared"} : {}),
-        }).then((answer) => {
+        }, {quiet}).then((answer) => {
             // A conflict means the layer moved on: the revision this view holds
             // is stale, and every later change conflicted with it until a reload
             // (docs trial 5). The view takes the layer's current revision when
@@ -2385,8 +2474,19 @@ class SfDataView extends DataViewElement {
     // revision, never a deletion". The empty object matters — the host owns the
     // defaults, and writing this component's idea of them (everything visible,
     // no widths, nothing pinned) would overwrite them.
-    resetColumnSettings() {
-        return this.saveColumnSettings({}, {});
+    // The table forgets what the person did to its columns first, here and in
+    // SF.Preferences: kept there, they came back over the host's on a reload.
+    // The host's answer brings the columns without the person's layer; a host
+    // that answers without them is asked for the list. Ported from View 1.53.3.
+    async resetColumnSettings() {
+        this.table?.forgetColumnSettings?.();
+        // The layer may have moved on since the list was read (each change of
+        // a column does it): empty is empty whatever it held, so the current
+        // revision the conflict named is used once, without a word.
+        let answer = await this.saveColumnSettings({}, {quiet: "conflict"});
+        if (answer?.answer === "conflict") answer = await this.saveColumnSettings({}, {});
+        if (answer?.answer === "applied" && !Array.isArray(answer.data?.columns)) this.refresh("settings-reset");
+        return answer;
     }
 
     // An estimate reads «~N» wherever this element writes the number itself.
@@ -2501,8 +2601,9 @@ class SfDataView extends DataViewElement {
 
     // A value pointing at another record opens it in the host's panel without
     // loading a page (owner, 2026-10-14). Taken only when the host opens
-    // records; when its answer is not an opening, the address is followed, so
-    // the click still goes somewhere.
+    // records. A refusal is its answer: _raise says its words, as for the title,
+    // and the list stays. When it could not be asked (unavailable, no answer, a
+    // broken call) the address is followed, so the click still goes somewhere.
     _openReference(event) {
         if (!this.hostPort || !this.hostOffers("row-actions")) return;
         event.preventDefault();
@@ -2510,7 +2611,7 @@ class SfDataView extends DataViewElement {
         // the port's payload is snake_case.
         const {href, recordId, record_id: recordIdBefore, ...detail} = event.detail ?? {};
         return this._raise("record.open", {...detail, record_id: recordId ?? recordIdBefore ?? null, href}).then((answer) => {
-            if (!["applied", "accepted", "opened"].includes(answer?.answer) && href) globalThis.location?.assign?.(href);
+            if (!["applied", "accepted", "opened", "refused"].includes(answer?.answer) && href) globalThis.location?.assign?.(href);
         });
     }
 
@@ -2560,7 +2661,11 @@ class SfDataView extends DataViewElement {
         }
         if (event.type === "sf-pagination-load-more") return this.changeQuery({page: this.query.page + 1}, "show-more");
         if (event.type === "sf-pagination-count") return this.count(event.detail?.reason ?? "total");
-        if (event.type === "sf-view-table-column-settings-reset") return this.resetColumnSettings();
+        if (event.type === "sf-view-table-column-settings-reset") {
+            // The filter window's «Сбросить» says it too, without a reason:
+            // the layer alone, as before.
+            return event.detail?.reason === "columns" ? this.resetColumnSettings() : this.saveColumnSettings({}, {});
+        }
         // The panel's cross says the selection is over. The rows hold it, so
         // the view passes the word on rather than tracking a copy of its own.
         if (event.type === "sf-pagination-selection-clear") return this.clearSelection();
@@ -2598,14 +2703,14 @@ class SfDataView extends DataViewElement {
             // Reordering or pinning on the templates tab sends every changed
             // template at once, as an array: each one is its own save (it threw
             // «Saved view needs key and label» on the array itself).
-            const save = (view = {}) => this.saveView({key: view.key, label: view.label ?? view.name ?? view.key, revision: view.revision,
-                level: view.level ?? "personal", roles: view.roles, layout: view.layout, settings: view.settings});
             // sf-view-table 1.16.0 carries {templates}; a bare template or an
             // array of them, from a table before it, is read until 2027-01-01.
             const detail = event.detail ?? {};
             const templates = Array.isArray(detail.templates) ? detail.templates : detail;
-            return Array.isArray(templates) ? Promise.all(templates.filter((view) => view?.key).map(save)) : save(templates);
+            return this._saveTemplates((Array.isArray(templates) ? templates : [templates]).filter((view) => view?.key),
+                event.target?._templateChange);
         }
+        if (intent === "view.open") return this._openTemplate(copy(event.detail ?? {}));
         if (intent) return this._raise(intent, copy(event.detail ?? {}));
     }
 }

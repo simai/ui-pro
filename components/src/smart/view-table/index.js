@@ -1209,7 +1209,9 @@ class SfTable extends TableElement {
     openReferenceFromCell(event, row) {
         if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = event.target?.closest?.("a[href]");
-        const cell = link?.closest?.("td[data-key]");
+        // On a phone the rows are a list, and its title and values stand for
+        // the cells (Larena, 2026-12-25: a file opened instead of its card).
+        const cell = link?.closest?.("td[data-key], .sf-table-list-title[data-key], .sf-table-list-value[data-key]");
         if (!link || !cell || !this.contains(cell)) return;
         const field = cell.dataset.key;
         const value = row?.[field];
@@ -2200,8 +2202,27 @@ class SfTable extends TableElement {
         return changed;
     }
 
+    // Whether the host keeps what this toolbar saves: the filter as a template
+    // is a saved view (view.save), so sf-view turns filter-templates off for a
+    // host without the capability saved-views. The bookmark, «Сохранить» beside
+    // the conditions, the templates' own controls in the filter window and
+    // every save they raise ask here (Larena, 2026-12-22: «Сохранить» stood
+    // beside the conditions and ended in «Хост не поддерживает это действие»).
+    keepsFilterTemplates() {
+        return this.getBooleanAttr("filter-templates", true);
+    }
+
+    // Whether the filter window has its «Представления» tab: where templates are
+    // kept, and on a table standing alone whose page gave it templates to
+    // choose from (sf-view opens a view only where the host keeps them).
+    offersFilterTemplates() {
+        return this.keepsFilterTemplates()
+            || (this._templatesGiven === true && !this.inView);
+    }
+
     hasUnsavedFilterDataChanges() {
         return Boolean(
+            this.keepsFilterTemplates() &&
             this.state?.filterDataDirty &&
             this.getSelectedFilterTemplate(this.state?.filter || {}),
         );
@@ -2359,6 +2380,7 @@ class SfTable extends TableElement {
     }
 
     dispatchFilterTemplateSave(key, filter, template = null) {
+        if (!this.keepsFilterTemplates()) return this;
         const detail = this.withFilterFieldSettings(
             template || this.getFilterTemplateByKey(key, filter),
             filter,
@@ -2391,13 +2413,34 @@ class SfTable extends TableElement {
     dispatchFilterTemplatesSave(templates = []) {
         const filteredTemplates = templates.filter((template) => template?.key);
 
-        if (!filteredTemplates.length) {
+        if (!filteredTemplates.length || !this.keepsFilterTemplates()) {
             return this;
         }
 
-        this.emitTableEvent('template-save', {templates: this.withFilterFieldSettings(filteredTemplates)});
+        this._emitTemplateChange('marks', filteredTemplates);
 
         return this;
+    }
+
+    // The order, the pin, the default mark, the choice ('marks') or the name
+    // ('name') changed, not the conditions: while the event is out sf-view
+    // reads which, and does not write the query on screen into views it does
+    // not belong to. The event itself is as before.
+    _emitTemplateChange(changed, templates, filter = this.state?.filter || {}) {
+        this._templateChange = changed;
+        try {
+            this.emitTableEvent('template-save', {templates: this.withFilterFieldSettings(templates, filter)});
+        } finally {
+            this._templateChange = null;
+        }
+    }
+
+    // sf-view, when the host did not open the view chosen here: the rows and
+    // the conditions are still those of the view before it, so the choice is
+    // too, and «Сохранить» does not write them over the other one.
+    _returnToTemplate(key, {dirty = false} = {}) {
+        this.selectFilterTemplate(key);
+        if (dirty) this.set({filterDataDirty: true});
     }
 
     saveFilterTemplatePatch(
@@ -2417,7 +2460,10 @@ class SfTable extends TableElement {
         return this.set(
             () => this.createFilterTemplatePatchState(nextFilter, options),
             () => {
-                if (options.dispatch !== false) {
+                if (options.dispatch === false) return;
+                if (!Object.hasOwn(props, 'data') && patched.template) {
+                    this._emitTemplateChange('name', [patched.template], nextFilter);
+                } else {
                     this.dispatchFilterTemplateSave(
                         key,
                         nextFilter,
@@ -3191,6 +3237,7 @@ class SfTable extends TableElement {
         const nextTemplates = Object.values(data || {}).map((template, index) =>
             this.normalizeFilterTemplate(template, index),
         );
+        if (nextTemplates.length) this._templatesGiven = true;
 
         return this.set((prevState) => {
             const currentFilter = prevState.filter || {};
@@ -3422,7 +3469,7 @@ class SfTable extends TableElement {
 
     saveFilterTemplate() {
         const form = this.refs.templateForm.value;
-        if (!form) return false;
+        if (!form || !this.keepsFilterTemplates()) return false;
         const formData = Object.fromEntries(new FormData(form));
         const {templates} = this.state.filter;
         const prevTemplate = templates.filter((template) => {
@@ -3684,8 +3731,43 @@ class SfTable extends TableElement {
         }));
     }
 
+    // Whether the table is a view's: the view answers the table's events.
+    get inView() {
+        const views = "sf-view, sf-data-view";
+        return Boolean(this.closest?.(views) || this.getRootNode?.()?.host?.matches?.(views));
+    }
+
+    // What the person did to the columns goes from the table and from this
+    // browser: the columns are the host's again (with its shared settings),
+    // drawn now. Says nothing to the host.
+    forgetColumnSettings() {
+        this.tempSettings = null;
+        const key = this.rememberedWidthsKey;
+        const kept = key ? preferences()?.read(key) : null;
+        if (kept && (kept.columnSettings || kept.widths)) {
+            const {columnSettings, widths, ...rest} = kept;
+            preferences()?.write(key, rest);
+        }
+        this._columnsKept = false;
+        return this.setColumnSettings({}, "column-settings-reset", false);
+    }
+
+    // «Сбросить» of the column window: the default columns, not the state the
+    // window opened with. The view clears the person's layer on the host and
+    // reads the columns without it; a table standing alone says it as the save
+    // it has always said here too, with nothing in it. Ported from the View
+    // set's sf-view-table 1.45.7.
+    resetColumnSettings() {
+        this.forgetColumnSettings();
+        const tableSettingsKey = this.getTableSettingsKey?.() ?? null;
+        this.emitTableEvent("column-settings-reset", Object.freeze({target: "personal", tableSettingsKey, reason: "columns"}));
+        if (!this.inView) this.emitTableEvent("save", {kind: "columns", reason: "column-settings-reset", columnSettings: {}, tableSettingsKey});
+        return this;
+    }
+
     emitColumnSettingsChange(reason = "column-settings") {
         if (reason !== "preferences" && this.viewPreferenceKey) {
+            this._columnsKept = true;
             this.writeTablePreference(this.viewPreferenceKey, {columnSettings: this.getColumnSettings()});
         }
         const detail = {
@@ -4014,21 +4096,6 @@ class SfTable extends TableElement {
                 </div>
             `;
         });
-    }
-
-    // «Сбросить» in the column settings: the state the window opened with,
-    // applied at once and announced once -- not the host's defaults, which is
-    // what the filter window's own Reset asks for.
-    restoreColumnSettingsOnOpen(reason = 'column-settings-restore') {
-        const columnSettings = JSON.parse(JSON.stringify(this._columnSettingsOnOpen || {}));
-        this.tempSettings = null;
-        this.set(
-            (prevState) => ({...prevState, columnSettings}),
-            reason,
-            () => this.emitColumnSettingsChange(reason),
-        );
-
-        return this;
     }
 
     // What «Применить» did, as a method, so a control that applies on the spot
@@ -4567,6 +4634,11 @@ class SfTable extends TableElement {
         const pendingConditions = this.countPendingFilterConditionChanges();
         const selectedTemplateKey = pendingFilter.selectedTemplateKey;
         const sortedTemplates = this.getSortedFilterTemplates(pendingFilter);
+        const keeps = this.keepsFilterTemplates();
+        // No templates to keep or to choose: the fields alone, without tabs,
+        // as the list head's filter window (Z-032).
+        const tabbed = this.offersFilterTemplates();
+        const fieldsTab = !tabbed || this._filterTab === 'fields';
         const sortTemplates = sortedTemplates.map((col) => {
             let component;
             const isActiveEdit = this.state.filter.rename === col.key;
@@ -4629,7 +4701,7 @@ class SfTable extends TableElement {
                         data-sf-sortable-item=${col.key}
                         data-pinned="${col.pinned ? "1" : "0"}"
                 >
-                    ${!isActiveEdit ? html`
+                    ${keeps && !isActiveEdit ? html`
                         <sf-button-icon size=${this.size}
                                 id="${this.getInstanceId()}--template-move--${col.key}"
                                 appearance="ghost"
@@ -4641,7 +4713,7 @@ class SfTable extends TableElement {
                                 root-class="cursor-move"
                         ></sf-button-icon>` : nothing}
                     ${component}
-                    ${!isActiveEdit ? html`
+                    ${keeps && !isActiveEdit ? html`
                         <div class="flex items-cross-center m-inline-start-auto gap-1/3">
                             <sf-button-icon
                                     appearance="ghost"
@@ -4696,8 +4768,8 @@ class SfTable extends TableElement {
                     root-class="sf-table-context-menu ${this.size === "1/2" ? "sf-table-context-menu--dense " : ""}flex flex-col"
                     position="${position || ""}"
                     role="dialog"
-                    tabs=${contextItems}
-                    active-tab=${this._filterTab === 'fields' ? '1' : '0'}
+                    tabs=${tabbed ? contextItems : nothing}
+                    active-tab=${tabbed ? (fieldsTab ? '1' : '0') : nothing}
                     closable
                     @sf-menu-context-tab=${(event) => {
                         event.stopPropagation();
@@ -4714,7 +4786,7 @@ class SfTable extends TableElement {
                      bottom, and the window keeps its width -- it grew under
                      the pointer when «Применить (2)» got longer. -->
                 <div class="sf-table-context-body flex flex-col flex-1" slot="content">
-                    ${this._filterTab !== 'fields' ? html`
+                    ${!fieldsTab ? html`
                             <div
                                     class="sf-context-menu-columns flex flex-col gap-1/4 overflow-auto flex-1"
                                     data-filter-template-list
@@ -4755,6 +4827,7 @@ class SfTable extends TableElement {
                                 let changedTemplates = [];
                                 let deletedKeys = [];
                                 let selectedKey = null;
+                                let leftKey = null;
                                 this.set((prevState) => {
                                     const hasDataChanges =
                                             this.hasPendingFilterDataChanges(
@@ -4779,6 +4852,7 @@ class SfTable extends TableElement {
                                     filter.templates = filter.templates.filter(el => !el.deleted)
                                     const previousKey =
                                             this.getSelectedFilterTemplate(prevState.filter || {})?.key || null;
+                                    leftKey = previousKey;
                                     selectedKey = selectedTemplate?.key && selectedTemplate.key !== previousKey
                                             ? selectedTemplate.key
                                             : null;
@@ -4798,6 +4872,7 @@ class SfTable extends TableElement {
                                         this.emitTableEvent('template-delete', Object.freeze({key}));
                                     }
                                     if (selectedKey) {
+                                        this._leftTemplateKey = leftKey;
                                         this.emitTableEvent('template-select',
                                                 Object.freeze({key: selectedKey}));
                                     }
@@ -5029,14 +5104,14 @@ class SfTable extends TableElement {
                 </div>
                 <!-- «Применить» went with the consumer owner's decision of
                      2026-10-05: every control in this window applies as it is
-                     pressed. «Сбросить» is the way back -- for the fields, the
-                     settings as they stood when the window was opened; for the
-                     view, the defaults. -->
+                     pressed. «Сбросить» is the way back to the defaults: for the
+                     fields, the host's columns (since 1.45.10); for the view,
+                     the standard look. -->
                 <!-- One button that stays, its words and act following the
                      tab: the panel took its footer once, at the start. -->
                 <sf-button slot="footer" size=${this.size} appearance="outline" scheme="on-surface" root-class="flex-1"
                            text=${this._settingsTab === 'view' ? this.text('viewReset') : this.text('resetText')}
-                           @click=${() => (this._settingsTab === 'view' ? this.resetTableView() : this.restoreColumnSettingsOnOpen())}></sf-button>
+                           @click=${() => (this._settingsTab === 'view' ? this.resetTableView() : this.resetColumnSettings())}></sf-button>
             </sf-menu-context>
         `;
     }
@@ -5519,6 +5594,7 @@ class SfTable extends TableElement {
         const host = this.getTableData().columnSettings;
         const base = host && typeof host === "object" && !Array.isArray(host) ? host : {};
         const next = this.mergeColumnSettings(base, kept);
+        this._columnsKept = true;
         if (render) this.setColumnSettings(next, "preferences", false);
         else this.state.columnSettings = next;
         return true;
@@ -5535,7 +5611,10 @@ class SfTable extends TableElement {
         this.applyTablePreference(preferences()?.read(key));
         // The host's value, when it differs from this browser's, arrives later.
         const own = preferences()?.subscribe(key, (value) => {
-            if (value) this.applyTablePreference(value, {render: true});
+            if (value) {
+                // Reset on another tab: the kept columns went, the look stays.
+                if (!this.applyTablePreference(value, {render: true}) && this._columnsKept) this.forgetColumnSettings();
+            }
             // SF.Preferences.remove() from page code: back to the columns as the
             // host gave them, drawn now (docs trial 4: the table kept the
             // removed arrangement until a reload).
@@ -6495,12 +6574,6 @@ class SfTable extends TableElement {
             ...tempData,
             anchor,
             anchorRef: this.describeContextAnchor(anchor),
-        }
-        // What «Сбросить» returns to in the column settings window: the settings
-        // as they stood when it was opened. Everything in that window applies on
-        // the spot now, so without this there is nothing to go back to.
-        if (data.menu === 'table-settings') {
-            this._columnSettingsOnOpen = JSON.parse(JSON.stringify(this.getColumnSettings() || {}));
         }
         this.set({
             contextMenu: {...data}
@@ -7509,7 +7582,9 @@ class SfTable extends TableElement {
 
     // Why there are no rows, as a data view knows it: {kind: 'no-access' |
     // 'nothing-found' | 'no-data', reset: 'search' | 'filters' | 'both',
-    // headingLevel, message}. `message` is the host's own sentence for a list
+    // headingLevel, message, refused, hint}. `refused` (a failed state) says the
+    // host will not answer this query: no «Повторить», and `hint` under the
+    // title says what can help. `message` is the host's own sentence for a list
     // it refused or could not give; it is the brick's title, drawn as text. A table on its own knows only no data and could not load.
     get emptyContext() {
         return this._emptyContext;
@@ -7544,6 +7619,10 @@ class SfTable extends TableElement {
         const size = this.size === "1/2" ? "1/2" : "1";
         const headingLevel = String(context.headingLevel ?? 3);
         const message = typeof context.message === "string" ? context.message.trim() : "";
+        if (dataState === "error" && context.refused === true) {
+            return {kind: "error", size, headingLevel, title: message || this.getAttribute("error-text") || "", text: String(context.hint ?? ""),
+                live: context.caused ? "alert" : "auto", actions: []};
+        }
         if (dataState === "error") {
             return {kind: "error", size, headingLevel, title: message || this.getAttribute("error-text") || "", text: "", live: context.caused ? "alert" : "auto",
                 actions: [{id: "retry", text: this.text("retryText", "retry-text"), appearance: "outline"}]};

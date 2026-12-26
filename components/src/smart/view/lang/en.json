@@ -55,6 +55,8 @@
     "state-loading": "Loading",
     "state-port-not-connected": "The data port is not connected",
     "state-query-failed": "The request could not be completed",
+    "state-refused-ask": "Contact your administrator",
+    "state-refused-change": "Change the search or the filters",
     "state-unavailable": "The data is temporarily unavailable",
     "unnamed-action": "Action"
   }

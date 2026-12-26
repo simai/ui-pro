@@ -148,7 +148,7 @@ test('the card sends client_key on the three saves, from port 1.24.0 only, and h
   assert.match(saveGroup, /await this\._raiseSave\("group\.save", payload,[^\n]*\n\s+if \(clientKey\) this\.saveKeys\.settle\(clientKey, answer\);/u);
   const saveAll = view.slice(view.indexOf('    async saveAll('), view.indexOf('    _askedToConfirm('));
   assert.match(saveAll, /const intent = creating \? "record\.create" : "record\.save";/u);
-  assert.match(saveAll, /if \(this\.saveKeys\.pending\(intent, request\)\) return null;\n\s+this\.confirmation = null;\n\s+const epoch = \+\+this\.epoch;\n\s+const \{payload, clientKey\} = this\._withClientKey\(intent, request\);/u);
+  assert.match(saveAll, /if \(this\.saveKeys\.pending\(intent, creating \? this\._createSent \?\? request : request\)\) return null;\n\s+if \(creating\) this\._createSent = request;\n\s+this\.confirmation = null;\n\s+const epoch = \+\+this\.epoch;\n\s+const \{payload, clientKey\} = this\._withClientKey\(intent, request\);/u);
   assert.match(saveAll, /await this\._raiseSave\(intent, payload,[^\n]*\n\s+if \(clientKey\) this\.saveKeys\.settle\(clientKey, answer\);/u);
   const change = view.slice(view.indexOf('    changeField(field, value) {'), view.indexOf('    _clearInputs() {'));
   assert.match(change, /this\.saveKeys\.forget\(\);/u);
@@ -165,5 +165,5 @@ test('the manifest and the component accept 1.24.0', () => {
 
 test('after a create the mode goes before record-id, so the read that follows is not a create', () => {
   const saveAll = view.slice(view.indexOf('    async saveAll('), view.indexOf('    _askedToConfirm('));
-  assert.match(saveAll, /this\.setAttribute\("mode", "auto"\);\n\s+this\.setAttribute\("record-id", String\(id\)\);/u);
+  assert.match(saveAll, /this\.setAttribute\("mode", left\.size \? "edit" : "auto"\);\n\s+this\.setAttribute\("record-id", String\(id\)\);/u);
 });

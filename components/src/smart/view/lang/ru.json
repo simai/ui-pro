@@ -55,6 +55,8 @@
     "state-loading": "Загрузка данных",
     "state-port-not-connected": "Порт данных не подключён",
     "state-query-failed": "Запрос не выполнен",
+    "state-refused-ask": "Обратитесь к администратору",
+    "state-refused-change": "Измените поиск или фильтры",
     "state-unavailable": "Данные временно недоступны",
     "unnamed-action": "Действие"
   }

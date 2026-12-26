@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.3",
+  "version": "1.45.10",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2795,6 +2795,14 @@
         "changes": [
           "version 1.45.3 (2026-12-16): a patch, the keyboard focus ring of a row no longer moves the table. The ring was the row's own absolutely positioned ::after, and a table with a fixed layout lays such a box out as one more cell: when a row took the keyboard focus the column that takes the spare room lost half its width and every row grew (162 to 81 px and 48 to 56 px in ui-admin), in Chromium, Firefox and WebKit; in WebKit the rows shrank back under a press on another row's title, so the press ended beside the title and opened nothing (ui-admin N1). The ring is now drawn by the row's cells, each its share on a ::before inside the cell (the top and the bottom, the first cell the start, the last the end), as the View set's sf-view-table draws it; the same width, style and colour of the shared focus ring. In forced colours the pinned cells of a selected row (the box, the settings column, the pinned title, a column pinned at the end) take Highlight and HighlightText as its other cells do: the ring each cell draws in its colour was HighlightText on Canvas there, white on white, black on black in a dark scheme (desk return R1); the same rule as simai/ui-view sf-view-table 1.45.4 (fix/sf-view-table-forced-selected-pinned), byte for byte. Settings, values, events and markup are unchanged. 1.45.3 is above 1.45.2, the highest on any origin branch. The view set's own changes after this copy are not in it; ui-pro drops the copy once the View release takes its place (D31)."
         ]
+      },
+      {
+        "from": "1.45.3",
+        "to": "1.45.10",
+        "changes": [
+          "version 1.45.10 (2026-12-26; 1.45.4 to 1.45.9 are the View set's): a patch. The table says to its sf-view whether a template-save is of the conditions or only of the choice, order, pin, default mark or name, and goes back to the view on screen when the host did not open the chosen one; the event and its detail are unchanged",
+          "Ported from the View set (its sf-view-table 1.45.6, 1.45.7, 1.45.8, 1.46.2): Save beside the conditions and the views' tab stand only where the host keeps views (filter-templates); Reset of the column window brings back the default columns, not the ones the window opened with; a refused query has no Retry; a link in the phone list opens its record as in a cell"
+        ]
       }
     ]
   },
@@ -2804,11 +2812,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "546182499048c1515d9e4ee115363879fc726c4f820231688a2d09cf17f117ec"
+        "sha256": "51b57e08e05174cec385e3aea8513c3f0eb8d52ef8ce0f2487f4fb7702f0e09b"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "c0da247e29494616dba6b97b213e4ed311a3153610d8a2ae05b74965d5f2ed84"
+        "sha256": "b4088a5a350f5fc1ac96a44457b0b1f1fae078250375e4b9738f9baa9f8f52d1"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",

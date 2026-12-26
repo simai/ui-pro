@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+// Usage: node this-file /absolute/path/to/output
+// Build output root is required: the free output with the package laid into
+// smart/smart (scripts/run-browser-probes.mjs makes it).
+//
+// What a person saved or typed is not lost (sf-view 1.48.2, sf-view-table
+// 1.45.10, sf-view-properties 1.42.2). Real presses, a host that keeps what
+// view.save brings:
+// - views: another view chosen in the filter window opens and writes nothing;
+//   one the host refuses to open leaves the window on the view on screen;
+//   nothing is written over either;
+// - refused: a query the host refused has no «Повторить»; one that could not
+//   come has it;
+// - card: what is typed while a save is on its way stays in the field, the edit
+//   open, and the next save carries it; what was typed for one record is not
+//   written into the next; a field's refusal is on screen once;
+// - link (390): a link in the phone list asks the host for its record.
+// Light and dark, three loads, the console clean.
+import {resolve, join, extname, sep} from 'node:path';
+import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+
+if (!process.argv[2]) throw new Error('Build output root is required');
+const out = resolve(process.argv[2]);
+const registered = /registerPackage\(\s*["']([a-z][a-z0-9-]*)["']/u.exec(readFileSync(join(out, 'smart', 'smart', 'rule.js'), 'utf8'));
+const PACKAGE = registered ? registered[1] : 'pro';
+const mounts = [['/distr/core/', join(out, 'core', 'core')], ['/distr/rule/', join(out, 'core', 'rule')],
+  ['/distr/component/', join(out, 'component', 'component')], ['/distr/utility/', join(out, 'utility', 'utility')],
+  ['/distr/smart/', join(out, 'smart', 'smart')]];
+const TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.html': 'text/html', '.png': 'image/png'};
+const file = (path) => {
+  for (const [prefix, root] of mounts) {
+    if (!path.startsWith(prefix)) continue;
+    const target = resolve(root, path.slice(prefix.length));
+    if (target.startsWith(root + sep) && existsSync(target) && statSync(target).isFile()) return target;
+  }
+  return null;
+};
+
+const PAGE = (theme, scene) => `<!doctype html>
+<html lang="ru" class="theme-${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/distr/core/css/core.css">
+<script>
+window.sfPath = '/distr/'; window.sfSmartPath = '/distr/';
+window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false, preloader: {enabled: false}, packages: {${PACKAGE}: {base: '/distr/smart/'}}};
+</script>
+<script src="/distr/core/lang/ru.js"></script>
+<script src="/distr/core/js/core.js"></script>
+<style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
+</head><body><main id="root">
+${scene === 'card' ? '<sf-view-properties id="c" record-id="r1" collection="pages" mode="edit"></sf-view-properties>'
+  : `<sf-view id="v" aria-label="Сайты" collection="sites">
+  <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
+</sf-view>`}</main>
+<script>
+(function(){
+  var copy=function(value){return JSON.parse(JSON.stringify(value))};
+  var FIELDS=[{key:'status',label:'Состояние',propertyType:'choice',filter:{options:[{value:'new',label:'Новый'},{value:'live',label:'Работает'}]}},{key:'domain',label:'Домен',propertyType:'string'}];
+  var COLS=[{key:'title',label:'Сайт',role:'title'},{key:'domain',label:'Домен'},{key:'file',label:'Файл',renderer:'link'}];
+  var ROWS=[1,2,3].map(function(i){return {id:'s'+i,revision:'1',actions:['view'],title:'Сайт '+i,domain:'site'+i+'.test',file:{text:'Файл '+i,href:'/files/'+i}}});
+  var VIEWS={a:{key:'a',label:'Новые сайты',revision:'1',query:{filters:{status:['new']}},layout:{columns:[{key:'domain'}]},settings:{filter_fields:['status']}},
+    b:{key:'b',label:'Работающие сайты',revision:'4',query:{filters:{status:['live']}},layout:{columns:[{key:'domain'}]},settings:{filter_fields:['status']}}};
+  window.__sent=[];window.__views=VIEWS;window.__open={answer:'applied'};window.__query=null;window.__save=null;
+  var port={version:'1.19.0',capabilities:['row-actions','saved-views'],
+    describe:function(){return {fields:FIELDS}},
+    raise:function(intent,p){p=copy(p||{});
+      if(intent!=='query.change')window.__sent.push([intent,p]);
+      if(intent==='query.change')return Promise.resolve(window.__query||{answer:'applied',sequence:p.sequence,
+        data:{columns:COLS,records:ROWS,total:3,saved_views:copy([VIEWS.a,VIEWS.b]),echo:p.query}});
+      if(intent==='view.open')return Promise.resolve(window.__open.answer==='applied'?{answer:'applied',data:{echo:copy(VIEWS[p.key].query)}}:window.__open);
+      if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
+      return Promise.resolve({answer:'applied'})}};
+  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
+    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]}]}]}};
+  var card={version:'1.25.0',capabilities:[],raise:function(intent,p){p=copy(p||{});
+    if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
+    window.__sent.push([intent,p]);
+    return new Promise(function(done){window.__save=done})}};
+  window.__record=record;
+  if(document.getElementById('c'))customElements.whenDefined('sf-view-properties').then(function(){document.getElementById('c').setHostPort(card)});
+  else Promise.all([customElements.whenDefined('sf-view'),customElements.whenDefined('sf-view-table')]).then(function(){
+    document.getElementById('t').setFilterFields(FIELDS);document.getElementById('v').setHostPort(port)});
+})();
+</script></body></html>`;
+
+const failures = [];
+const results = [];
+// The page says whether its theme is the one drawn: by its class and its ink.
+const drawnTheme = (page) => page.evaluate(() => {
+  const canvas = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  canvas.fillStyle = getComputedStyle(document.body).color;
+  canvas.fillRect(0, 0, 1, 1);
+  const ink = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  return {classes: document.documentElement.className, ink, theme: ink[0] + ink[1] + ink[2] > 384 ? 'dark' : 'light'};
+});
+const browser = await chromium.launch(process.env.PROBE_CHANNEL
+  ? {channel: process.env.PROBE_CHANNEL, headless: true, ignoreDefaultArgs: ['--hide-scrollbars']} : {});
+const WALKS = {
+  async views(page, fail) {
+    const opener = page.locator('#t .sf-table-toolbar-start sf-button button').first();
+    await opener.waitFor({timeout: 20000});
+    await page.locator('#t').getByText('site1.test').first().waitFor();
+    const before = await page.evaluate(() => JSON.stringify(window.__views));
+    const choose = async (key) => {
+      await opener.click();
+      const row = page.locator(`.sf-table-context-menu [data-filter-template-key="${key}"]`);
+      await row.waitFor();
+      const chosen = await page.locator('.sf-table-context-menu [data-filter-template-key]:has(input[type="radio"]:checked)').getAttribute('data-filter-template-key').catch(() => null);
+      await row.locator('label').first().click();
+      await page.locator('.sf-table-context-menu').getByRole('button', {name: /^Применить/u}).click();
+      await page.waitForTimeout(500);
+      return chosen;
+    };
+    await choose('b');
+    let sent = await page.evaluate(() => window.__sent.map(([intent, {key}]) => [intent, key]));
+    if (JSON.stringify(sent) !== '[["view.open","b"]]') fail('another view opens and nothing is written', sent);
+    await page.evaluate(() => { window.__open = {answer: 'refused', reason: 'gone', message: 'Представление удалено'}; });
+    if (await choose('a') !== 'b') fail('the window says the view on screen');
+    if (await choose('a') !== 'b') fail('a view not opened: the window is back on the one on screen');
+    sent = await page.evaluate(() => window.__sent.filter(([intent]) => intent === 'view.save'));
+    if (sent.length) fail('a view not opened is not written', sent);
+    if (await page.evaluate(() => JSON.stringify(window.__views)) !== before) fail('both views are as they were kept');
+  },
+  async refused(page, fail) {
+    const search = page.locator('#t input[name="sf_table_search"]').first();
+    await search.waitFor({timeout: 20000});
+    await page.locator('#t').getByText('site1.test').first().waitFor();
+    const retry = page.locator('#t').getByRole('button', {name: 'Повторить'});
+    for (const [answer, expected] of [[{answer: 'refused', reason: 'query_invalid', message: 'Слишком длинный запрос'}, 0], [{answer: 'unavailable', message: 'Список готовится'}, 1]]) {
+      await page.evaluate((next) => { window.__query = next; }, answer);
+      await search.fill(`запрос ${answer.answer}`);
+      await search.press('Enter');
+      await page.locator('#t').getByText(answer.message).first().waitFor();
+      if (await retry.filter({visible: true}).count() !== expected) fail(`«Повторить» under ${answer.answer}`, {expected});
+    }
+  },
+  async card(page, fail) {
+    const input = page.locator('#c [data-field="name"] input').first();
+    await input.waitFor({timeout: 20000});
+    const press = () => page.locator('#c').getByRole('button', {name: 'Сохранить'}).filter({visible: true}).last().click();
+    const answer = async (next) => {
+      await page.waitForFunction(() => window.__save);
+      await page.evaluate((one) => { const done = window.__save; window.__save = null; done(one.answer === 'applied' ? {answer: 'applied', record: window.__record('r1')} : one); }, next);
+      await page.waitForTimeout(400);
+    };
+    await input.fill('Первое');
+    await press();
+    await page.waitForFunction(() => window.__save);
+    await input.fill('Первое и второе');
+    await answer({answer: 'applied'});
+    if (await input.inputValue().catch(() => null) !== 'Первое и второе') fail('typed during a save stays in the field');
+    await press();
+    await page.waitForFunction(() => window.__save);
+    const last = await page.evaluate(() => window.__sent.at(-1)[1].values);
+    if (last?.name !== 'Первое и второе') fail('the next save carries it', last);
+    await answer({answer: 'refused', reason: 'invalid', errors: {name: 'Такое имя уже есть'}});
+    const said = await page.locator('#c').getByText('Такое имя уже есть').filter({visible: true}).count();
+    if (said !== 1) fail('a refusal of a field is said once', said);
+    const writes = await page.evaluate(() => { document.getElementById('c').setAttribute('record-id', 'r2'); return window.__sent.length; });
+    await page.waitForFunction(() => document.querySelector('#c [data-field="name"] input')?.value === 'Запись r2');
+    const save = page.locator('#c').getByRole('button', {name: 'Сохранить'}).filter({visible: true}).last();
+    if (await save.count() && await save.isEnabled()) await save.click();
+    await page.waitForTimeout(300);
+    if (await page.evaluate(() => window.__sent.length) !== writes) fail('nothing typed for one record is written into the next');
+  },
+  async link(page, fail) {
+    const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
+    await link.waitFor({timeout: 20000});
+    if (!await link.evaluate((node) => Boolean(node.closest('.sf-table-list-value')))) fail('the link stands in the phone list');
+    await page.evaluate(() => { window.__href = location.href; });
+    await link.click();
+    await page.waitForTimeout(500);
+    const sent = await page.evaluate(() => window.__sent.filter(([intent]) => intent === 'record.open').map(([, one]) => one));
+    if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
+  },
+};
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['link', [390]]];
+try {
+  for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
+    const scene = `${name} ${width} ${theme} load ${load}`;
+    const fail = (check, got = null) => failures.push({scene, check, got});
+    const context = await browser.newContext({viewport: {width, height: 900}, colorScheme: theme, hasTouch: width < 768});
+    await context.route('http://probe.test/**', (route) => {
+      const path = decodeURIComponent(new URL(route.request().url()).pathname);
+      if (path === '/') return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: PAGE(theme, name)});
+      if (path.startsWith('/files/')) return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>file</title>'});
+      const target = file(path);
+      if (!target) return route.fulfill({status: 404, body: ''});
+      const type = TYPES[extname(target)] ?? 'application/octet-stream';
+      return route.fulfill({status: 200, contentType: /^(text|application\/json)/u.test(type) ? `${type}; charset=utf-8` : type, body: readFileSync(target)});
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' || (message.type() === 'warning' && !/preload|event sf-tab-change was due to leave/u.test(message.text()))) errors.push(`${message.type()}: ${message.text().slice(0, 300)}`);
+    });
+    page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+    try {
+      await page.goto('http://probe.test/');
+      await WALKS[name](page, fail);
+      const drawn = await drawnTheme(page);
+      if (drawn.theme !== theme) fail(`the page is drawn ${theme}`, drawn);
+      if (process.env.PROBE_SHOTS && load === 1) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-${name}-${width}-${theme}.png`)});
+    } catch (error) { fail(`probe error: ${String(error.message).split('\n')[0]}`); }
+    if (errors.length) fail('the console is clean', errors);
+    results.push({scene});
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+const report = {probe: 'saved-work-kept', result: failures.length ? 'SAVED_WORK_KEPT_FAIL' : 'SAVED_WORK_KEPT_OK', scenes: results.length, failures, results};
+if (process.env.PROBE_JSON) writeFileSync(process.env.PROBE_JSON, JSON.stringify(report, null, 1));
+console.log(JSON.stringify(report, null, 1));
+if (failures.length || !results.length) process.exitCode = 1;

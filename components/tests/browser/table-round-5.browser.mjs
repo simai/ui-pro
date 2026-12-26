@@ -179,8 +179,8 @@ try {
   }
 
   // 3. The window has no «Применить» left, a tick applies on the spot, and
-  //    «Сбросить» goes back to the state the window opened with -- the owner's
-  //    rule of 2026-10-05: everything here applies as it is pressed.
+  //    «Сбросить» brings back the default columns (sf-view-table 1.45.10) --
+  //    the owner's rule of 2026-10-05: everything here applies as it is pressed.
   const atOnce = await page.evaluate(async () => {
     const table = document.getElementById('t');
     const surface = document.querySelector('sf-menu-context .sf-table-context-menu');
@@ -217,7 +217,9 @@ try {
     note({case: 'a click away loses nothing', got: atOnce, expected: 'the window closes and the state stays'});
   }
 
-  // «Сбросить» returns to the state the window opened with, in one announcement.
+  // «Сбросить» returns to the default columns, in one save: every column
+  // shown, as before the steps above hid f5, and f3, which they pinned, loose
+  // again (the count holds the table's own pinned column too).
   await openWindow(page, 'Настройки');
   const reset = await page.evaluate(async () => {
     const table = document.getElementById('t');
@@ -240,9 +242,9 @@ try {
   if (reset.changed?.visible !== reset.opened.visible - 1 || reset.changed?.pinned !== reset.opened.pinned + 1) {
     note({case: 'reset setup', got: reset, expected: 'the tick and the pin took effect before Reset was pressed'});
   }
-  if (reset.restored?.visible !== reset.opened.visible || reset.restored?.pinned !== reset.opened.pinned
+  if (reset.restored?.visible !== atOnce.before.visible || reset.restored?.pinned !== reset.opened.pinned - 1
       || reset.announcements !== 1) {
-    note({case: 'reset returns to the opening state', got: reset, expected: 'both changes undone, announced once'});
+    note({case: 'reset returns to the default columns', got: reset, expected: 'every column shown and f3 and f9 loose, announced once'});
   }
 
   // 4. The search is inset like every other block in the window.

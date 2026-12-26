@@ -225,6 +225,13 @@ view.updateRecord('17', {status: 'published', revision: 'r2'});
 host stores `settings` as it is given. When that view is opened, the component
 puts those fields back from `saved_views[].settings.filter_fields`.
 
+The query on screen is written into the view on screen, and only by «Сохранить»
+(since 1.48.2). Choosing another view raises `view.open` alone; the order, the pin
+and the default mark raise nothing, as `view.save` has no field for them; a new
+name goes with the stored view's own query, columns and settings. When the host
+does not open the chosen view, the table goes back to the one whose rows are on
+screen.
+
 ## Nothing found, and what went wrong
 
 An empty result is shown by the table, in its own body. The view announces it to
@@ -253,7 +260,12 @@ the selection and «Создать». Any other reason is about the query — `q
 for a search longer than the host takes, a filter it does not allow: the list
 shows the error state with the host's `message` as text, or «Запрос не выполнен»
 without one, and the toolbar, the search the person typed and the filters stay,
-so the query can be corrected in place. No notice is raised over it.
+so the query can be corrected in place. No notice is raised over it, and there is
+no «Повторить» under it: the same query brings the same refusal, so the state says
+what can help instead (since 1.48.2). A list that could not come keeps «Повторить».
+
+A «Показать ещё» that did not come keeps the rows and gives its button back; the
+next press asks for the same part (since 1.48.2).
 
 ## Done, with something left to do (since 1.48.1, port 1.19.0)
 
