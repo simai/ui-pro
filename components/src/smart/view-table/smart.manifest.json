@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.11",
+  "version": "1.45.12",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2812,6 +2812,14 @@
           "version 1.45.11 (2026-12-26): a patch. A new view saved in the table's own toolbar comes with a key no other view has. It was filter_template_<number of views + 1>, so after a view was deleted a new one could take the key of another and was written over it. The key is still filter_template_<n>; <n> is now the time in milliseconds (13 digits), not a small number: a host that stores the key needs room for 29 characters and must not read <n> as a 32-bit number. A host that gives views keys of its own changes nothing. Saving under the name of a view still writes into that view",
           "Views listed without a key get stand-in keys no other view holds. Ported from the View set (its sf-view-table 1.46.6, ui-view 969c36c8)"
         ]
+      },
+      {
+        "from": "1.45.11",
+        "to": "1.45.12",
+        "changes": [
+          "version 1.45.12 (2026-12-26): a patch. A name typed for a new view no longer brings back the key of a view the host lists under another name: a host that keeps the key and writes the name its own way (a space at the end cut off) could have that view, renamed since, written over by a second save under the first name. Nothing to change for a host",
+          "Ported from the View set (its sf-view-table 1.46.7, ui-view 0617c02a)"
+        ]
       }
     ]
   },
@@ -2821,7 +2829,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "e4e9a2eba6b222f6e870d84f02ca2b2c8c8a99890f51af7f39b86419ce27c471"
+        "sha256": "803bc405eed2889f49ce5c6e21b651217878249eb9551da04a9004f5f1f6b980"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

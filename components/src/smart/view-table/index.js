@@ -3283,7 +3283,13 @@ class SfTable extends TableElement {
     setTemplates(data) {
         const nextTemplates = this.normalizeFilterTemplates(Object.values(data || {}));
         if (nextTemplates.length) this._templatesGiven = true;
-        for (const template of nextTemplates) this._newTemplateKeys.delete(template.label);
+        // Listed, by its name or by its key: the host may keep the key and write
+        // the name its own way.
+        const names = new Set(nextTemplates.map((template) => template.label));
+        const keys = new Set(nextTemplates.map((template) => String(template.key)));
+        for (const [label, key] of [...this._newTemplateKeys]) {
+            if (names.has(label) || keys.has(key)) this._newTemplateKeys.delete(label);
+        }
 
         return this.set((prevState) => {
             const currentFilter = prevState.filter || {};
