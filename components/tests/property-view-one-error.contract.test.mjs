@@ -36,8 +36,8 @@ test('the card draws no line of its own beside the control\'s under an edited fi
   assert.deepEqual(calls, ['Taken'], 'the one place that says it');
 });
 
-test('the control says it where it can, and is left clean after', async () => {
-  const {FieldError} = await directive();
+test('the control says it where it can, and is left clean after', () => {
+  const {FieldError} = directive();
   const input = node('sf-input');
   const part = {type: 2, parentNode: {querySelector: () => value(input)}};
   const one = new FieldError(part);
@@ -48,19 +48,18 @@ test('the control says it where it can, and is left clean after', async () => {
   assert.deepEqual([...input.attributes.keys()], []);
 });
 
-test('the card says it where no control can', async () => {
-  const {FieldError} = await directive();
+test('the card says it where no control can', () => {
+  const {FieldError} = directive();
   const plain = node('button');
   const part = {type: 2, parentNode: {querySelector: () => value(plain)}};
   const line = new FieldError(part).update(part, ['Taken']);
   assert.match(drawn(line), /sf-property-view-field-error color-error.*role="alert".*Taken/u);
 });
 
-async function directive() {
+// lit's part numbers and base class: the package's tests run without node_modules.
+function directive() {
   const own = readFileSync(join(root, 'src/smart/field-renderers/index.js'), 'utf8').match(/OWN_ERROR_CONTROLS = Object\.freeze\((\[[^\]]*\])/u)[1];
-  const {html, nothing} = await import('lit');
-  const {Directive, PartType} = await import('lit/directive.js');
-  return {FieldError: fromSource(`${CARD}/js/field-error.js`, 'FieldErrorDirective', {html, nothing, Directive, PartType, directive: (one) => one,
+  return {FieldError: fromSource(`${CARD}/js/field-error.js`, 'FieldErrorDirective', {Directive: class {}, PartType: {CHILD: 2}, directive: (one) => one,
     OWN_ERROR_CONTROLS: JSON.parse(own.replaceAll("'", '"'))})};
 }
 
