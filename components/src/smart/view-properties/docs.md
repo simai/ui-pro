@@ -331,6 +331,15 @@ malformed key (`record_invalid`) and a key seen with other values
 After a create the card shows the created record with its edit: it takes mode
 `auto` before the new `record-id`, so the read that follows is not a create's.
 
+## Done, with something left to do (since 1.42.1, port 1.25.0)
+
+A host that did the write and leaves the person a step answers `applied` with
+`message` and `message_status: "warning"`. The card shows the message as a
+warning in the page's one notification area (`SF.notify`), where it stays until
+it is closed: after a save, a create, a delete, an upload and the settings of
+the card. Without the field, or with another word in it, the card says nothing,
+as before; a read never says it.
+
 ## Conditional fields
 
 A field's `when` says when it is shown, required and enabled (port 1.14.0):

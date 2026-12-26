@@ -255,6 +255,24 @@ shows the error state with the host's `message` as text, or «Запрос не 
 without one, and the toolbar, the search the person typed and the filters stay,
 so the query can be corrected in place. No notice is raised over it.
 
+## Done, with something left to do (since 1.48.1, port 1.19.0)
+
+A host that did the write and leaves the person a step answers `applied` with
+`message` and `message_status: "warning"`. The view shows the message as a
+warning in the page's one notification area (`SF.notify`), where it stays until
+it is closed. So for every write: a row's action, a batch, an action under the
+filter, a move, a new order, a cell edited in place, a saved view, the column
+settings. Without `message_status`, or with another word in it, the view says
+nothing of an applied answer, as before; a read never says it.
+
+A page that itself shows the `message` of an applied `sf-view-answer` leaves
+out the answers with `message_status: "warning"`, or the person reads the
+sentence twice.
+
+Port 1.19.0 also lets a host take the default mark off a saved filter
+(`filter.default {id, default: false}`). This copy has no saved filters and
+never asks it.
+
 ## Port 1.2.0: the column that leads a record
 
 Port [1.2.0](../../core/contracts/ports/simai.dataview-port/1.2.0/port.json) adds one optional column property, `role`,

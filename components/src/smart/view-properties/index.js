@@ -17,6 +17,7 @@
 import SfBaseElement from "../../core/js/smart-base";
 import {elementFromManifest} from "../../core/js/element-manifest";
 import {answerActions, settingSetters} from "../view-table/js/manifest-actions.js";
+import {warnOfAnswer} from "../view/js/answer-warning.js";
 import manifest from "./component.json";
 import aliases from "./aliases.json";
 import ar from "./lang/ar.json";
@@ -46,7 +47,7 @@ import {SaveKeys} from "./js/client-key.js";
 // keeps its list -- a guard naming a narrower set than the published versions is
 // a component refusing a host it asked to move. The contract test beside this
 // file compares the list with the manifest.
-const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.22.1", "1.23.0", "1.24.0"];
+const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.22.1", "1.23.0", "1.24.0", "1.25.0"];
 
 // The surface's mode (owner, 2026-10-14). view: show the object, never offer
 // a change. auto: show it and offer what this person may do. edit: every group
@@ -2002,6 +2003,9 @@ class SfPropertyView extends PropertyViewElement {
         }
         try {
             const answer = await this.hostPort.raise(intent, copy(payload), {});
+            // Before the check under it: a write already done is told of even
+            // when the person has left this record.
+            warnOfAnswer(intent, answer, "sf-view-properties");
             // A late answer is dropped rather than rendered: what it describes is
             // not what is on screen any more.
             if (!this.isConnected || stale()) return null;

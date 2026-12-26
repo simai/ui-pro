@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.41.0",
+  "version": "1.42.1",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -211,6 +211,7 @@
           "1.6.0",
           "1.7.0",
           "1.8.0",
+          "1.9.0",
           "1.10.0",
           "1.11.0",
           "1.12.0",
@@ -226,7 +227,8 @@
           "1.22.0",
           "1.22.1",
           "1.23.0",
-          "1.24.0"
+          "1.24.0",
+          "1.25.0"
         ]
       }
     }
@@ -1750,6 +1752,13 @@
         "changes": [
           "Accepts simai.property-view-port 1.24.0 (ui-source e5cdd8ab6, ahead of the pair that carries the edition; Larena T-039; the key named by backend data standard D15) beside 1.0.0..1.23.0 and sends what it adds, ported from the View set's sf-view-properties 1.40.0 (View 1.28.0, view-bd27b4d12d83): a host that declares 1.24.0 receives client_key on record.create, record.save and group.save, 32 lowercase hex digits from crypto.getRandomValues (js/client-key.js, View's file unchanged), one per press of «Сохранить» or «Создать». The same values pressed again while the outcome is unknown (the host threw, answered unavailable, or the answer was lost) go with the same client_key; an answer that says what happened (applied, conflict, refused, confirm_required included) or any change of a value, the place or the reason makes the next one new; the revision and the confirmation digest are not part of it, and the revision check is not relaxed. On every host edition a press while the same save is on its way sends nothing (a double click or Enter twice is one request); after 10 seconds without an answer a press goes again with the same client_key. A host on 1.23.0 or earlier gets no key: its payloads are closed. Fixed on the way, as View: after a create the card sets mode auto before record-id, so the read record-id starts no longer asks for the empty object (mode create), whose late answer replaced the created record. View 1.28.0's other change to this folder, the feed landing follow-ups (R1-a, R5), has nothing to land in this copy, which has no feed. The contract it is checked against stays 1.18.0. 1.41.0 is a minor (new behaviour: a double press sends once, a new payload key) and a new number above the View set's 1.40.0, not one of View's numbers, which carry changes this copy does not have. Nothing to change for a host on 1.23.0 or earlier; a host on 1.24.0 may replay a repeated client_key (capability client-key-replay)."
         ]
+      },
+      {
+        "from": "1.41.0",
+        "to": "1.42.1",
+        "changes": [
+          "Accepts simai.property-view-port 1.25.0 (SIMAI Framework ui-source feat/dataview-port-1.19.0-property-view-port-1.25.0 bf2626c06, group build 41; ahead of the pair that carries it) beside 1.0.0..1.24.0; the declared contract stays 1.18.0. A host that answers a write applied with message and message_status \"warning\" (done, something is left to do) has the message shown as a warning of the page's one notification area (SF.notify), which stays until it is closed. Without the field, or with another word in it, and on every read, nothing changes. Every write of the card: a save, a create, a delete, an upload, the arrangement. Ported from the View set (sf-view 1.48.1's js/answer-warning.js; sf-view-properties 1.46.0 and 1.47.0 there). The declarations also name edition 1.9.0, which the code has always accepted. Minor; the number is not one of the View set's."
+        ]
       }
     ]
   },
@@ -1759,7 +1768,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "15091da8fad77a4b635e74ca7ffd91bb0a8bbe786b783253091ef6b27cef24cf"
+        "sha256": "3f3ecf1c87af5ba4372574c717b8ad8bae522c64aa4d579b11bd4be2f7967e7d"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1815,7 +1824,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "4a70c310fd841bd8c9283b3243e376ff5048276f7036c26f2b2f35cd72515041"
+        "sha256": "7260730b344f18ca25346acf6094191444017666b9fa62dba9e9f13a33ab6e7c"
       }
     ],
     "generated_runtime": []

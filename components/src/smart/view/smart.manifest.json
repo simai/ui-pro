@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.47.5",
+  "version": "1.48.1",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -171,7 +171,8 @@
           "1.15.0",
           "1.16.0",
           "1.17.0",
-          "1.18.0"
+          "1.18.0",
+          "1.19.0"
         ]
       }
     }
@@ -1684,6 +1685,13 @@
         "changes": [
           "Accepts simai.dataview-port 1.18.0 (SIMAI Framework ui-source feat/dataview-port-1.18.0 995bf089c, group build 37; Larena order Z-032, desk note N4) beside 1.0.0..1.17.0; accept only, code unchanged but the list of editions. The edition only adds, and every addition is optional: the capability saved-filters with data.saved_filters and the six filter.* intents (filter.save, filter.update, filter.rename, filter.default, filter.share, filter.delete), query.saved_filter and its echo, and data.view_config. A 1.17.0 host is a 1.18.0 host that keeps no saved filters and sends no view document, and is drawn and written exactly as before. This copy has no list head and no saved filters: it never offers or raises a filter.* intent, never reads data.saved_filters or data.view_config, and sends no saved_filter (it already drops one from the query when a written port-group asks for the port again). So the View set's other changes since 1.28.0 have nothing to land here: View 1.28.1's sf-view 1.52.0 (Z-032, the list head offers saved filters only where the host keeps them) and View 1.28.2's sf-view 1.53.0 (the COMPAT reading of a sent saved_filters list as the capability until 2027-02-01, and a filter.update conflict that writes the host's revision into the open saved filter, N4) are both about the list head this copy does not have. The contract it is checked against stays 1.15.0. 1.47.5 is a patch and a new number, not one of the View set's (1.47.0 there is the highest 1.47). Nothing to change for a host."
         ]
+      },
+      {
+        "from": "1.47.5",
+        "to": "1.48.1",
+        "changes": [
+          "Accepts simai.dataview-port 1.19.0 (SIMAI Framework ui-source feat/dataview-port-1.19.0-property-view-port-1.25.0 bf2626c06, group build 41; ahead of the pair that carries it) beside 1.0.0..1.18.0; the declared contract stays 1.15.0. A host that answers a write applied with message and message_status \"warning\" (done, something is left to do) has the message shown as a warning of the page's one notification area (SF.notify), which stays until it is closed. Without the field, or with another word in it, and on every read, nothing changes. Ported from the View set (js/answer-warning.js; sf-view 1.55.0 and 1.56.0 there). The other half of the edition, filter.default {id, default: false}, has nothing to land on: this copy has no list head and no saved filters, and raises no filter.* intent. A page that shows applied messages from sf-view-answer itself leaves out the answers with message_status \"warning\", or they are said twice. Minor; the number is not one of the View set's."
+        ]
       }
     ]
   },
@@ -1693,7 +1701,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "3c10b212cf8189d62c1623231942524b72ee0d911e4b7fedf117a20bd777d9e7"
+        "sha256": "09baa94a1996218cf4f6d17c5440a5b351aad384abe68b75ec76c91d1a2f50d1"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1701,7 +1709,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "b927d8b2f3171e75cd205dee10485e7a3ad67ebc7950e94b5dda1848df1603e9"
+        "sha256": "0afc6228f40a901c10e52f4d55021eeb1381392cd6e854f00d7b791215a9809b"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",
@@ -1710,6 +1718,10 @@
       {
         "path": "src/smart/view/js/tree.js",
         "sha256": "800ce7a5fe2ca9681b4dc4cd283055bf815b0346aec4bb5e9df40189c682e2c4"
+      },
+      {
+        "path": "src/smart/view/js/answer-warning.js",
+        "sha256": "095a98c3e752b259a9cd90f21f720aad19fd1f00520b0e74a9fce961554274a6"
       },
       {
         "path": "src/smart/view/js/first-paint.css",

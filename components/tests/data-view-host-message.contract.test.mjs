@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import * as treeModel from '../src/smart/view/js/tree.js';
 import {answerActions, settingSetters} from '../src/smart/view-table/js/manifest-actions.js';
+import {warnOfAnswer} from '../src/smart/view/js/answer-warning.js';
 
 // What index.js imports since it is made from its component.json (standard
 // 1.3.8): the manifest, its aliases and words, and a stand-in for the core's
@@ -19,6 +20,7 @@ const manifestImports = {
   ru: json('src/smart/view/lang/ru.json'),
   answerActions,
   settingSetters,
+  warnOfAnswer,
   installAliases: () => ({uninstall() {}}),
   elementFromManifest: (manifest, {base}) => class extends base {
     sfEmit(verb, detail = {}, {cancelable = false} = {}) {

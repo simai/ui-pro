@@ -17,6 +17,7 @@ import {defineTagAliases, isTag, tagSelector} from "../../core/js/smart-base";
 import {installAliases} from "../../core/js/aliases.js";
 import {noteDeprecated} from "../../core/js/deprecations.js";
 import {answerActions, settingSetters} from "../view-table/js/manifest-actions.js";
+import {warnOfAnswer} from "./js/answer-warning.js";
 import manifest from "./component.json";
 import aliases from "./aliases.json";
 import en from "./lang/en.json";
@@ -107,7 +108,7 @@ function projectColumn(column) {
     return projected;
 }
 
-const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0"];
+const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0"];
 
 // Creating a record and saving personal column settings became capabilities in
 // port 1.10.0. A host that declares an earlier version was offered both without
@@ -1224,6 +1225,10 @@ class SfDataView extends DataViewElement {
         const sequence = query ? payload.sequence : null;
         try {
             const answer = await this.hostPort.raise(intent, copy(payload), {signal: this._controller?.signal});
+            // Before the checks under it: a write already done is told of even
+            // when the person has left this list. The view's own messages are
+            // cleared by the next answer; this one is not among them.
+            warnOfAnswer(intent, answer, "sf-view");
             if (!this.isConnected || epoch !== this.epoch || (query && sequence !== this.sequence)) return null;
             if (!answer || !["applied", "conflict", "refused", "unavailable"].includes(answer.answer)) {
                 throw new TypeError("Host answer is not a declared port answer");

@@ -136,7 +136,7 @@ test('an answer to another client key leaves the open one', () => {
 test('the card sends client_key on the three saves, from port 1.24.0 only, and holds a press of a save on its way', () => {
   assert.match(view, /import \{SaveKeys\} from "\.\/js\/client-key\.js";/u);
   assert.doesNotMatch(view, /attempt/iu);
-  assert.match(view, /const SUPPORTED_PORT_VERSIONS = \[[^\]]*"1\.23\.0", "1\.24\.0"\];/u);
+  assert.match(view, /const SUPPORTED_PORT_VERSIONS = \[[^\]]*"1\.23\.0", "1\.24\.0", "1\.25\.0"\];/u);
   const helper = view.slice(view.indexOf('    _withClientKey(intent, payload) {'), view.indexOf('    async saveGroup('));
   assert.match(helper, /if \(!versionAtLeast\(this\.hostPort\?\.version, "1\.24\.0"\)\) return \{payload, clientKey: null\};/u);
   assert.match(helper, /return \{payload: \{\.\.\.payload, client_key: clientKey\}, clientKey\};/u);
