@@ -2874,9 +2874,15 @@ class SfPropertyView extends PropertyViewElement {
         this.requestComponentUpdate("editing");
     }
 
-    _cancelAll() {
-        this.dispatchEvent(new CustomEvent("sf-view-properties-cancel", {bubbles: true, composed: true, detail: {mode: this.mode}}));
-        this._dropAll();
+    // Goes on to `target` when the save on its way applies; a save not made
+    // keeps the entries where they are.
+    async _openOnAnswer(target) {
+        this._switchAfterSave = target;
+        try {
+            await this._saving;
+        } finally {
+            if (this._switchAfterSave === target) this._openSwitchTarget();
+        }
     }
 
     // Asks before `target` ({section, group}, or {configure: true} for the
@@ -2922,10 +2928,19 @@ class SfPropertyView extends PropertyViewElement {
             return result;
         }
         if (answer === "discard") {
-            // A panel's Cancel asks the host to close it and keeps the entries;
-            // here the person stays in the panel, so they are dropped as they
-            // are in place.
-            if (this.openAll) this._cancelAll();
+            // What is already sent cannot be taken back: only the later entries
+            // go, and the arranging waits for that save.
+            if (ask.configure && this._saving) {
+                this.changed = new Map(this._sentEntries);
+                this._clearInputs();
+                this.errors.clear();
+                this.requestComponentUpdate("editing");
+                this._openOnAnswer(ask);
+                return null;
+            }
+            // A whole form is left without its Cancel: that asks the page to
+            // close, and the person stays here.
+            if (this.openAll) this._dropAll();
             else this.cancelEdit();
             this._openAsked(ask);
             return null;
@@ -3727,6 +3742,12 @@ class SfPropertyView extends PropertyViewElement {
         // Arranging draws no fields to type into, so what was typed was dropped
         // without a word: the card asks first, as for another group.
         if (!this.configuring && this._askOver({configure: true})) return false;
+        // All of it is on its way: not asked about, and waited for, since a
+        // refusal after the fields were gone lost them.
+        if (!this.configuring && this._saving && this.unsavedFields) {
+            this._openOnAnswer({configure: true});
+            return false;
+        }
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.configuring = true;

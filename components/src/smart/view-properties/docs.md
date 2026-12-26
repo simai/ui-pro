@@ -353,8 +353,9 @@ other group. Esc stays. With nothing unsaved the other group opens at once.
 Arranging the card over unsaved entries («⋯», or `startConfiguringView()`, which
 then returns `false`) asks the same question, and the arranging starts on the
 answer. With every group open (`mode="edit"`, `mode="create"`) the question stands
-in the place of «Сохранить», and in a panel «Отмена» here drops the entries without
-asking the host to close it.
+in the place of «Сохранить», and «Отмена» here drops the entries without
+`sf-view-properties-cancel`, which asks the page to close. A save on its way is waited
+for: the arranging opens once it applies, and a save not made keeps the entries.
 
 ## A save that was not made (since 1.42.2)
 

@@ -171,7 +171,7 @@ test('arranging: «Отмена» drops the entries and opens it, in a panel wit
     one.closePanel = (reason) => closed.push(reason);
     one.startConfiguringView();
     await one.answerSwitch('discard');
-    assert.deepEqual([one.configuring, one.changed.size, one.sent.length, closed.length, cancels(one).length], [true, 0, 0, 0, 1], `${mode} ${panel}`);
+    assert.deepEqual([one.configuring, one.changed.size, one.sent.length, closed.length, cancels(one).length], [true, 0, 0, 0, mode === 'auto' ? 1 : 0], `${mode} ${panel}`);
   }
 });
 
@@ -207,6 +207,22 @@ test('arranging waits for a save on its way, and through a confirmation', async 
     one.waiting[2](applied({name: 'A', note: 'later'}, '3'));
     await confirmed;
     assert.equal(one.configuring, true, mode);
+  }
+});
+
+test('arranging pressed while everything is on its way waits, and a save not made keeps the entries', async () => {
+  for (const mode of ['auto', 'edit']) for (const later of [false, true]) for (const [answer, opens] of [[applied({name: 'A'}), true], [{answer: 'refused', message: 'Taken'}, false]]) {
+    const one = arranged(card(), mode);
+    one.saveGroup();
+    if (later) type(one, 'note', 'later');
+    assert.equal(one.startConfiguringView(), false);
+    assert.equal(Boolean(one.switchAsk), later);
+    if (later) await one.answerSwitch('discard');
+    assert.equal(one.configuring, false, 'waited for');
+    one.waiting[0](answer);
+    await tick();
+    assert.deepEqual([one.configuring, Object.fromEntries(one.changed), one.sent.length], [opens, opens ? {} : {name: 'A'}, 1], `${mode} ${later} ${answer.answer}`);
+    if (!opens) assert.equal(one.conflict, 'Taken');
   }
 });
 
