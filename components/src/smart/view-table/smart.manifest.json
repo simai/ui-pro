@@ -2801,7 +2801,8 @@
         "to": "1.45.10",
         "changes": [
           "version 1.45.10 (2026-12-26; 1.45.4 to 1.45.9 are the View set's): a patch. The table says to its sf-view whether a template-save is of the conditions or only of the choice, order, pin, default mark or name, and goes back to the view on screen when the host did not open the chosen one; the event and its detail are unchanged",
-          "Ported from the View set (its sf-view-table 1.45.6, 1.45.7, 1.45.8, 1.46.2): Save beside the conditions and the views' tab stand only where the host keeps views (filter-templates); Reset of the column window brings back the default columns, not the ones the window opened with; a refused query has no Retry; a link in the phone list opens its record as in a cell"
+          "Ported from the View set (its sf-view-table 1.45.6, 1.45.7, 1.45.8, 1.46.2): Save beside the conditions and the views' tab stand only where the host keeps views (filter-templates); Reset of the column window brings back the default columns, not the ones the window opened with; a refused query has no Retry; a link in the phone list opens its record as in a cell",
+          "Ported from the View set (its sf-view-table 1.45.9, 1.46.3, 1.46.4): a row that offers no action draws no «≡»; the phone list has the button of the host's toolbar actions after «Создать»; several values of a phone list line wrap with the gaps of a row of tags, and a long one ends in an ellipsis"
         ]
       }
     ]
@@ -2812,15 +2813,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "51b57e08e05174cec385e3aea8513c3f0eb8d52ef8ce0f2487f4fb7702f0e09b"
+        "sha256": "2afc43bb03adf7aefaf2b79f62dd95550183cb2125107afc7a4e0f2be78362e4"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "b4088a5a350f5fc1ac96a44457b0b1f1fae078250375e4b9738f9baa9f8f52d1"
+        "sha256": "02e32ddaf60005072d9c3786b2857fb78d2028b8be65cc81c47cf8cfa9559532"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",
-        "sha256": "8fc9fc297507cbb83949704ea518d074d27abda9dc15c50e4dea8f5336238a46"
+        "sha256": "82b6f69e285b54fcc1d1ac4b9283d473da39ab04290cdc8fdd8c07dd29db920a"
       },
       {
         "path": "src/smart/helpers/option-badge.js",

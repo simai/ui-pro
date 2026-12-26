@@ -2,7 +2,7 @@
 // stand-in, so a contract test can call its real methods and press the handlers
 // its real templates bind. Nothing is laid out or drawn: html`` returns the
 // template with its values, and press() finds the one bound after a word.
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -48,7 +48,7 @@ const supplied = {
   html, nothing, ref: () => nothing, elementFromManifest: (_manifest, {base}) => base, SfBaseElement: Base, settingSetters: quiet,
   pageText: (table, key) => table.ru?.[key] ?? table.en?.[key] ?? key,
   BundledPreferences: {read: () => null, write: quiet, subscribe: () => quiet},
-  canonicalTag: (tag) => tag, isEditableTarget: () => false, requestAnimationFrame: quiet,
+  canonicalTag: (tag) => tag, isEditableTarget: () => false, requestAnimationFrame: quiet, CSS: {escape: String},
 };
 const scopeOf = (more) => new Proxy({...supplied, ...more}, {
   has: (_held, name) => typeof name === 'string',
@@ -64,7 +64,9 @@ export function fromSource(path, name, more = {}) {
 
 const words = (folder) => ({manifest: json(`${folder}/component.json`), aliases: json(`${folder}/aliases.json`), en: json(`${folder}/lang/en.json`), ru: json(`${folder}/lang/ru.json`)});
 export const tableClass = (more) => fromSource('src/smart/view-table/index.js', 'SfTable', {...words('src/smart/view-table'), ...more});
+const ASKING = 'src/smart/view-properties/js/field-validity.js';
 export const cardClass = (more) => fromSource('src/smart/view-properties/index.js', 'SfPropertyView', {...words('src/smart/view-properties'),
+  ...(existsSync(resolve(root, ASKING)) ? {FieldAsking: fromSource(ASKING, 'FieldAsking', {validityWords: () => ''})} : {}),
   copy: (value) => structuredClone(value), ...more});
 
 /** The template's strings and text values in one line, for a look at what is drawn. */

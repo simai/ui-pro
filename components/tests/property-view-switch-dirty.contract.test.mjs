@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
+import {cardClass, drawn, fromSource, handlers} from './fixtures/class-harness.mjs';
+
+// «Изменить» of another group over unsaved entries: they were dropped without
+// a word. The edited group asks, as the View set's card does (C462, C464).
+const Card = cardClass({SaveKeys, versionAtLeast: () => true, fieldConditions: () => ({visible: true, enabled: true}),
+  CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
+const tick = () => new Promise((done) => { setTimeout(done, 0); });
+const record = (values = {}, revision = '1') => ({revision, actions: ['record.edit'], sections: [
+  {key: 's', groups: [{key: 'g', fields: ['name', 'note'].map((key) => ({key, value: values[key] ?? ''}))}, {key: 'h', fields: [{key: 'city', value: ''}]}]},
+  {key: 'far', groups: [{key: 'k', fields: [{key: 'zip', value: ''}]}]}]});
+const applied = (values, revision = '2') => ({answer: 'applied', revision, record: record(values, revision)});
+
+function card() {
+  const one = new Card();
+  one.waiting = [];
+  one.sent = [];
+  one.setAttribute('mode', 'auto');
+  one.setAttribute('record-id', 'r1');
+  one.record = record();
+  one.sections = record().sections;
+  one.selectedSection = 's';
+  one.wide = true;
+  one.hostPort = {version: '1.25.0', capabilities: [], raise(intent, payload) {
+    if (intent === 'record.load') return new Promise(() => {});
+    one.sent.push({intent, ...payload});
+    return new Promise((answer) => { one.waiting.push(answer); });
+  }};
+  one.editGroup('s', 'g');
+  return one;
+}
+const type = (one, key, value) => one.changeField(one.sections.flatMap(({groups}) => groups).flatMap(({fields}) => fields).find((field) => field.key === key), value);
+const cancels = (one) => one.events.filter(([name]) => name === 'sf-view-properties-cancel').map(([, detail]) => detail);
+
+test('another group asks for its turn: the entries stay and the edited group asks', () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.editGroup('s', 'h');
+  assert.deepEqual([one.editing.group, one.changed.get('name')], ['g', 'A']);
+  assert.equal(one.switchQuestion, 'Сохранить изменения?');
+  assert.deepEqual([cancels(one).length, one.sent.length], [0, 0]);
+  // Esc: stays.
+  one.answerSwitch('cancel');
+  assert.deepEqual([one.editing.group, one.changed.get('name'), one.switchAsk], ['g', 'A', null]);
+});
+
+test('nothing typed: the other group opens at once', () => {
+  const one = card();
+  one.editGroup('s', 'h');
+  assert.equal(one.editing.group, 'h');
+  assert.ok(!one.switchAsk);
+});
+
+test('«Отмена» drops the entries with the cancel event and opens the group asked for', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.editGroup('s', 'h');
+  await one.answerSwitch('discard');
+  assert.deepEqual([one.editing.group, one.changed.size, one.sent.length], ['h', 0, 0]);
+  assert.deepEqual(cancels(one).map(({scope, group}) => [scope, group]), [['group', 'g']]);
+});
+
+test('«Сохранить» opens it once the save applies, not when it does not', async () => {
+  for (const [answer, group] of [[applied({name: 'A'}), 'h'], [{answer: 'refused', message: 'Taken'}, 'g'], [{answer: 'unavailable'}, 'g']]) {
+    const one = card();
+    type(one, 'name', 'A');
+    one.editGroup('s', 'h');
+    const done = one.answerSwitch('save');
+    assert.deepEqual([one.sent[0].group, one.sent[0].values], ['g', {name: 'A'}]);
+    one.waiting[0](answer);
+    await done;
+    assert.equal(one.editing.group, group, answer.answer);
+    if (group === 'g') assert.equal(one.changed.get('name'), 'A');
+    assert.equal(cancels(one).length, 0);
+  }
+});
+
+test('a confirmation the host asks for stands between', async () => {
+  for (const goes of [true, false]) {
+    const one = card();
+    type(one, 'name', 'A');
+    one.editGroup('s', 'h');
+    const done = one.answerSwitch('save');
+    one.waiting[0]({answer: 'refused', reason: 'confirm_required', confirm: {summary: 'Sure?', digest: 'd'}});
+    await done;
+    assert.equal(one.editing.group, 'g');
+    if (goes) {
+      const confirmed = one.confirmSave();
+      one.waiting[1](applied({name: 'A'}));
+      await confirmed;
+    } else one.cancelConfirmation();
+    assert.equal(one.editing.group, goes ? 'h' : 'g');
+  }
+});
+
+test('the question and the group asked for are on screen, whatever section they are in', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.selectSection('far');
+  one.editGroup('far', 'k');
+  assert.deepEqual([one.selectedSection, one.editing.group], ['s', 'g']);
+  await one.answerSwitch('discard');
+  assert.deepEqual([one.selectedSection, one.editing.group], ['far', 'k']);
+});
+
+test('another section pressed under the question keeps the edit, without the question', () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.editGroup('s', 'h');
+  one.selectSection('far');
+  assert.deepEqual([one.switchAsk, one.editing.group, one.changed.get('name')], [null, 'g', 'A']);
+});
+
+test('asked while a save is on its way, «Сохранить» waits for it and saves the rest', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  type(one, 'note', 'later');
+  one.editGroup('s', 'h');
+  assert.ok(one.switchAsk);
+  const done = one.answerSwitch('save');
+  assert.equal(one.sent.length, 1);
+  one.waiting[0](applied({name: 'A'}));
+  await tick();
+  assert.deepEqual([one.sent.length, one.sent[1].values, one.sent[1].revision], [2, {note: 'later'}, '2']);
+  one.waiting[1](applied({name: 'A', note: 'later'}, '3'));
+  await done;
+  assert.equal(one.editing.group, 'h');
+});
+
+test('that save not made takes the question away, and its words are seen', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  type(one, 'note', 'later');
+  one.editGroup('s', 'h');
+  one.waiting[0]({answer: 'refused', message: 'Taken'});
+  await tick();
+  assert.deepEqual([one.switchAsk, one.editing.group, one.conflict], [null, 'g', 'Taken']);
+  assert.deepEqual(Object.fromEntries(one.changed), {name: 'A', note: 'later'});
+});
+
+test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
+  const template = 'src/smart/view-properties/js/templates/default.js';
+  const asked = [];
+  const context = {switchAsk: {}, switchQuestion: 'Сохранить изменения?', saveText: 'Сохранить', cancelText: 'Отмена', editing: true,
+    changed: new Map(), errors: new Map([['name', 'x']]), conflict: 'words', recordActions: ['record.delete'], hasHostSlot: () => false, mode: 'auto',
+    component: {answerSwitch: (answer) => asked.push(answer)}};
+  const ask = fromSource(template, 'renderSwitchAsk')(context);
+  assert.match(drawn(ask), /Сохранить изменения\?.*Сохранить.*Отмена/su);
+  for (const press of handlers(ask, 'click', '')) press();
+  assert.deepEqual(asked, ['save', 'discard']);
+  const bar = drawn(fromSource(template, 'renderActions')(context));
+  assert.match(bar, /data-action="delete"/u);
+  assert.doesNotMatch(bar, /data-action="save"|data-action="cancel"|words/u);
+});

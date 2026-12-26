@@ -371,9 +371,12 @@
     overflow: hidden;
   }
   /* Values keep their width; one drawn by an element that is display:
-     contents (sf-tag) is its child's box. */
+     contents (sf-tag) is its child's box. Not so in the phone list, where a
+     value may be as wide as its line: the rule reaches inside a badge drawn as
+     markup too, whose text then could not end in an ellipsis and was drawn
+     over the value before it (Larena, 2026-12-26). */
   :is(sf-view-table, sf-table) .sf-table-cell-values > *,
-  :is(sf-view-table, sf-table) .sf-table-cell-values > * > * {
+  :is(sf-view-table, sf-table) :not(.sf-table-list-value) > .sf-table-cell-values > * > * {
     flex: none;
   }
   /* A folded value leaves the line but not the text: visually hidden, read. */
@@ -816,9 +819,16 @@
   }
 
   /* Several values -- a page's badge per language -- wrap whole rather than
-     each shrinking to an ellipsis. */
-  :is(sf-view-table, sf-table) .sf-table-list-value > .flex-wrap > * {
-    flex-shrink: 0;
+     each shrinking to an ellipsis, with the gaps of the Framework's row of
+     tags (sf-tag-group: C105 H5, C58): a list has the room downwards, so
+     nothing folds into «+N» here (fitCellValues is the table's). A value
+     longer than the line takes the line and ends in an ellipsis. */
+  :is(sf-view-table, sf-table) .sf-table-list-value > .sf-table-cell-values {
+    flex-wrap: wrap;
+    column-gap: var(--sf-gap--tags);
+    row-gap: var(--sf-space-1\/4);
+  }
+  :is(sf-view-table, sf-table) .sf-table-list-value > .sf-table-cell-values > * {
     max-inline-size: 100%;
   }
 

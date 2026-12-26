@@ -52,8 +52,8 @@ test('every group.load the view raises carries only what the port declares', () 
 });
 
 test('one revision per record: group.save sends it, a conflict reads the shown groups again', () => {
-  assert.match(body('    async saveGroup({confirm = null} = {}) {'), /revision: this\.record\?\.revision \?\? null,/u);
-  assert.match(body('    async saveGroup({confirm = null} = {}) {'), /await this\._rereadAfterConflict\(answer\);/u);
+  assert.match(body('    async _saveGroup({confirm = null} = {}) {'), /revision: this\.record\?\.revision \?\? null,/u);
+  assert.match(body('    async _saveGroup({confirm = null} = {}) {'), /await this\._rereadAfterConflict\(answer\);/u);
   const reread = body('    async _rereadAfterConflict(answer) {');
   assert.match(reread, /this\._readShownGroups\("requested", \{force: true\}\)/u);
   assert.doesNotMatch(reread, /changed\.clear|editing = null/u, 'the input is kept');

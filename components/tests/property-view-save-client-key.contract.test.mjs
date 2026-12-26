@@ -137,11 +137,11 @@ test('the card sends client_key on the three saves, from port 1.24.0 only, and h
   assert.match(view, /import \{SaveKeys\} from "\.\/js\/client-key\.js";/u);
   assert.doesNotMatch(view, /attempt/iu);
   assert.match(view, /const SUPPORTED_PORT_VERSIONS = \[[^\]]*"1\.23\.0", "1\.24\.0", "1\.25\.0"\];/u);
-  const helper = view.slice(view.indexOf('    _withClientKey(intent, payload) {'), view.indexOf('    async saveGroup('));
+  const helper = view.slice(view.indexOf('    _withClientKey(intent, payload) {'), view.indexOf('    saveGroup(options'));
   assert.match(helper, /if \(!versionAtLeast\(this\.hostPort\?\.version, "1\.24\.0"\)\) return \{payload, clientKey: null\};/u);
   assert.match(helper, /return \{payload: \{\.\.\.payload, client_key: clientKey\}, clientKey\};/u);
   assert.match(helper, /async _raiseSave\(intent, payload, options\) \{\n\s+const done = this\.saveKeys\.begin\(intent, payload\);\n\s+try \{\n\s+return await this\._raise\(intent, payload, options\);\n\s+\} finally \{\n\s+done\(\);/u);
-  const saveGroup = view.slice(view.indexOf('    async saveGroup('), view.indexOf('    async saveAll('));
+  const saveGroup = view.slice(view.indexOf('    async _saveGroup('), view.indexOf('    async saveAll('));
   // The guard comes before the epoch moves: a held press must not make the
   // answer on its way stale.
   assert.match(saveGroup, /if \(this\.saveKeys\.pending\("group\.save", request\)\) return null;\n\s+this\.confirmation = null;\n\s+const epoch = \+\+this\.epoch;\n\s+const \{payload, clientKey\} = this\._withClientKey\("group\.save", request\);/u);

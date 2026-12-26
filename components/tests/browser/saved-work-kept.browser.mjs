@@ -14,6 +14,10 @@
 // - card: what is typed while a save is on its way stays in the field, the edit
 //   open, and the next save carries it; what was typed for one record is not
 //   written into the next; a field's refusal is on screen once;
+// - switching: another group opened over an unsaved entry asks first; the
+//   focus is on «Сохранить», Esc goes back to the pressed «Изменить»; «Отмена»
+//   opens the other group, «Сохранить» does once the save applies, and a save
+//   the host did not answer is said beside Save;
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -49,7 +53,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${scene === 'card' ? '<sf-view-properties id="c" record-id="r1" collection="pages" mode="edit"></sf-view-properties>'
+${scene === 'card' || scene === 'switching' ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'card' ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -72,7 +76,7 @@ ${scene === 'card' ? '<sf-view-properties id="c" record-id="r1" collection="page
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
   var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
-    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]}]}]}};
+    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
   var card={version:'1.25.0',capabilities:[],raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
     window.__sent.push([intent,p]);
@@ -164,6 +168,55 @@ const WALKS = {
     await page.waitForTimeout(300);
     if (await page.evaluate(() => window.__sent.length) !== writes) fail('nothing typed for one record is written into the next');
   },
+  async switching(page, fail) {
+    const edit = (group) => page.locator(`#c [data-group="${group}"] [data-action="edit"] button`);
+    const input = page.locator('#c [data-field="name"] input').first();
+    const plate = page.locator('#c [data-switching]');
+    const focused = () => page.evaluate(() => {
+      const at = document.activeElement;
+      return [at?.closest('[data-action]')?.dataset.action ?? null, at?.closest('[data-group]')?.dataset.group ?? null];
+    });
+    const ask = async (text) => {
+      if (!await input.count()) await edit('g').click();
+      await input.waitFor();
+      await input.fill(text);
+      await edit('h').click();
+      await plate.waitFor();
+      await page.waitForTimeout(300);
+    };
+    await edit('g').waitFor({timeout: 20000});
+    await ask('Первое');
+    if (!(await plate.innerText()).includes('Сохранить изменения?')) fail('the group asks', await plate.innerText());
+    if (await plate.getByRole('button').count() !== 2) fail('two answers');
+    if (await page.locator('#c .sf-property-view-actions [data-action="save"]').count()) fail('one Save on screen while it asks');
+    if ((await focused())[0] !== 'switch-save') fail('the focus is on Save of the question', await focused());
+    if (!await plate.evaluate((node) => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && node.scrollWidth <= node.clientWidth; })) fail('the question is whole on screen');
+    if (process.env.PROBE_SHOTS) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-question-${page.viewportSize().width}.png`)});
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    if (await plate.count() || await input.inputValue() !== 'Первое') fail('Esc stays with the entry');
+    if (String(await focused()) !== 'edit,h') fail('the focus is back on the pressed Edit', await focused());
+    await ask('Второе');
+    await plate.locator('[data-action="switch-cancel"] button').click();
+    await page.locator('#c [data-field="city"] input').waitFor();
+    if (await page.evaluate(() => window.__sent.length)) fail('«Отмена» writes nothing');
+    const answer = async (next) => {
+      await page.waitForFunction(() => window.__save);
+      await page.evaluate((one) => { const done = window.__save; window.__save = null; done(one.answer === 'applied' ? {answer: 'applied', record: window.__record('r1')} : one); }, next);
+      await page.waitForTimeout(400);
+    };
+    await ask('Третье');
+    await plate.locator('[data-action="switch-save"] button').click();
+    await answer({answer: 'unavailable'});
+    if (await input.inputValue().catch(() => null) !== 'Третье') fail('a save not made keeps the entry');
+    if (!await page.locator('#c .sf-property-view-actions').getByText('Не удалось сохранить').count()) fail('a save not made is said beside Save');
+    await ask('Третье и ещё');
+    await plate.locator('[data-action="switch-save"] button').click();
+    await answer({answer: 'applied'});
+    await page.locator('#c [data-field="city"] input').waitFor();
+    const last = await page.evaluate(() => window.__sent.at(-1)[1]);
+    if (last.group !== 'g' || last.values.name !== 'Третье и ещё') fail('«Сохранить» saves the edited group', last);
+  },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
     await link.waitFor({timeout: 20000});
@@ -175,7 +228,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;

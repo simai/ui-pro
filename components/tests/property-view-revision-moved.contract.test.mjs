@@ -27,7 +27,7 @@ test('a refusal revision_moved is read as a conflict before any save looks at it
 });
 
 test('a group save and a whole-record save both keep what was typed and read again', () => {
-  const group = body('    async saveGroup({confirm = null} = {}) {');
+  const group = body('    async _saveGroup({confirm = null} = {}) {');
   const conflict = group.slice(group.indexOf('if (answer.answer === "conflict") {'), group.indexOf('if (answer.answer === "refused"'));
   assert.match(conflict, /this\.conflict = answer\.message \|\| this\.conflictText;/u);
   assert.match(conflict, /await this\._rereadAfterConflict\(answer\);/u);

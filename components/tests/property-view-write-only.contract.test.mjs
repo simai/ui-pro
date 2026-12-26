@@ -27,7 +27,7 @@ test('changeField takes a change back when the value is the stored one again', (
   const changeField = new Function('field', 'value', body);
   // A change of a value ends the open client key of a save (port 1.24.0).
   let forgotten = 0;
-  const view = {changed: new Map(), errors: new Map(), saveKeys: {forget: () => { forgotten += 1; }}, requestComponentUpdate() {}, changeField};
+  const view = {changed: new Map(), errors: new Map(), askedErrors: new Map(), saveKeys: {forget: () => { forgotten += 1; }}, requestComponentUpdate() {}, changeField};
   const time = {key: 'remind', value: '09:30'};
   view.changeField(time, '10:15');
   assert.equal(view.changed.get('remind'), '10:15');

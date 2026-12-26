@@ -631,6 +631,7 @@ function renderGroup(context, section, group) {
                                         label=${String(group.label ?? groupKey)}
                                 >${rows}</sf-sortable>`
                             : html`<div class="sf-property-view-group-fields min-w-0">${rows}</div>`}
+            ${editing && context.switchAsk ? renderSwitchAsk(context) : nothing}
         </section>
     `;
 }
@@ -920,6 +921,52 @@ function renderReasonButton(context) {
     ></sf-button></span>`;
 }
 
+const groupBarSticky = (context) => Boolean(context.panel || context.sectionsLayout === 'phone');
+
+// «Изменить» of another group over unsaved entries: the edited group asks in
+// place of its bar, where its Save stood. Owner decision C462 (2026-12-08,
+// with its detail in C464): «Сохранить изменения?» without the block's name
+// and two answers only, never a third -- «Сохранить» saves and «Отмена»
+// drops the entries, and both go on to the group asked for; Esc stays where
+// it is. It replaces the three answers of view round 32, item 4. The look of
+// the card's inline question (sf-confirm appearance="inline", C166): a
+// quiet plate, the question, the answers at the start; sf-confirm's own
+// decline stays put, so the two are drawn here with the Framework's
+// buttons. The focus comes to Save when it is asked and goes back to the
+// pressed «Изменить» on Esc.
+function renderSwitchAsk(context) {
+    return html`
+        <section class="sf-property-view-switch" role="group" aria-label=${context.switchQuestion} data-switching="true"
+                 ?data-sticky=${groupBarSticky(context)}
+                 @keydown=${(event) => {
+                     if (event.key !== 'Escape') return;
+                     event.preventDefault();
+                     event.stopPropagation();
+                     context.component.answerSwitch('cancel');
+                 }}>
+            <p class="sf-property-view-switch-question" aria-hidden="true">${context.switchQuestion}</p>
+            <div class="sf-property-view-switch-actions">
+                <sf-button
+                        appearance="default"
+                        scheme="primary"
+                        size=${context.controlSize ?? nothing}
+                        text=${context.saveText}
+                        data-action="switch-save"
+                        @click=${() => context.component.answerSwitch('save')}
+                ></sf-button>
+                <sf-button
+                        appearance="outline"
+                        scheme="on-surface"
+                        size=${context.controlSize ?? nothing}
+                        text=${context.cancelText}
+                        data-action="switch-cancel"
+                        @click=${() => context.component.answerSwitch('discard')}
+                ></sf-button>
+            </div>
+        </section>
+    `;
+}
+
 function renderActions(context, {panel = false} = {}) {
     // A surface placed to show the object has no footer of its own (owner,
     // 2026-10-14): a reader sees values, not controls that would refuse.
@@ -936,11 +983,14 @@ function renderActions(context, {panel = false} = {}) {
     // 2026-10-14). They were drawn in the scrolling body, the delete as one more
     // section of it.
     const hosted = panel && context.hasHostSlot('footer');
-    if (!context.editing && !removable && !hosted) return nothing;
+    // While the edited group asks (renderSwitchAsk), its answers stand in the
+    // place of Save and Cancel, and what was said beside them.
+    const saving = context.editing && !context.switchAsk;
+    if (!saving && !removable && !hosted) return context.editing ? renderReasonField(context) : nothing;
 
     return html`${context.editing ? renderReasonField(context) : nothing}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group">
-            ${context.editing
+            ${saving
                     ? html`
                         <sf-button
                                 appearance="default"
@@ -958,13 +1008,13 @@ function renderActions(context, {panel = false} = {}) {
                                 @click=${() => context.component.cancelEdit()}
                         ></sf-button>`
                     : nothing}
-            ${context.errors.size
+            ${!context.switchAsk && context.errors.size
                     ? html`<span class="sf-property-view-errors color-error">${context.errorsText}: ${context.errors.size}</span>`
                     : nothing}
-            ${context.conflict
+            ${!context.switchAsk && context.conflict
                     ? html`<span class="sf-property-view-conflict color-error" role="alert">${context.conflict}</span>`
                     : nothing}
-            ${context.editing ? renderReasonButton(context) : nothing}
+            ${saving ? renderReasonButton(context) : nothing}
             <span class="grow"></span>
             ${hosted ? html`<div class="sf-property-view-host-footer flex flex-wrap items-cross-center gap-2">${context.hostSlot('footer')}</div>` : nothing}
             ${removable

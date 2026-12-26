@@ -1,0 +1,102 @@
+import {validityWords} from "../../helpers/form-field.js";
+
+// Ported as it is from the View set (view-common/field-validity.js, ui-view e6b229600).
+//
+// What a drawn field says is wrong with what a person entered into it: a number
+// outside its bounds, a date the field does not take. Asked before a save, for
+// such a field reports nothing by itself (an entry the renderer set knows is
+// not a value comes through setFieldError instead).
+//
+// Read from the control's own ValidityState, so a control that has none, or is
+// not loaded yet, never holds a save. Not taken as a refusal:
+// - an empty required field (value-missing): the caller has its own rule;
+// - a custom error, which is the page's or an upload's, not the entry's;
+// - a stored value that breaks the rules and was not touched (`changed` false):
+//   it is not sent. A refused text is no change either, but the control has no
+//   form value for it, and that tells the two apart.
+
+/** The Framework controls under `root` (itself included), the outer ones only. */
+function controls(root) {
+    const found = [];
+    for (const node of [root, ...(root?.querySelectorAll?.("*") ?? [])]) {
+        if (!node?.localName?.startsWith("sf-") || !node.validity) continue;
+        if (!found.some((outer) => outer.contains(node))) found.push(node);
+    }
+    return found;
+}
+
+/** {control, message} of the first control that refuses its entry, or null. */
+export function fieldRefusal(root, {changed = true} = {}) {
+    for (const control of controls(root)) {
+        const {validity} = control;
+        if (validity.valid !== false || control.willValidate === false || validity.valueMissing || validity.customError) continue;
+        if (!changed && String(control.sfFormValue?.() ?? "") !== "") continue;
+        // The words of the control where it judged the entry itself, else its
+        // words for what its native box found, never the browser's.
+        const native = control.sfValidityAnchor?.()?.validity?.valid === false;
+        const own = String(control.validationMessage ?? "").trim();
+        const message = (native ? validityWords(control) || own : own || validityWords(control)).trim();
+        if (message) return {control, message};
+    }
+    return null;
+}
+
+/**
+ * The asking of a surface of fields (the record card, a block in a flow): what
+ * the drawn fields refuse is held in the surface's own map of entries that are
+ * not values, beside what the renderer set reports, so one rule stops them all.
+ *   errors      that map, by key;  reported  the keys the renderer set reported
+ *   rootOf(key)      where the field is drawn, null while it is not: it keeps
+ *                    what it said while it was
+ *   fieldOf(key)     the field as it stands now; isOff(field)  not to be asked
+ *   isChanged(key)   whether the person changed its value;  update()  redraw
+ */
+export class FieldAsking {
+    constructor(surface) {
+        this.surface = surface;
+        this.held = new Map();
+        this.heard = new WeakSet();
+    }
+
+    has(key) { return this.held.has(key); }
+
+    keys() { return this.held.keys(); }
+
+    clear() { this.held.clear(); }
+
+    delete(key) { return this.held.delete(key); }
+
+    askAll(fields) {
+        const keys = new Set(fields.map((field) => String(field.key ?? "")));
+        for (const key of [...this.held.keys()]) if (!keys.has(key)) this.hold(key, null);
+        for (const field of fields) this.ask(field);
+    }
+
+    ask(field) {
+        const {reported, rootOf, isOff, isChanged} = this.surface;
+        const key = String(field?.key ?? "");
+        if (!key || reported.has(key)) return;
+        const root = rootOf(key);
+        if (!root) return;
+        this.hold(key, field.readonly === true || isOff(field) ? null : fieldRefusal(root, {changed: isChanged(key)}));
+    }
+
+    hold(key, refusal) {
+        const {errors, fieldOf, update} = this.surface;
+        const before = errors.get(key);
+        if (refusal) {
+            const {control, message} = refusal;
+            errors.set(key, message);
+            this.held.set(key, control);
+            if (!this.heard.has(control)) {
+                this.heard.add(control);
+                // Corrected to the value it held, a field sends no change.
+                const again = () => setTimeout(() => {
+                    if (this.held.get(key) === control && control.isConnected) this.ask(fieldOf(key));
+                });
+                for (const type of ["input", "change", "focusout"]) control.addEventListener(type, again, true);
+            }
+        } else if (this.held.delete(key)) errors.delete(key);
+        if (errors.get(key) !== before) update();
+    }
+}

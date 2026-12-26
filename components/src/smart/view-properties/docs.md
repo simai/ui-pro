@@ -340,6 +340,25 @@ group was opened meanwhile, its entries stay too, and a save that was refused is
 said beside «Сохранить». Another `record-id` drops what was entered for the
 record before.
 
+## Another group opened over unsaved entries (since 1.42.2)
+
+«Изменить» of another group while the edited one holds unsaved entries opens
+nothing yet: the edited group asks «Сохранить изменения?». «Сохранить» saves it
+and opens the other group once the save applies; a refusal, a conflict or a
+confirmation the host asks for keeps the edit where it is. «Отмена» drops the
+entries, with the same `sf-view-properties-cancel` as Cancel, and opens the
+other group. Esc stays. With nothing unsaved the other group opens at once.
+`answerSwitch("save" | "discard" | "cancel")` answers from code.
+
+## A save that was not made (since 1.42.2)
+
+It is said beside «Сохранить»: the host's `message`, or the card's own words when
+it did not answer. An error of a field on screen stands at the field; one of a
+field that is not drawn is said beside «Сохранить» too, and the only error of a
+field in another section is named there («Индекс: Шесть цифр»). A value the
+field itself refuses, such as a number past its bounds, is not sent: the field
+says why, and «Сохранить» waits for it to be corrected.
+
 ## Done, with something left to do (since 1.42.1, port 1.25.0)
 
 A host that did the write and leaves the person a step answers `applied` with

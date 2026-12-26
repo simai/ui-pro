@@ -88,6 +88,19 @@ function renderListToolbar(context) {
                                 ? context.component.openContextMenu(e, {type: 'bottom', menu: 'create'})
                                 : context.component.requestCreateIntent(null))}
                     ></sf-button-icon>` : nothing}
+                <!-- The host's actions of the view, as in the wide toolbar:
+                     after «Создать», and no button without actions (Larena,
+                     2026-12-26: a list on a phone had none). -->
+                ${context.settings && state.toolbarActions?.length ? html`
+                    <sf-button-icon
+                            size=${context.controlSize ?? nothing}
+                            appearance="outline"
+                            scheme="on-surface"
+                            icon="more_horiz"
+                            aria-label=${context.component.text('contextViewActionsLabel')}
+                            aria-haspopup="menu"
+                            @click=${(e) => context.component.openContextMenu(e, {menu: 'toolbar-actions'})}
+                    ></sf-button-icon>` : nothing}
             </div>
             ${active.length ? html`
                 <div class="sf-table-list-tags flex items-cross-center gap-1/3">

@@ -1487,6 +1487,8 @@ class SfTable extends TableElement {
                 label: cell.props.ariaLabel ?? "", change: cell.props["@change"]};
         }
         if (key === "settings") {
+            // A row that offers nothing draws no «≡»: it opened nothing.
+            if (!column.rowComponent && !this.rowMenuHasUse(row)) return {kind: "empty"};
             const cell = row.settings?.component;
             if (canonicalTag(`sf-${String(cell?.type ?? "").replace(/^sf-/u, "")}`) !== "sf-button-icon" || cell.props?.icon !== "menu" || typeof cell.props?.["@click"] !== "function") return null;
             return {kind: "menu", size, label: cell.props.ariaLabel ?? this.text("menuLabel"), click: cell.props["@click"]};
@@ -3202,6 +3204,16 @@ class SfTable extends TableElement {
     columnTakesFloor(column) {
         if (!column?.key || SYSTEM_COLUMN_KEYS.has(column.key)) return false;
         return !(column.colWidth ?? column.width ?? column.size ?? column.min_width ?? column.minWidth);
+    }
+
+    // Whether a row's «≡» opens anything: a row that names its actions offers
+    // those of the list, one that names none offers them all. Ported from the
+    // View set's sf-view-table 1.45.9.
+    rowMenuHasUse(row, props = this.getPropsContext()) {
+        if (props.rowReorder === true) return true;
+        const own = Array.isArray(row?.actions) && row.actions.every((id) => typeof id === "string") ? row.actions : null;
+        const offered = (action) => (Array.isArray(action.members) ? action.members.some(offered) : !own || own.includes(action.id));
+        return (this.ACTIONS_SETTINGS_ROW ?? []).some(offered);
     }
 
     // The settings column carries two things: the gear in its head, which
