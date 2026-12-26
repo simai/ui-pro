@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.10",
+  "version": "1.45.11",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -506,7 +506,7 @@
               "properties": {
                 "key": {
                   "type": "string",
-                  "description": "The template's key; a new template gets filter_template_<n>."
+                  "description": "The template's key; a new template gets filter_template_<n>, n the time in milliseconds."
                 },
                 "label": {
                   "type": "string",
@@ -2448,6 +2448,14 @@
             "version 1.45.10 (2026-12-26; 1.45.4 to 1.45.9 are the View set's): a patch. The table says to its sf-view whether a template-save is of the conditions or only of the choice, order, pin, default mark or name, and goes back to the view on screen when the host did not open the chosen one; the event and its detail are unchanged",
             "Ported from the View set (its sf-view-table 1.45.6, 1.45.7, 1.45.8, 1.46.2): Save beside the conditions and the views' tab stand only where the host keeps views (filter-templates); Reset of the column window brings back the default columns, not the ones the window opened with; a refused query has no Retry; a link in the phone list opens its record as in a cell",
             "Ported from the View set (its sf-view-table 1.45.9, 1.46.3, 1.46.4): a row that offers no action draws no «≡»; the phone list has the button of the host's toolbar actions after «Создать»; several values of a phone list line wrap with the gaps of a row of tags, and a long one ends in an ellipsis"
+          ]
+        },
+        {
+          "from": "1.45.10",
+          "to": "1.45.11",
+          "changes": [
+            "version 1.45.11 (2026-12-26): a patch. A new view saved in the table's own toolbar comes with a key no other view has. It was filter_template_<number of views + 1>, so after a view was deleted a new one could take the key of another and was written over it. The key is still filter_template_<n>; <n> is now the time in milliseconds (13 digits), not a small number: a host that stores the key needs room for 29 characters and must not read <n> as a 32-bit number. A host that gives views keys of its own changes nothing. Saving under the name of a view still writes into that view",
+            "Views listed without a key get stand-in keys no other view holds. Ported from the View set (its sf-view-table 1.46.6, ui-view 969c36c8)"
           ]
         }
       ]

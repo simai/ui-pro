@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.10",
+  "version": "1.45.11",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -1599,7 +1599,7 @@
               "properties": {
                 "key": {
                   "type": "string",
-                  "description": "The template's key; a new template gets filter_template_<n>."
+                  "description": "The template's key; a new template gets filter_template_<n>, n the time in milliseconds."
                 },
                 "label": {
                   "type": "string",
@@ -2804,6 +2804,14 @@
           "Ported from the View set (its sf-view-table 1.45.6, 1.45.7, 1.45.8, 1.46.2): Save beside the conditions and the views' tab stand only where the host keeps views (filter-templates); Reset of the column window brings back the default columns, not the ones the window opened with; a refused query has no Retry; a link in the phone list opens its record as in a cell",
           "Ported from the View set (its sf-view-table 1.45.9, 1.46.3, 1.46.4): a row that offers no action draws no «≡»; the phone list has the button of the host's toolbar actions after «Создать»; several values of a phone list line wrap with the gaps of a row of tags, and a long one ends in an ellipsis"
         ]
+      },
+      {
+        "from": "1.45.10",
+        "to": "1.45.11",
+        "changes": [
+          "version 1.45.11 (2026-12-26): a patch. A new view saved in the table's own toolbar comes with a key no other view has. It was filter_template_<number of views + 1>, so after a view was deleted a new one could take the key of another and was written over it. The key is still filter_template_<n>; <n> is now the time in milliseconds (13 digits), not a small number: a host that stores the key needs room for 29 characters and must not read <n> as a 32-bit number. A host that gives views keys of its own changes nothing. Saving under the name of a view still writes into that view",
+          "Views listed without a key get stand-in keys no other view holds. Ported from the View set (its sf-view-table 1.46.6, ui-view 969c36c8)"
+        ]
       }
     ]
   },
@@ -2813,7 +2821,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "2afc43bb03adf7aefaf2b79f62dd95550183cb2125107afc7a4e0f2be78362e4"
+        "sha256": "e4e9a2eba6b222f6e870d84f02ca2b2c8c8a99890f51af7f39b86419ce27c471"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

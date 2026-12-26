@@ -124,6 +124,9 @@ function checkedRecordIds(value) {
 // portal are all derived from this counter, never from the component name.
 let tableInstances = 0;
 
+// The number last given to a new view on this page (newFilterTemplateKey).
+let NEW_TEMPLATE_NUMBER = 0;
+
 
 // Many entries (standard simai.smart-component 1.3.8 §18.4; the quality
 // profile 1.3.6-1, gate 17): from this many rows the table draws only the rows
@@ -525,6 +528,8 @@ class SfTable extends TableElement {
         this._responsiveWidth = 0;
         this._responsiveObserver = null;
         this._filterTemplatesLoaded = false;
+        // The new views asked for and not listed yet: label -> key.
+        this._newTemplateKeys = new Map();
         this.tempSettings = null;
         this.state = {
             settingsChecked: false,
@@ -2004,10 +2009,40 @@ class SfTable extends TableElement {
         };
     }
 
+    // A list of views, each under a key of its own. A view without a key is
+    // called by its place; where another view holds that key, by a number past
+    // the list: under one key the two were one.
+    normalizeFilterTemplates(list = []) {
+        const held = new Set(list.map((template) => template?.key).filter(Boolean));
+        let next = list.length;
+
+        return list.map((template, index) => {
+            if (template?.key) return this.normalizeFilterTemplate(template, index);
+            let place = index;
+            while (held.has(`filter_template_${place + 1}`)) place = next++;
+            held.add(`filter_template_${place + 1}`);
+            return this.normalizeFilterTemplate(template, place);
+        });
+    }
+
+    // The key of a view not saved before: filter_template_<n>, n the time in
+    // milliseconds. The number of views + 1 was the key of another view once one
+    // had been deleted, and the new view was written over it. The time is also
+    // not the number a second tab gives, nor one of a view this list does not
+    // show. The same name again before the host lists it is the same view.
+    newFilterTemplateKey(label) {
+        const asked = this._newTemplateKeys.get(label);
+        if (asked) return asked;
+        const held = new Set(this.getFilterTemplates().map((template) => String(template.key)));
+        do NEW_TEMPLATE_NUMBER = Math.max(Date.now(), NEW_TEMPLATE_NUMBER + 1);
+        while (held.has(`filter_template_${NEW_TEMPLATE_NUMBER}`));
+        const key = `filter_template_${NEW_TEMPLATE_NUMBER}`;
+        this._newTemplateKeys.set(label, key);
+        return key;
+    }
+
     getFilterTemplates(filter = this.state?.filter || {}) {
-        const templates = (filter.templates || []).map((template, index) =>
-            this.normalizeFilterTemplate(template, index),
-        );
+        const templates = this.normalizeFilterTemplates(filter.templates || []);
 
         if (templates.length) {
             return templates;
@@ -3246,10 +3281,9 @@ class SfTable extends TableElement {
     }
 
     setTemplates(data) {
-        const nextTemplates = Object.values(data || {}).map((template, index) =>
-            this.normalizeFilterTemplate(template, index),
-        );
+        const nextTemplates = this.normalizeFilterTemplates(Object.values(data || {}));
         if (nextTemplates.length) this._templatesGiven = true;
+        for (const template of nextTemplates) this._newTemplateKeys.delete(template.label);
 
         return this.set((prevState) => {
             const currentFilter = prevState.filter || {};
@@ -3490,7 +3524,7 @@ class SfTable extends TableElement {
         const values = this.getCurrentFilterValues();
         const tags = this.getCurrentFilterTags();
         let template = {
-            key: prevTemplate ? prevTemplate.key : `filter_template_${templates.length + 1}`,
+            key: prevTemplate ? prevTemplate.key : this.newFilterTemplateKey(formData.template_name),
             label: formData.template_name,
             selected: true,
             data: {
