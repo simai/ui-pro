@@ -350,6 +350,12 @@ entries, with the same `sf-view-properties-cancel` as Cancel, and opens the
 other group. Esc stays. With nothing unsaved the other group opens at once.
 `answerSwitch("save" | "discard" | "cancel")` answers from code.
 
+Arranging the card over unsaved entries («⋯», or `startConfiguringView()`, which
+then returns `false`) asks the same question, and the arranging starts on the
+answer. With every group open (`mode="edit"`, `mode="create"`) the question stands
+in the place of «Сохранить», and in a panel «Отмена» here drops the entries without
+asking the host to close it.
+
 ## A save that was not made (since 1.42.2)
 
 It is said beside «Сохранить»: the host's `message`, or the card's own words when
@@ -358,6 +364,10 @@ field that is not drawn is said beside «Сохранить» too, and the only 
 field in another section is named there («Индекс: Шесть цифр»). A value the
 field itself refuses, such as a number past its bounds, is not sent: the field
 says why, and «Сохранить» waits for it to be corrected.
+
+Known: the page is not given the technical text of a failed save («Failed to
+fetch»): the state event carries the words the person reads. The `failed` event of
+a record that could not be read carries it, as before.
 
 ## Done, with something left to do (since 1.42.1, port 1.25.0)
 

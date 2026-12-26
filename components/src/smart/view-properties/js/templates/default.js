@@ -853,6 +853,9 @@ function renderConfirmation(context) {
 function renderOpenAllBar(context) {
     if (context.confirmation) return renderConfirmation(context);
     const creating = context.mode === 'create';
+    // Arranging pressed over unsaved entries: no group is the edited one here,
+    // so the question stands where Save and Cancel do.
+    if (context.switchAsk) return html`${creating ? nothing : renderReasonField(context)}${renderSwitchAsk(context)}`;
     return html`${creating ? nothing : renderReasonField(context)}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group">
             <sf-button

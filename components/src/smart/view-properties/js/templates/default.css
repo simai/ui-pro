@@ -562,14 +562,15 @@
   }
 
 
-  /* The question asked over unsaved entries when another group's Edit is
-     pressed (view round 32, item 4): the card's inline
+  /* The question asked over unsaved entries when another group's Edit, or
+     arranging the card, is pressed (view round 32, item 4): the card's inline
      question (sf-confirm appearance="inline", C166) with two answers -- a
      quiet plate (surface-container, --sf-radius-2, --sf-space-1/2 by
      --sf-space-1 inside, --sf-space-1/2 all round below sm), the question,
      the answers at the start a button group's gap apart; they wrap on a
-     narrow screen. It stands at the end of the group, and the
-     bar at the foot leaves its Save out while it asks. Ported from the View
+     narrow screen. It stands at the end of the edited group, and
+     the bar at the foot leaves its Save out while it asks; with every group
+     open it stands in the bar's place. Ported from the View
      set (its sf-view-properties 1.47.0). */
   .sf-property-view-switch {
     display: flex;

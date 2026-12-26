@@ -32,7 +32,7 @@ test('a group save and a whole-record save both keep what was typed and read aga
   assert.match(conflict, /this\.conflict = answer\.message \|\| this\.conflictText;/u);
   assert.match(conflict, /await this\._rereadAfterConflict\(answer\);/u);
   assert.doesNotMatch(conflict, /changed\.clear|_clearInputs/u);
-  const all = body('    async saveAll({confirm = null} = {}) {');
+  const all = body('    async _saveAll({confirm = null} = {}) {');
   const allConflict = all.slice(all.indexOf('if (answer.answer === "conflict") {'), all.indexOf('if (answer.answer === "refused"'));
   assert.match(allConflict, /this\.conflict = answer\.message \|\| this\.conflictText;/u);
   assert.match(allConflict, /if \(!creating\) await this\._rereadAfterConflict\(answer\);/u);

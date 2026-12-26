@@ -142,6 +142,83 @@ test('that save not made takes the question away, and its words are seen', async
   assert.deepEqual(Object.fromEntries(one.changed), {name: 'A', note: 'later'});
 });
 
+const arranged = (one, mode) => {
+  one.hostPort.capabilities = ['view-settings'];
+  one.view = {editable: ['personal'], layers: {}};
+  one.setAttribute('mode', mode);
+  if (mode !== 'auto') one.editing = null;
+  type(one, 'name', 'A');
+  return one;
+};
+const MODES = ['auto', 'edit', 'create'];
+
+test('arranging the card asks too, and Esc stays', async () => {
+  for (const mode of MODES) {
+    const one = arranged(card(), mode);
+    one.chooseMenuItem('configure');
+    assert.deepEqual([one.configuring, one.changed.get('name'), one.switchQuestion], [false, 'A', 'Сохранить изменения?'], mode);
+    await one.answerSwitch('cancel');
+    assert.deepEqual([one.configuring, one.changed.get('name'), one.sent.length, cancels(one).length], [false, 'A', 0, 0]);
+  }
+});
+
+test('arranging: «Отмена» drops the entries and opens it, in a panel without closing it', async () => {
+  for (const mode of MODES) for (const panel of [false, true]) {
+    const one = arranged(card(), mode);
+    const closed = [];
+    if (panel) Object.defineProperty(one, 'panel', {value: true});
+    one.panelContent = () => null;
+    one.closePanel = (reason) => closed.push(reason);
+    one.startConfiguringView();
+    await one.answerSwitch('discard');
+    assert.deepEqual([one.configuring, one.changed.size, one.sent.length, closed.length, cancels(one).length], [true, 0, 0, 0, 1], `${mode} ${panel}`);
+  }
+});
+
+test('arranging: «Сохранить» saves and opens it, a save not made keeps the entries', async () => {
+  for (const mode of MODES) for (const [answer, opens] of [[{...applied({name: 'A'}), record_id: 'r1'}, true], [{answer: 'unavailable'}, false]]) {
+    const one = arranged(card(), mode);
+    const plain = one.setAttribute.bind(one);
+    one.setAttribute = (name, value) => { const before = one.getAttribute(name); plain(name, value); one.attributeChangedCallback(name, before, String(value)); };
+    if (mode === 'create') { plain('record-id', ''); answer.record_id = 'r9'; }
+    one.startConfiguringView();
+    const done = one.answerSwitch('save');
+    assert.deepEqual(one.sent.map(({values}) => values), [{name: 'A'}], mode);
+    one.waiting[0](answer);
+    await done;
+    assert.deepEqual([one.configuring, one.changed.get('name')], [opens, opens ? undefined : 'A'], `${mode} ${answer.answer}`);
+  }
+});
+
+test('arranging waits for a save on its way, and through a confirmation', async () => {
+  for (const mode of ['auto', 'edit']) {
+    const one = arranged(card(), mode);
+    one.saveGroup();
+    type(one, 'note', 'later');
+    one.startConfiguringView();
+    const done = one.answerSwitch('save');
+    one.waiting[0](applied({name: 'A'}));
+    await tick();
+    assert.deepEqual(one.sent[1].values, {note: 'later'}, mode);
+    one.waiting[1]({answer: 'refused', reason: 'confirm_required', confirm: {summary: 'Sure?', digest: 'd'}});
+    await done;
+    assert.equal(one.configuring, false);
+    const confirmed = one.confirmSave();
+    one.waiting[2](applied({name: 'A', note: 'later'}, '3'));
+    await confirmed;
+    assert.equal(one.configuring, true, mode);
+  }
+});
+
+test('nothing typed: arranging opens at once, and a surface open all at once is not cancelled', () => {
+  for (const mode of ['edit', 'create']) {
+    const one = arranged(card(), mode);
+    one.changed.clear();
+    assert.equal(one.startConfiguringView(), true);
+    assert.equal(cancels(one).length, 0);
+  }
+});
+
 test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
   const template = 'src/smart/view-properties/js/templates/default.js';
   const asked = [];

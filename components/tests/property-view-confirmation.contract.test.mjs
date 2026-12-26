@@ -31,14 +31,14 @@ test('both saves raise the digest again, and a create is never confirmed', () =>
   // Since 1.41.0 the request is built first, held back while the same save is
   // on its way, and given its client key (port 1.24.0; View's 1.40.0).
   assert.match(body(view, '    async _saveGroup({confirm = null} = {}) {'), /\.\.\.\(confirm \? \{confirm\} : \{\}\),\n\s+\};\n[\s\S]*?const answer = await this\._raiseSave\("group\.save", payload, \{stale/u);
-  const all = body(view, '    async saveAll({confirm = null} = {}) {');
+  const all = body(view, '    async _saveAll({confirm = null} = {}) {');
   assert.match(all, /: \{\n\s+record_id: this\.recordId \|\| null,[\s\S]*?\.\.\.\(confirm \? \{confirm\} : \{\}\),/u);
   assert.doesNotMatch(all.slice(all.indexOf('"record.create"'), all.indexOf('"record.save"')), /confirm/u);
   assert.match(all, /if \(!creating && this\._askedToConfirm\(answer\)\) return answer;/u);
   // Asked before the answer is read as a refusal with errors.
   const group = body(view, '    async _saveGroup({confirm = null} = {}) {');
   assert.ok(group.indexOf('this._askedToConfirm(answer)') < group.indexOf('answer.answer === "refused"'));
-  assert.match(body(view, '    confirmSave() {'), /if \(this\.openAll\) return this\.saveAll\(\{confirm: digest\}\);[\s\S]*?return this\.saveGroup\(\{confirm: digest\}\)/u);
+  assert.match(body(view, '    confirmSave() {'), /return this\.saveGroup\(\{confirm: digest\}\)/u);
 });
 
 test('going back keeps every entry', () => {

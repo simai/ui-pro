@@ -2503,7 +2503,7 @@ class SfPropertyView extends PropertyViewElement {
     closePhoneSection() {
         if (this.phoneSection === null) return false;
         this.phoneSection = null;
-        this.switchAsk = null;
+        if (!this.openAll) this.switchAsk = null;
         this.requestComponentUpdate("phone-section");
         return true;
     }
@@ -2519,7 +2519,8 @@ class SfPropertyView extends PropertyViewElement {
         this.selectedSection = String(key);
         // Another section pressed while the group asks (switchAsk) is no answer:
         // the edit stays, and the foot has its Save again.
-        if (this.switchAsk && this.editing?.section !== this.selectedSection) this.switchAsk = null;
+        // A surface open all at once asks at the foot, whatever the section.
+        if (this.switchAsk && !this.openAll && this.editing?.section !== this.selectedSection) this.switchAsk = null;
         this.requestComponentUpdate("section");
         // A section that starts reads the groups it has not read at this
         // revision (port 1.15.0, group-load).
@@ -2794,16 +2795,7 @@ class SfPropertyView extends PropertyViewElement {
         // on the answer (the View set's question, owner decisions C462, C464).
         const target = {section: String(section), group: String(group)};
         if (this.editing && !this.openAll && (this.editing.section !== target.section || this.editing.group !== target.group)) {
-            this._commitFocusedEntry();
-            if (this._laterFields()) {
-                this._showSection(this.editing.section);
-                this.switchAsk = target;
-                this.confirmation = null;
-                this.requestComponentUpdate("switch");
-                this._focusSwitch("[data-switching] [data-action='switch-save']");
-                this._withdrawAsk();
-                return this;
-            }
+            if (this._askOver(target)) return this;
         }
         this.switchAsk = null;
         this._switchAfterSave = null;
@@ -2844,13 +2836,7 @@ class SfPropertyView extends PropertyViewElement {
                 this.closePanel("cancelled");
                 return this;
             }
-            this.changed.clear();
-            this._clearInputs();
-            this.errors.clear();
-            this.conflict = null;
-            this.confirmation = null;
-            this._resetReason();
-            this.requestComponentUpdate("editing");
+            this._dropAll();
             return this;
         }
         // A group's cancel is a fact too (simai.main, 2026-10-27): a host that
@@ -2875,9 +2861,48 @@ class SfPropertyView extends PropertyViewElement {
         return this;
     }
 
+    // The entries of a surface open all at once, dropped in place.
+    _dropAll() {
+        this.switchAsk = null;
+        this._switchAfterSave = null;
+        this.changed.clear();
+        this._clearInputs();
+        this.errors.clear();
+        this.conflict = null;
+        this.confirmation = null;
+        this._resetReason();
+        this.requestComponentUpdate("editing");
+    }
+
+    _cancelAll() {
+        this.dispatchEvent(new CustomEvent("sf-view-properties-cancel", {bubbles: true, composed: true, detail: {mode: this.mode}}));
+        this._dropAll();
+    }
+
+    // Asks before `target` ({section, group}, or {configure: true} for the
+    // arranging of the card) opens over unsaved entries; false when there are
+    // none, and it opens at once.
+    _askOver(target) {
+        this._commitFocusedEntry();
+        if (!this._laterFields()) return false;
+        if (this.editing) this._showSection(this.editing.section);
+        this.switchAsk = target;
+        this.confirmation = null;
+        this.requestComponentUpdate("switch");
+        this._focusSwitch("[data-switching] [data-action='switch-save']");
+        this._withdrawAsk();
+        return true;
+    }
+
+    // Whether what was asked about is still there: the group's edit, or the
+    // entries of a surface open all at once.
+    get _stillEdited() {
+        return this.openAll ? this.unsavedFields > 0 : Boolean(this.editing);
+    }
+
     // «Сохранить изменения?» -- no block's name (owner decision C462).
     get switchQuestion() {
-        return this.switchAsk && this.editing ? pageText(PROPERTY_VIEW_TEXT, "switchUnsavedPlainText", this) : "";
+        return this.switchAsk && (this.editing || this.openAll) ? pageText(PROPERTY_VIEW_TEXT, "switchUnsavedPlainText", this) : "";
     }
 
     // The answer to «Сохранить изменения?» (owner decision C462, detail in
@@ -2897,12 +2922,17 @@ class SfPropertyView extends PropertyViewElement {
             return result;
         }
         if (answer === "discard") {
-            this.cancelEdit();
+            // A panel's Cancel asks the host to close it and keeps the entries;
+            // here the person stays in the panel, so they are dropped as they
+            // are in place.
+            if (this.openAll) this._cancelAll();
+            else this.cancelEdit();
             this._openAsked(ask);
             return null;
         }
         this.requestComponentUpdate("switch");
-        this._focusSwitch(`[data-group="${CSS.escape(ask.group)}"] [data-action='edit']`);
+        if (ask.configure) this._focusAfterRender('[data-action="menu"]');
+        else this._focusSwitch(`[data-group="${CSS.escape(ask.group)}"] [data-action='edit']`);
         return null;
     }
 
@@ -2911,19 +2941,20 @@ class SfPropertyView extends PropertyViewElement {
     async _saveOrWait() {
         if (!this._saving) return this.saveGroup();
         const answer = await this._saving;
-        return answer?.answer === "applied" && this.editing && this.unsavedFields ? this.saveGroup() : answer;
+        return answer?.answer === "applied" && this._stillEdited && this.unsavedFields ? this.saveGroup() : answer;
     }
 
     _openSwitchTarget() {
         const target = this._switchAfterSave;
         // A host's confirmation stands between: the group opens when it applies.
-        if (!target || (this.editing && this.confirmation)) return;
+        if (!target || (this._stillEdited && this.confirmation)) return;
         this._switchAfterSave = null;
-        if (this.editing) this._focusSwitch(".sf-property-view-actions [data-action='save']", {lost: true});
+        if (this._stillEdited) this._focusSwitch(".sf-property-view-actions [data-action='save']", {lost: true});
         else this._openAsked(target);
     }
 
-    _openAsked({section, group}) {
+    _openAsked({section, group, configure}) {
+        if (configure) return void this.startConfiguringView();
         this._showSection(section);
         this.editGroup(section, group);
     }
@@ -3057,9 +3088,16 @@ class SfPropertyView extends PropertyViewElement {
     // The save on its way is known by its promise: a question asked meanwhile
     // waits for it.
     saveGroup(options = {}) {
-        if (this.openAll) return this.saveAll(options);
+        return this.openAll ? this.saveAll(options) : this._tracked(() => this._saveGroup(options));
+    }
+
+    saveAll(options = {}) {
+        return this._tracked(() => this._saveAll(options));
+    }
+
+    _tracked(run) {
         const before = this._sentEntries;
-        const saving = this._saveGroup(options);
+        const saving = run();
         if (this._sentEntries !== before) {
             const sent = this._sentEntries;
             const over = () => {
@@ -3165,7 +3203,7 @@ class SfPropertyView extends PropertyViewElement {
     // A surface open all at once saves the whole object: a create makes it
     // (record.create), an edit saves every changed field as one revision
     // (record.save), port 1.12.0.
-    async saveAll({confirm = null} = {}) {
+    async _saveAll({confirm = null} = {}) {
         this._askFields();
         if (this.inputErrors.size) return this._inputsInvalid();
         if (this.mode !== "create" && this.changed.size === 0) return null;
@@ -3196,7 +3234,7 @@ class SfPropertyView extends PropertyViewElement {
         this.confirmation = null;
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
-        const sent = new Map(this.changed);
+        const sent = this._sentEntries = new Map(this.changed);
         const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
@@ -3221,9 +3259,12 @@ class SfPropertyView extends PropertyViewElement {
                     // late answer replaced the created record (no edit, no id).
                     // What was entered while the create was on its way is an
                     // unsaved edit of the new record, with every field open.
+                    const asked = this._switchAfterSave;
                     this.setAttribute("mode", left.size ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
                     this._keepEntries(left);
+                    // What was asked for over the new record's entries still opens.
+                    this._switchAfterSave = asked;
                     if (answer.record) {
                         this.record = answer.record;
                         this._takeSections(answer.record);
@@ -3460,8 +3501,7 @@ class SfPropertyView extends PropertyViewElement {
     confirmSave() {
         const digest = this.confirmation?.digest;
         if (!digest) return Promise.resolve(null);
-        if (this.openAll) return this.saveAll({confirm: digest});
-        // A group asked for over unsaved entries opens once this save applies.
+        // What was asked for over unsaved entries opens once this save applies.
         return this.saveGroup({confirm: digest}).then((answer) => {
             this._openSwitchTarget();
             return answer;
@@ -3684,6 +3724,11 @@ class SfPropertyView extends PropertyViewElement {
 
     startConfiguringView() {
         if (!this.canConfigureView) return false;
+        // Arranging draws no fields to type into, so what was typed was dropped
+        // without a word: the card asks first, as for another group.
+        if (!this.configuring && this._askOver({configure: true})) return false;
+        this.switchAsk = null;
+        this._switchAfterSave = null;
         this.configuring = true;
         if (this.viewProfiles.length) this.viewTarget = this._layerOfProfile();
         // What the arrangement was when the mode was entered. Every change in
@@ -3698,7 +3743,9 @@ class SfPropertyView extends PropertyViewElement {
         this.layerDraft = this._layerCopy(this.viewTarget);
         this._bindSectionDropTarget();
         this.entryErrors = new Map();
-        this.cancelEdit();
+        // Nothing is unsaved here. A surface open all at once has nothing to
+        // cancel then; a panel's Cancel would ask the host to close it.
+        if (!this.openAll) this.cancelEdit();
         this.requestComponentUpdate("configuring");
         // Arranging shows every group; those not read yet are read now.
         this._readShownGroups("started");

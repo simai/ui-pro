@@ -30,6 +30,7 @@ class Base {
   querySelector() { return null; }
   querySelectorAll() { return []; }
   requestComponentUpdate() {}
+  whenRendered() {}
   renderSmartElement(type, props) { return {type, props}; }
   set(patch, reason, done) {
     const next = typeof patch === 'function' ? patch(this.state) : patch;

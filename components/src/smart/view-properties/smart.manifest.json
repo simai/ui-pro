@@ -1766,7 +1766,7 @@
         "changes": [
           "version 1.42.2 (2026-12-26): a patch, nothing typed into the card is lost or written elsewhere. What is entered while a save is on its way stays, unsaved, with the edit open (after a create, as an edit of the new record, mode=\"edit\"); the answer to one group's save leaves the entries of the group opened after it, and a save not made is said beside Save; another record-id drops what was entered for the one before, which the next Save wrote into the new record; a create pressed again after an edit makes one record. Ported from the View set (its sf-view-properties 1.42.0 and the record change of C305 (4)), without its busy buttons",
           "Ported from the View set (its sf-view-properties 1.40.2): a field's error is said once, by the control where it can say it, by the card's line where it cannot (js/field-error.js)",
-          "«Изменить» of another group over unsaved entries dropped them without a word: the edited group now asks «Сохранить изменения?» with «Сохранить» and «Отмена», and the other group opens on the answer; Esc stays (answerSwitch(\"save\" | \"discard\" | \"cancel\")). The View set's question, its words and look (owner decisions C462, C464; its sf-view-properties 1.37.0 to 1.47.0). Here Save and Cancel are at the foot of the card, so the question is the last line of the edited group and the foot leaves them out while it asks; the section of the edited group is opened when it is not the one on screen",
+          "«Изменить» of another group over unsaved entries dropped them without a word: the edited group now asks «Сохранить изменения?» with «Сохранить» and «Отмена», and the other group opens on the answer; Esc stays (answerSwitch(\"save\" | \"discard\" | \"cancel\")). The View set's question, its words and look (owner decisions C462, C464; its sf-view-properties 1.37.0 to 1.47.0). Arranging the card over unsaved entries asks the same, wherever they are: in a group, or on a surface open all at once (modes edit and create), where the question stands in the place of Save; such a surface with nothing unsaved is arranged without the cancel event it sent before. Here Save and Cancel are at the foot of the card, so the question is the last line of the edited group and the foot leaves them out while it asks; the section of the edited group is opened when it is not the one on screen",
           "Ported from the View set (its sf-view-properties 1.40.3 to 1.43.0): a save not made is said beside Save in every case (no answer, a broken call in the card's own words instead of «Failed to fetch», a refusal with no field on screen to stand at, a reason asked for by a host without the reason field); a delete not made says why; a value its field refuses (a number past its bounds) is not sent (js/field-validity.js); a record just made shows every group of a host that reads by group"
         ]
       }
@@ -1778,15 +1778,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "f78797f3739859d6c630fa18d990af4f2594e601e9438287598a9de46a1db8eb"
+        "sha256": "30c9f08142cf38c284c9975646a697d5a3d773a94960fcabd12eb19acfd77a0e"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "28bf6710b03a3dd54890f83c01af0a58434264eb3d71f3db8939899fd8840440"
+        "sha256": "30efb90dc8d0e642ed97dd245510c5cdfdd3941112b6bea7d04b012faccf0727"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
-        "sha256": "cc8c45ab9621743f56cec32816491ca3944ba5a45475064d1ed0e4804b8e5848"
+        "sha256": "0306c07976842604168d57553bf56a657c75eecbcafadd53ca01f26e42df0300"
       },
       {
         "path": "src/smart/view-properties/js/client-key.js",
@@ -1842,7 +1842,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "0e9083861ca20487373af90bb24290f98f3fb89f9abd03f13300e577d7d2dc38"
+        "sha256": "744ec6a3153539b410eed530f62f7bc23221c5ed29930a6400124843aa5375ed"
       }
     ],
     "generated_runtime": []
