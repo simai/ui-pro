@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.12",
+  "version": "1.45.13",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2820,6 +2820,14 @@
           "version 1.45.12 (2026-12-26): a patch. A name typed for a new view no longer brings back the key of a view the host lists under another name: a host that keeps the key and writes the name its own way (a space at the end cut off) could have that view, renamed since, written over by a second save under the first name. Nothing to change for a host",
           "Ported from the View set (its sf-view-table 1.46.7, ui-view 0617c02a)"
         ]
+      },
+      {
+        "from": "1.45.12",
+        "to": "1.45.13",
+        "changes": [
+          "version 1.45.13 (2026-12-27): a patch. In an sf-view whose host keeps the person's columns the table takes them from the host's answer and neither reads nor writes columnSettings and widths under preferences-key: that record is one per list, so one saved view's columns came up in the others. The record is not cleared, and its other fields are used as before; a list given another port whose host keeps no columns has them in the browser again. A table alone, or under a host without column_settings, is as it was",
+          "Ported from the View set (its sf-view-table 1.46.8 and the round after it, ui-view 124048ab)"
+        ]
       }
     ]
   },
@@ -2829,7 +2837,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "803bc405eed2889f49ce5c6e21b651217878249eb9551da04a9004f5f1f6b980"
+        "sha256": "7fcbe9d4cf9318395c9646be5c8c5a306d611944580ffb8121f5dae3308b7865"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

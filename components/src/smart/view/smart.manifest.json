@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.48.2",
+  "version": "1.48.3",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1700,6 +1700,15 @@
           "version 1.48.2 (2026-12-26): a patch, conditions kept in one saved view are no longer written over by another's. Apply on the table's templates tab wrote the query on screen into every template it changed, so choosing view B raised view.save for both A and B with the conditions of A. The choice, the order, the pin and the default mark now write nothing (view.save carries no field for them), a new name goes with the stored view's own query, columns and settings, and a view the host did not open leaves the table on the view on screen, so Save does not write over the other one. The event of the table is unchanged",
           "Ported from the View set (its sf-view 1.53.3, 1.53.5, 1.54.1, 1.54.2): Reset of the column window clears the person's layer at its current revision and reads the default columns; a query the host refused offers no Retry and says what can help; a \"Show more\" that did not come keeps the rows and asks for the same part again; a refused link stays on the list with the host's words"
         ]
+      },
+      {
+        "from": "1.48.2",
+        "to": "1.48.3",
+        "changes": [
+          "version 1.48.3 (2026-12-27): a patch, a loss of data. The columns of a saved view are its own: for a host that keeps a person's columns (personal-column-settings) and sends column_settings, the personal layer of every answer takes the place of what the table held, so a column hidden, moved, sized or pinned in one view no longer shows in another and is not written into it with the next change. Nothing to change for a host; one without column_settings sees what it did",
+          "Saves of the columns go one at a time against the revision the one before was answered with. After a save answered «applied» alone the list is read once (query.change, reason settings-late, for its column_settings; nothing is drawn) before the next one, which was refused before; a read that fails lets the save go, and it goes once more only when the conflict names the very columns the save before sent. Any other conflict is said, never written over. A revision is a string or an integer and is compared, not counted. A host that answers the save with column_settings is not read again",
+          "A view is opened after a column change still waiting to be saved, the list loading meanwhile; an answer that comes after another view opened leaves that view as it is; another port on a live view takes no columns and no waiting save of the old list; Reset keeps the change made right after it. Ported from the View set (its sf-view 1.56.2 and the round after it, ui-view 117298ad, 6428f825, 124048ab)"
+        ]
       }
     ]
   },
@@ -1709,7 +1718,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "ffc0211685f10d935ee10ba22c951bf4210529dd494c7a65f47b3e94dd64e09f"
+        "sha256": "0964dc6c1ed928799b4345312ec786269038bf969b2e2acc0065db9c192cea03"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1717,7 +1726,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "acd585e7d455de0c779ea631416e5d07418a571e792129802f9cb538f74d463c"
+        "sha256": "57c3a14677cae97784c3244072177a5a7da17bdeb717a639023cb77d05e5bd87"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

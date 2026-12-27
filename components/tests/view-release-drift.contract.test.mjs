@@ -36,12 +36,16 @@ import test from 'node:test';
 // View 1.29.1 (sf-view 1.56.2, sf-view-table 1.46.8; sf-view-properties did not
 // move), looked at 2026-12-27; the commits named are ui-view's. Ported before
 // the release: the key of a new view, 969c36c8 in 97b56d8a and 0617c02a in
-// 1659c84f (sf-view-table 1.45.11 and 1.45.12). OPEN, not ported and not
-// declined: the columns of a saved view are its own (470296ae and the commits
-// after it, _takeColumnSettings, _giveColumnLayer, _saveOwnColumns,
-// _takeHostColumns). This copy has that defect: the table keeps the columns of
-// one view in the next and writes them there with the next change. This mark
-// does not close it.
+// 1659c84f (sf-view-table 1.45.11 and 1.45.12). Ported after it: the columns of
+// a saved view are its own (470296ae to 117298ad), sf-view 1.48.3 and
+// sf-view-table 1.45.13; no counterpart here for the list head's columns
+// (js/head.js _showPendingColumns).
+// AHEAD of View, not in 1.29.1, taken in the same change: 6428f825 and 124048ab
+// (the list is read before the save after a bare «applied»), 9138b63d (another
+// port, the browser's columns again), 3985a253 (Reset keeps the change after
+// it), 08f1459c (the list loads while a view waits). Not ported of that round:
+// 43067f94, words of their own for columns not saved, and the rest of it, which
+// waits for its release.
 // Before: View 1.29.0 (view-d0581b49e665; sf-view 1.56.1, sf-view-table 1.46.5, sf-view-properties
 // 1.47.1), taken 2026-12-27; the commits named are ui-view's. Ported in
 // d71d2740: c3dfd0ed, ec6a450e, e5c7cfd7, 7bce5a8d, 2208b1d0, and the question
@@ -51,7 +55,7 @@ import test from 'node:test';
 // arranging that waits for a save on its way (e2889b31). Nothing to port:
 // 0c4d210a, this copy always waited; aa35dbc1 changes probes only.
 // Later: the toolbar row wrap (sf-view-table
-// 1.45.13), the busy save buttons (sf-view-properties 1.42.3).
+// 1.45.14), the busy save buttons (sf-view-properties 1.42.3).
 // Before: View 1.28.2 (view-56b41129e943, 2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
 // sf-view-properties 1.40.1), taken 2026-12-21 (Pro round for
 // simai.dataview-port 1.18.0): the edition is accepted (sf-view 1.47.5, accept

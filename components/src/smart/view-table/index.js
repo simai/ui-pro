@@ -3773,7 +3773,7 @@ class SfTable extends TableElement {
     // with whatever it considers default for this view.
     requestColumnSettingsReset() {
         // The person's arrangement goes from the preference too.
-        if (this.viewPreferenceKey) {
+        if (this.viewPreferenceKey && !this._hostColumns) {
             const {columnSettings, widths, ...rest} = preferences()?.read(this.viewPreferenceKey) ?? {};
             preferences()?.write(this.viewPreferenceKey, rest);
         }
@@ -3794,7 +3794,7 @@ class SfTable extends TableElement {
     // drawn now. Says nothing to the host.
     forgetColumnSettings() {
         this.tempSettings = null;
-        const key = this.rememberedWidthsKey;
+        const key = this._hostColumns ? "" : this.rememberedWidthsKey;
         const kept = key ? preferences()?.read(key) : null;
         if (kept && (kept.columnSettings || kept.widths)) {
             const {columnSettings, widths, ...rest} = kept;
@@ -3817,8 +3817,35 @@ class SfTable extends TableElement {
         return this;
     }
 
+    // The columns are kept by the host (sf-view, an answer with
+    // column_settings): `layer` is the whole personal layer of the view that is
+    // open, and it takes the place of what the table held. Kept from one view
+    // to the next, view A's columns were drawn in view B and, with the next
+    // change there, written into it (Larena, 2026-12-27). From here on the
+    // browser's columnSettings and widths are neither read nor written; the
+    // record stays as it is, with its other fields in use.
+    _takeHostColumns(layer) {
+        this._hostColumns = true;
+        this._columnsKept = false;
+        const next = this.mergeColumnSettings({}, layer);
+        if (JSON.stringify(next) === JSON.stringify(this.state.columnSettings ?? {})) return this;
+        return this.setColumnSettings(next, "host-columns", false);
+    }
+
+    // The list the host kept the columns of is gone, and the one in its place
+    // keeps none: the browser's record is read and written again. Without it
+    // the old list's columns stayed on screen and a change was kept nowhere.
+    _releaseHostColumns() {
+        if (!this._hostColumns) return this;
+        this._hostColumns = false;
+        const key = this.viewPreferenceKey;
+        if (key && this.applyTablePreference(preferences()?.read(key), {render: true})) return this;
+        const host = this.getTableData().columnSettings;
+        return this.setColumnSettings(host && typeof host === "object" && !Array.isArray(host) ? {...host} : {}, "preferences", false);
+    }
+
     emitColumnSettingsChange(reason = "column-settings") {
-        if (reason !== "preferences" && this.viewPreferenceKey) {
+        if (reason !== "preferences" && this.viewPreferenceKey && !this._hostColumns) {
             this._columnsKept = true;
             this.writeTablePreference(this.viewPreferenceKey, {columnSettings: this.getColumnSettings()});
         }
@@ -5606,7 +5633,7 @@ class SfTable extends TableElement {
 
     readRememberedWidths() {
         const key = this.rememberedWidthsKey;
-        if (!key) return {};
+        if (!key || this._hostColumns) return {};
         const widths = preferences()?.read(key)?.widths;
         return widths && typeof widths === "object" ? widths : {};
     }
@@ -5617,10 +5644,12 @@ class SfTable extends TableElement {
     }
 
     storeRememberedWidths(widths = {}) {
+        if (this._hostColumns) return;
         this.writeTablePreference(this.rememberedWidthsKey, {widths: {...this.readRememberedWidths(), ...widths}});
     }
 
     forgetRememberedWidth(column) {
+        if (this._hostColumns) return;
         const widths = this.readRememberedWidths();
         delete widths[column];
         this.writeTablePreference(this.rememberedWidthsKey, {widths});
@@ -5638,7 +5667,7 @@ class SfTable extends TableElement {
 
     applyTablePreference(value, {render = false} = {}) {
         const kept = value?.columnSettings;
-        if (!kept || typeof kept !== "object") return false;
+        if (this._hostColumns || !kept || typeof kept !== "object") return false;
         // On the host's columns, not on what is drawn: a value that no longer
         // names a column returns it to the host's settings. Merged onto the
         // drawn state, a dropped key kept its old width or visibility on this
@@ -5670,7 +5699,7 @@ class SfTable extends TableElement {
             // SF.Preferences.remove() from page code: back to the columns as the
             // host gave them, drawn now (docs trial 4: the table kept the
             // removed arrangement until a reload).
-            else {
+            else if (!this._hostColumns) {
                 const host = this.getTableData().columnSettings;
                 this.setColumnSettings(host && typeof host === "object" && !Array.isArray(host) ? {...host} : {}, "preferences", false);
             }

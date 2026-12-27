@@ -6,7 +6,9 @@
 //   9.  after a settings conflict the next save goes against the layer's new
 //       revision, not the stale one;
 //   10. a preference that no longer names a column returns it to the host's
-//       settings at once;
+//       settings at once, under a host that keeps no person's columns; under
+//       one that does (personal-column-settings, column_settings) the browser's
+//       columns are not read: the host's answer wins (sf-view-table 1.45.13);
 //   11. changeQuery({search}) from page code shows the search in the box;
 //   12. a refused list offers no toolbar, selection or «Создать», and they
 //       come back with the access;
@@ -52,6 +54,9 @@ await page.setContent(
        <sf-view id="view">
          <sf-view-table slot="content" id="table" preferences-key="trial-5"></sf-view-table>
          <sf-pagination slot="pagination"></sf-pagination>
+       </sf-view>
+       <sf-view id="plain">
+         <sf-view-table slot="content" id="plain-table" preferences-key="trial-5-plain"></sf-view-table>
        </sf-view>
      </div>
    </body></html>`,
@@ -112,14 +117,28 @@ try {
     const second = await view.saveColumnSettings({email: {width: 260}});
     const conflict = {first: first?.answer, second: second?.answer, saves: [...host.saves]};
 
-    // 10. A preference names a column, then no longer does.
-    const shown = () => [...table.querySelectorAll('thead th')].some((cell) => cell.textContent.includes('Почта'));
-    window.SF.Preferences.preload({'sf-table/trial-5': {v: 1, columnSettings: {email: {visible: false}}}});
-    await wait(300);
-    const hiddenByPreference = !shown();
-    window.SF.Preferences.preload({'sf-table/trial-5': {v: 1, columnSettings: {}}});
-    await wait(300);
-    const backWithoutIt = shown();
+    // 10. A preference names a column, then no longer does: read under a host
+    // without personal-column-settings, not under the one above.
+    const plainTable = document.getElementById('plain-table');
+    document.getElementById('plain').setHostPort({
+      version: '1.11.0', capabilities: [],
+      raise: async (intent, payload) => (intent !== 'query.change' ? {answer: 'applied'} : {
+        answer: 'applied', sequence: payload.sequence,
+        data: {
+          records: rows(''), total: 3,
+          columns: [{key: 'name', label: 'Название', role: 'title', width: 200}, {key: 'email', label: 'Почта', width: 200}],
+          echo: {search: '', filters: {}, sort: [], page: 1, per_page: 25},
+        },
+      }),
+    });
+    await wait(800);
+    const shown = (one) => [...one.querySelectorAll('thead th')].some((cell) => cell.textContent.includes('Почта'));
+    const prefer = async (columnSettings) => {
+      window.SF.Preferences.preload({'sf-table/trial-5': {v: 1, columnSettings}, 'sf-table/trial-5-plain': {v: 1, columnSettings}});
+      await wait(300);
+      return {kept: shown(table), plain: shown(plainTable)};
+    };
+    const preference = {before: {kept: shown(table), plain: shown(plainTable)}, named: await prefer({email: {visible: false}}), dropped: await prefer({})};
 
     // 11. Search set from page code.
     view.changeQuery({search: 'Статья 1'});
@@ -156,13 +175,15 @@ try {
 
     // 13. The page's language.
     const columnSearch = table.text('columnSearchPlaceholder', 'column-search-placeholder');
-    return {general, worded, views, conflict, hiddenByPreference, backWithoutIt, searchBox, searchedRows, refused, restored, columnSearch};
+    return {general, worded, views, conflict, preference, searchBox, searchedRows, refused, restored, columnSearch};
   });
 
   if (m.conflict.first !== 'conflict' || m.conflict.second !== 'applied' || m.conflict.saves.join() !== 'p1,p2') {
     note({case: 'after a conflict the next save goes against the new revision', got: m.conflict, expected: {first: 'conflict', second: 'applied', saves: 'p1,p2'}});
   }
-  if (!m.hiddenByPreference || !m.backWithoutIt) note({case: "a column a preference no longer names returns to the host's settings", got: {hidden: m.hiddenByPreference, back: m.backWithoutIt}});
+  const both = {kept: true, plain: true};
+  const expected = {before: both, named: {kept: true, plain: false}, dropped: both};
+  if (JSON.stringify(m.preference) !== JSON.stringify(expected)) note({case: "a column a preference no longer names returns to the host's settings; a host that keeps the columns is not overruled by one", got: m.preference, expected});
   if (m.searchBox !== 'Статья 1' || m.searchedRows !== 1) note({case: 'changeQuery({search}) shows the search in the box', got: {box: m.searchBox, rows: m.searchedRows}});
   if (m.refused.toolbar !== 'false' || m.refused.selectable !== 'false' || m.refused.creatable !== 'false' || m.refused.viewToolbar !== false || m.refused.searchDrawn) {
     note({case: 'a refused list offers no toolbar, selection or create', got: m.refused});
