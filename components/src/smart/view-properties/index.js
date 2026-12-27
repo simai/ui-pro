@@ -2630,6 +2630,9 @@ class SfPropertyView extends PropertyViewElement {
         if (this.askedErrors.has(key)) this.askedErrors.ask(field);
         // A confirmation described the save as it stood; an entry changed after
         // it is a different save, and the question goes until save is pressed again.
+        // What was to open once it was given goes with it: it opened after some
+        // later save the person confirmed.
+        if (this.confirmation) this._switchAfterSave = null;
         this.confirmation = null;
         this.requestComponentUpdate("changed");
         return this;
@@ -2796,6 +2799,12 @@ class SfPropertyView extends PropertyViewElement {
         const target = {section: String(section), group: String(group)};
         if (this.editing && !this.openAll && (this.editing.section !== target.section || this.editing.group !== target.group)) {
             if (this._askOver(target)) return this;
+            // All of it is on its way: waited for, as before arranging. Opened
+            // at once, the group lost its entry when that save was not made.
+            if (this._saving && this.unsavedFields) {
+                this._openOnAnswer(target);
+                return this;
+            }
         }
         this.switchAsk = null;
         this._switchAfterSave = null;
@@ -2893,6 +2902,8 @@ class SfPropertyView extends PropertyViewElement {
         if (!this._laterFields()) return false;
         if (this.editing) this._showSection(this.editing.section);
         this.switchAsk = target;
+        // The newer wish: the one before it is not gone back to.
+        this._switchAfterSave = null;
         this.confirmation = null;
         this.requestComponentUpdate("switch");
         this._focusSwitch("[data-switching] [data-action='switch-save']");
@@ -2929,8 +2940,8 @@ class SfPropertyView extends PropertyViewElement {
         }
         if (answer === "discard") {
             // What is already sent cannot be taken back: only the later entries
-            // go, and the arranging waits for that save.
-            if (ask.configure && this._saving) {
+            // go, and what was asked for waits for that save.
+            if (this._saving) {
                 this.changed = new Map(this._sentEntries);
                 this._clearInputs();
                 this.errors.clear();

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.2",
+  "version": "1.42.3",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1769,6 +1769,14 @@
           "«Изменить» of another group over unsaved entries dropped them without a word: the edited group now asks «Сохранить изменения?» with «Сохранить» and «Отмена», and the other group opens on the answer; Esc stays (answerSwitch(\"save\" | \"discard\" | \"cancel\")). The View set's question, its words and look (owner decisions C462, C464; its sf-view-properties 1.37.0 to 1.47.0). Arranging the card over unsaved entries asks the same, wherever they are: in a group, or on a surface open all at once (modes edit and create), where the question stands in the place of Save; such a surface is arranged without the cancel event it sent before, which asks the page to close. A save on its way is waited for before the arranging opens. Here Save and Cancel are at the foot of the card, so the question is the last line of the edited group and the foot leaves them out while it asks; the section of the edited group is opened when it is not the one on screen",
           "Ported from the View set (its sf-view-properties 1.40.3 to 1.43.0): a save not made is said beside Save in every case (no answer, a broken call in the card's own words instead of «Failed to fetch», a refusal with no field on screen to stand at, a reason asked for by a host without the reason field); a delete not made says why; a value its field refuses (a number past its bounds) is not sent (js/field-validity.js); a record just made shows every group of a host that reads by group"
         ]
+      },
+      {
+        "from": "1.42.2",
+        "to": "1.42.3",
+        "changes": [
+          "version 1.42.3 (2026-12-27): a patch, the entry of a save not made is not lost. «Изменить» of another group while the edited one's save is on its way waits for the answer, as arranging does since 1.42.2: the group opens once the save applies, and a refusal, a conflict or no answer keeps the edit with its entries; before, the group opened at once and the entry was gone. «Отмена» of the question drops only what was entered after that save, and waits too. Cancel of the edit is the way out of a save the host does not answer. The View set's rule (its sf-view-properties waits before another group)",
+          "A group or the arranging asked for over a question the host put (confirm_required) is forgotten when the person types on, or asks for another, instead of confirming; it opened after a later confirmed save"
+        ]
       }
     ]
   },
@@ -1778,7 +1786,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "8c2fac6578b11569c053905cd1ea405d29e8fa3189ad1178fda2e0355ebc0ec8"
+        "sha256": "ce94ff08b807de76c8fed7f63471f5c1540480b89728e12b19e114cfe05e93b6"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1842,7 +1850,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "077decdd3aae1fc47945b049eebf5c73fc8d78a021f46bfa771ab4017e920356"
+        "sha256": "7f45119f5d0da4b714754738fdae62cde32a0423e455b605b1c2d9fdf7b37570"
       }
     ],
     "generated_runtime": []

@@ -335,9 +335,9 @@ After a create the card shows the created record with its edit: it takes mode
 
 The answer takes only what the save carried. An entry changed or made after the
 press stays, unsaved, and the edit stays open with it; after a create it is an
-edit of the record just made, and the card is then `mode="edit"`. When another
-group was opened meanwhile, its entries stay too, and a save that was refused is
-said beside «Сохранить». Another `record-id` drops what was entered for the
+edit of the record just made, and the card is then `mode="edit"`. When the edit
+was cancelled and another group opened meanwhile, its entries stay too, and a save
+that was refused is said beside «Сохранить». Another `record-id` drops what was entered for the
 record before.
 
 ## Another group opened over unsaved entries (since 1.42.2)
@@ -348,6 +348,9 @@ and opens the other group once the save applies; a refusal, a conflict or a
 confirmation the host asks for keeps the edit where it is. «Отмена» drops the
 entries, with the same `sf-view-properties-cancel` as Cancel, and opens the
 other group. Esc stays. With nothing unsaved the other group opens at once.
+Pressed while the save of the edited group is on its way, it opens once that save
+applies (since 1.42.3); a save not made keeps the edit, and Cancel does not wait.
+Typing on, instead of confirming what the host asked, forgets the other group.
 `answerSwitch("save" | "discard" | "cancel")` answers from code.
 
 Arranging the card over unsaved entries («⋯», or `startConfiguringView()`, which

@@ -142,6 +142,91 @@ test('that save not made takes the question away, and its words are seen', async
   assert.deepEqual(Object.fromEntries(one.changed), {name: 'A', note: 'later'});
 });
 
+// Desk N1, 2026-12-27: the other group opened at once, and an entry whose save was not made was gone.
+const CONFIRM = {answer: 'refused', reason: 'confirm_required', confirm: {summary: 'Sure?', digest: 'd'}};
+for (const [name, answer] of Object.entries({applied: applied({name: 'A'}), refused: {answer: 'refused', message: 'Taken'}, 'refused at the field': {answer: 'refused', errors: {name: 'Taken'}},
+  conflict: {answer: 'conflict', message: 'Moved'}, unavailable: {answer: 'unavailable'}})) {
+  test(`another group pressed while everything is on its way waits: ${name}`, async () => {
+    for (const later of [false, true]) {
+      const one = card();
+      const {raise} = one.hostPort;
+      // A conflict reads the record again, and the wait is for that too.
+      one.hostPort.raise = (intent, payload) => (intent === 'record.load' ? Promise.resolve(applied({})) : raise(intent, payload));
+      type(one, 'name', 'A');
+      one.saveGroup();
+      if (later) type(one, 'note', 'later');
+      one.editGroup('far', 'k');
+      one.editGroup('s', 'h');
+      assert.equal(Boolean(one.switchAsk), later);
+      if (later) await one.answerSwitch('discard');
+      assert.equal(one.editing.group, 'g', 'waited for');
+      one.waiting[0](answer);
+      await tick();
+      const opens = name === 'applied';
+      assert.deepEqual([one.editing.group, Object.fromEntries(one.changed), one.sent.length, one._switchAfterSave, cancels(one).length], [opens ? 'h' : 'g', opens ? {} : {name: 'A'}, 1, null, 0], `${later}`);
+      if (!opens) assert.ok(one.conflict || one.errors.size, 'the person is told');
+    }
+  });
+}
+
+test('a group waited for: what is entered meanwhile keeps the edit, and Cancel does not wait', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  one.editGroup('s', 'h');
+  type(one, 'note', 'later');
+  one.waiting[0](applied({name: 'A'}));
+  await tick();
+  assert.deepEqual([one.editing.group, Object.fromEntries(one.changed), one._switchAfterSave], ['g', {note: 'later'}, null]);
+  one.saveGroup();
+  one.editGroup('s', 'h');
+  one.cancelEdit();
+  one.editGroup('far', 'k');
+  assert.equal(one.editing.group, 'k');
+  one.waiting[1](applied({name: 'A', note: 'later'}, '3'));
+  await tick();
+  assert.equal(one.editing.group, 'k');
+});
+
+test('a group waited for opens through a confirmation', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  one.editGroup('s', 'h');
+  one.waiting[0](CONFIRM);
+  await tick();
+  assert.equal(one.editing.group, 'g');
+  one.confirmSave();
+  one.waiting[1](applied({name: 'A'}));
+  await tick();
+  assert.equal(one.editing.group, 'h');
+});
+
+// Desk N2: the wish outlived the confirmation, and opened after a later confirmed save.
+for (const [name, instead] of Object.entries({
+  'types on': (one) => type(one, 'note', 'more'),
+  'asks for another and stays': (one) => { one.editGroup('far', 'k'); return one.answerSwitch('cancel'); },
+})) {
+  test(`a confirmation not given, the person ${name}: the group asked for does not open later`, async () => {
+    const one = card();
+    type(one, 'name', 'A');
+    one.editGroup('s', 'h');
+    const done = one.answerSwitch('save');
+    one.waiting[0](CONFIRM);
+    await done;
+    assert.ok(one.confirmation);
+    await instead(one);
+    assert.equal(one._switchAfterSave, null);
+    one.saveGroup();
+    one.waiting[1](CONFIRM);
+    await tick();
+    one.confirmSave();
+    one.waiting[2](applied({name: 'A', note: 'more'}));
+    await tick();
+    assert.deepEqual([one.sent.length, one.editing], [3, null]);
+  });
+}
+
 const arranged = (one, mode) => {
   one.hostPort.capabilities = ['view-settings'];
   one.view = {editable: ['personal'], layers: {}};
@@ -223,6 +308,24 @@ test('arranging pressed while everything is on its way waits, and a save not mad
     await tick();
     assert.deepEqual([one.configuring, Object.fromEntries(one.changed), one.sent.length], [opens, opens ? {} : {name: 'A'}, 1], `${mode} ${later} ${answer.answer}`);
     if (!opens) assert.equal(one.conflict, 'Taken');
+  }
+});
+
+test('arranging asked for, a confirmation not given: it does not start after a later save', async () => {
+  for (const mode of ['auto', 'edit']) {
+    const one = arranged(card(), mode);
+    one.startConfiguringView();
+    const done = one.answerSwitch('save');
+    one.waiting[0](CONFIRM);
+    await done;
+    type(one, 'note', 'more');
+    if (one.openAll) one.saveAll(); else one.saveGroup();
+    one.waiting[1](CONFIRM);
+    await tick();
+    one.confirmSave();
+    one.waiting[2](applied({name: 'A', note: 'more'}));
+    await tick();
+    assert.deepEqual([one.sent.length, one.configuring], [3, false], mode);
   }
 });
 

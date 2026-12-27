@@ -82,11 +82,12 @@ test('a create pressed again after an edit is held: one record is made', async (
   assert.deepEqual(Object.fromEntries(one.changed), {name: 'AB'});
 });
 
-test('the answer to one group\'s save leaves the entries of the group opened after it', async () => {
+test('the answer to one group\'s save leaves the entries of the group opened after its Cancel', async () => {
   for (const [answer, words] of [[applied({name: 'A'}), null], [{answer: 'refused', errors: {name: 'Taken'}}, 'Taken'], [{answer: 'conflict', message: 'Moved'}, 'Moved']]) {
     const one = card('auto');
     type(one, 'name', 'A');
     const first = save(one);
+    one.cancelEdit();
     one.editGroup('s', 'h');
     type(one, 'city', 'Kazan');
     one.waiting[0].answer(answer);
