@@ -364,6 +364,7 @@ class SfPropertyView extends PropertyViewElement {
         // The group save on its way: its promise and the entries it carries.
         this._saving = null;
         this._sentEntries = null;
+        this._releases = 0;
         this.conflict = null;
         // A save the host will make only once confirmed (port 1.14.0): what it
         // said the save will do and the digest it issued for it, held until the
@@ -1512,6 +1513,7 @@ class SfPropertyView extends PropertyViewElement {
     // Another record: nothing entered for the one before stays (docs.md,
     // record-id). It stayed, and the next Save wrote it into the new record.
     _dropEntries() {
+        this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.editing = null;
@@ -2854,6 +2856,7 @@ class SfPropertyView extends PropertyViewElement {
         // from the button's text or the panel's internals. The same event as
         // the whole-object cancel, with the group it was for.
         const group = this.editing;
+        this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.editing = null;
@@ -2872,6 +2875,7 @@ class SfPropertyView extends PropertyViewElement {
 
     // The entries of a surface open all at once, dropped in place.
     _dropAll() {
+        this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.changed.clear();
@@ -2890,7 +2894,7 @@ class SfPropertyView extends PropertyViewElement {
         try {
             await this._saving;
         } finally {
-            if (this._switchAfterSave === target) this._openSwitchTarget();
+            this._openSwitchTarget(target);
         }
     }
 
@@ -2935,7 +2939,7 @@ class SfPropertyView extends PropertyViewElement {
         if (answer === "save") {
             this._switchAfterSave = ask;
             const result = await this._saveOrWait();
-            this._openSwitchTarget();
+            this._openSwitchTarget(ask);
             return result;
         }
         if (answer === "discard") {
@@ -2966,14 +2970,18 @@ class SfPropertyView extends PropertyViewElement {
     // that save, then saves what was entered after it: the question was about it.
     async _saveOrWait() {
         if (!this._saving) return this.saveGroup();
+        const releases = this._releases;
         const answer = await this._saving;
+        // Cancelled meanwhile: what is entered now is another edit's, not asked about.
+        if (this._releases !== releases) return answer;
         return answer?.answer === "applied" && this._stillEdited && this.unsavedFields ? this.saveGroup() : answer;
     }
 
-    _openSwitchTarget() {
-        const target = this._switchAfterSave;
+    // Only what was asked for over that very save: the answer to one the person
+    // has left does not take the wish of the edit after it.
+    _openSwitchTarget(target) {
         // A host's confirmation stands between: the group opens when it applies.
-        if (!target || (this._stillEdited && this.confirmation)) return;
+        if (!target || this._switchAfterSave !== target || (this._stillEdited && this.confirmation)) return;
         this._switchAfterSave = null;
         if (this._stillEdited) this._focusSwitch(".sf-property-view-actions [data-action='save']", {lost: true});
         else this._openAsked(target);
@@ -3119,6 +3127,14 @@ class SfPropertyView extends PropertyViewElement {
 
     saveAll(options = {}) {
         return this._tracked(() => this._saveAll(options));
+    }
+
+    // The person left the edit a save was sent from (Cancel, another record):
+    // the save goes on, but no question, wait or entry of the next edit is about
+    // it. What it carried was put into the group edited next.
+    _releaseSave() {
+        this._saving = this._sentEntries = null;
+        this._releases += 1;
     }
 
     _tracked(run) {
@@ -3528,8 +3544,9 @@ class SfPropertyView extends PropertyViewElement {
         const digest = this.confirmation?.digest;
         if (!digest) return Promise.resolve(null);
         // What was asked for over unsaved entries opens once this save applies.
+        const asked = this._switchAfterSave;
         return this.saveGroup({confirm: digest}).then((answer) => {
-            this._openSwitchTarget();
+            this._openSwitchTarget(asked);
             return answer;
         });
     }
@@ -3687,6 +3704,7 @@ class SfPropertyView extends PropertyViewElement {
         this.record = answer.record ?? this.record;
         this._takeSections(answer.record);
         this.view = answer.record?.view ?? this.view;
+        this._releaseSave();
         this.editing = null;
         this.changed.clear();
         this._clearInputs();

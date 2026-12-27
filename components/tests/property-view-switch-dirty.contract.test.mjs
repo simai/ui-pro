@@ -227,6 +227,95 @@ for (const [name, instead] of Object.entries({
   });
 }
 
+// Desk B1, 2026-12-27: after Cancel the save on its way is no longer the edit's. Its entry
+// went into the group edited next, and that group's save carried it.
+const ANSWERS = {applied: applied({name: 'A'}), refused: {answer: 'refused', message: 'Taken'}, conflict: {answer: 'conflict', message: 'Moved'}, 'a confirmation': CONFIRM, unavailable: {answer: 'unavailable'}, 'no answer': null};
+for (const [name, answer] of Object.entries(ANSWERS)) {
+  test(`saved, cancelled, another group edited: its question is about its own entries, the host says ${name}`, async () => {
+    const left = (typed) => {
+      const one = card();
+      type(one, 'name', 'A');
+      one.saveGroup();
+      one.cancelEdit();
+      one.editGroup('s', 'h');
+      if (typed) type(one, 'city', 'B');
+      one.editGroup('far', 'k');
+      return one;
+    };
+    const say = async (one) => { if (answer) one.waiting[0](answer); await tick(); };
+    // Nothing typed: nothing to ask about.
+    const idle = left(false);
+    assert.deepEqual([idle.switchAsk, idle.editing.group, idle.changed.size], [null, 'k', 0]);
+    await say(idle);
+    assert.deepEqual([idle.editing.group, idle.changed.size], ['k', 0]);
+    // «Отмена»: its own entry goes, the group opens at once.
+    const dropped = left(true);
+    assert.ok(dropped.switchAsk);
+    await dropped.answerSwitch('discard');
+    assert.deepEqual([dropped.editing.group, dropped.changed.size, dropped._switchAfterSave], ['k', 0, null]);
+    await say(dropped);
+    assert.deepEqual([dropped.editing.group, dropped.changed.size, dropped.sent.length], ['k', 0, 1]);
+    // «Сохранить»: a second save, of its own entry; the first answer does not end its wait.
+    const saved = left(true);
+    const done = saved.answerSwitch('save');
+    assert.deepEqual([saved.sent[1].group, saved.sent[1].values], ['h', {city: 'B'}]);
+    await say(saved);
+    assert.deepEqual([saved.editing.group, Object.fromEntries(saved.changed), saved._switchAfterSave?.group], ['h', {city: 'B'}, 'k']);
+    saved.waiting[1](applied({city: 'B'}, '3'));
+    await done;
+    assert.deepEqual([saved.editing.group, saved.changed.size, saved.sent.length], ['k', 0, 2]);
+  });
+}
+
+test('«Сохранить» of the question waits for a save, the edit is cancelled: the next edit is not saved unasked, its wish stays', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  type(one, 'note', 'later');
+  one.editGroup('s', 'h');
+  one.answerSwitch('save');
+  one.cancelEdit();
+  one.editGroup('s', 'h');
+  type(one, 'city', 'B');
+  one.waiting[0](applied({name: 'A'}));
+  await tick();
+  assert.deepEqual([one.sent.length, one.editing.group, Object.fromEntries(one.changed)], [1, 'h', {city: 'B'}]);
+});
+
+test('a confirmed save is cancelled: its answer does not take the wish of the next edit', async () => {
+  const one = card();
+  type(one, 'name', 'A');
+  one.saveGroup();
+  one.waiting[0](CONFIRM);
+  await tick();
+  const confirmed = one.confirmSave();
+  one.cancelEdit();
+  one.editGroup('s', 'h');
+  type(one, 'city', 'B');
+  one.editGroup('far', 'k');
+  const done = one.answerSwitch('save');
+  one.waiting[1](applied({name: 'A'}));
+  await confirmed;
+  assert.deepEqual([one.editing.group, one._switchAfterSave?.group], ['h', 'k']);
+  one.waiting[2](applied({city: 'B'}, '3'));
+  await done;
+  assert.equal(one.editing.group, 'k');
+});
+
+test('arranging asked for after Cancel is about the edit that is open', async () => {
+  const one = card();
+  one.hostPort.capabilities = ['view-settings'];
+  one.view = {editable: ['personal'], layers: {}};
+  type(one, 'name', 'A');
+  one.saveGroup();
+  one.cancelEdit();
+  one.editGroup('s', 'h');
+  type(one, 'city', 'B');
+  one.startConfiguringView();
+  await one.answerSwitch('discard');
+  assert.deepEqual([one.configuring, one.changed.size, one.sent.length], [true, 0, 1]);
+});
+
 const arranged = (one, mode) => {
   one.hostPort.capabilities = ['view-settings'];
   one.view = {editable: ['personal'], layers: {}};

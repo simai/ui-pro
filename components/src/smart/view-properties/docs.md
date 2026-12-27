@@ -351,6 +351,8 @@ other group. Esc stays. With nothing unsaved the other group opens at once.
 Pressed while the save of the edited group is on its way, it opens once that save
 applies (since 1.42.3); a save not made keeps the edit, and Cancel does not wait.
 Typing on, instead of confirming what the host asked, forgets the other group.
+After Cancel that save goes on, but the next edit has nothing to do with it: its
+questions and entries are its own (since 1.42.4).
 `answerSwitch("save" | "discard" | "cancel")` answers from code.
 
 Arranging the card over unsaved entries («⋯», or `startConfiguringView()`, which

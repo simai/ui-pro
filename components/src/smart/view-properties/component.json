@@ -2,7 +2,7 @@
   "$comment": "sf-property-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/property-view; every x-todo decided in x-decisions.",
   "id": "smart.view-properties",
   "tag": "sf-view-properties",
-  "version": "1.42.3",
+  "version": "1.42.4",
   "kind": "leaf",
   "family": "record",
   "implements": [
@@ -1897,6 +1897,14 @@
           "changes": [
             "version 1.42.3 (2026-12-27): a patch, the entry of a save not made is not lost. «Изменить» of another group while the edited one's save is on its way waits for the answer, as arranging does since 1.42.2: the group opens once the save applies, and a refusal, a conflict or no answer keeps the edit with its entries; before, the group opened at once and the entry was gone. «Отмена» of the question drops only what was entered after that save, and waits too. Cancel of the edit is the way out of a save the host does not answer. The View set's rule (its sf-view-properties waits before another group)",
             "A group or the arranging asked for over a question the host put (confirm_required) is forgotten when the person types on, or asks for another, instead of confirming; it opened after a later confirmed save"
+          ]
+        },
+        {
+          "from": "1.42.3",
+          "to": "1.42.4",
+          "changes": [
+            "version 1.42.4 (2026-12-27): a patch, after Cancel the save on its way belongs to no edit. «Изменить» of another group and «Отмена» of its question put the entries of that save into the group being edited, and the next Save sent them for it; the group asked for did not open. Now the question is asked over the entries of the edit that is open, and they alone are dropped or saved. The View set does so already (its _releaseSave)",
+            "The answer to a save left by Cancel does not take away what was asked for over the next edit's save, nor saves the entries of that edit unasked"
           ]
         }
       ]

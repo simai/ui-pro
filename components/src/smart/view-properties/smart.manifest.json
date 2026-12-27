@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.3",
+  "version": "1.42.4",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1777,6 +1777,14 @@
           "version 1.42.3 (2026-12-27): a patch, the entry of a save not made is not lost. «Изменить» of another group while the edited one's save is on its way waits for the answer, as arranging does since 1.42.2: the group opens once the save applies, and a refusal, a conflict or no answer keeps the edit with its entries; before, the group opened at once and the entry was gone. «Отмена» of the question drops only what was entered after that save, and waits too. Cancel of the edit is the way out of a save the host does not answer. The View set's rule (its sf-view-properties waits before another group)",
           "A group or the arranging asked for over a question the host put (confirm_required) is forgotten when the person types on, or asks for another, instead of confirming; it opened after a later confirmed save"
         ]
+      },
+      {
+        "from": "1.42.3",
+        "to": "1.42.4",
+        "changes": [
+          "version 1.42.4 (2026-12-27): a patch, after Cancel the save on its way belongs to no edit. «Изменить» of another group and «Отмена» of its question put the entries of that save into the group being edited, and the next Save sent them for it; the group asked for did not open. Now the question is asked over the entries of the edit that is open, and they alone are dropped or saved. The View set does so already (its _releaseSave)",
+          "The answer to a save left by Cancel does not take away what was asked for over the next edit's save, nor saves the entries of that edit unasked"
+        ]
       }
     ]
   },
@@ -1786,7 +1794,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "ce94ff08b807de76c8fed7f63471f5c1540480b89728e12b19e114cfe05e93b6"
+        "sha256": "c1486535a953707ccd5be41bba2b32dc2bdd8f162e4e130731420b052eeaf115"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1850,7 +1858,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "7f45119f5d0da4b714754738fdae62cde32a0423e455b605b1c2d9fdf7b37570"
+        "sha256": "a8a2589c8544327172afc20be67bfc1bd4b75b8d094d539a0c86f99f1ef9055d"
       }
     ],
     "generated_runtime": []
