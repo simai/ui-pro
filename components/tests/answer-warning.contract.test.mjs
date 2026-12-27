@@ -85,7 +85,11 @@ test('the lists above hold every intent the two components raise', () => {
     const raised = [...read(`${folder}/index.js`).matchAll(/"((?:record|view|list|node|bulk|settings|group|field|tree|query|filter)\.[a-z_]+)"/gu)].map((one) => one[1]);
     const unknown = [...new Set(raised)].filter((intent) => !writes.includes(intent) && !READS.includes(intent) && intent !== 'record.edit');
     assert.deepEqual(unknown, [], folder);
-    assert.equal(read(`${folder}/index.js`).match(/hostPort\.raise\(/gu).length, 1, `${folder}: one way to the host`);
+    // sf-view 1.48.3 has one more call, named here: the read before a save of
+    // the columns, of which nothing is said (query.change is in READS).
+    const calls = [...read(`${folder}/index.js`).matchAll(/hostPort\.raise\([^\n]*/gu)].map((one) => one[0]);
+    const late = calls.filter((call) => /^hostPort\.raise\("query\.change", .*reason: "settings-late"/u.test(call));
+    assert.deepEqual([calls.length - late.length, late.length], [1, folder === 'view' ? 1 : 0], `${folder}: one way to the host`);
   }
 });
 
