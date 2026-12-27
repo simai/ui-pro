@@ -82,6 +82,37 @@ test('a create pressed again after an edit is held: one record is made', async (
   assert.deepEqual(Object.fromEntries(one.changed), {name: 'AB'});
 });
 
+// Desk N3, 2026-12-27: the id the card gives itself after a create counted as the person leaving.
+test('arranging asked for while a create is on its way: «Сохранить» saves what came after it, and it opens', async () => {
+  for (const read of [false, true]) for (const [press, second] of [['save', 'applied'], ['save', 'refused'], ['discard', null]]) {
+    const what = `${press} ${second} ${read}`;
+    const one = card('create');
+    one.hostPort.capabilities = ['view-settings'];
+    one.view = {editable: ['personal'], layers: {}};
+    const {raise} = one.hostPort;
+    one.hostPort.raise = (intent, payload) => (intent === 'record.load' ? Promise.resolve({answer: 'applied', record: {...record({name: 'A'}), view: one.view}}) : raise(intent, payload));
+    type(one, 'name', 'A');
+    save(one);
+    type(one, 'note', 'later');
+    one.startConfiguringView();
+    assert.ok(one.switchAsk, what);
+    one.answerSwitch(press);
+    // The answer with the record, or with its id alone: then it is read.
+    one.waiting[0].answer(read ? {answer: 'applied', record_id: 'r9', revision: '2'} : applied({name: 'A'}));
+    await tick();
+    await tick();
+    if (second) {
+      assert.deepEqual(one.sent.slice(1).map(({intent, values}) => [intent, values]), [['record.save', {note: 'later'}]], what);
+      assert.equal(Boolean(one.configuring), false, what);
+      one.waiting[1].answer(second === 'applied' ? applied({name: 'A', note: 'later'}) : {answer: 'refused', message: 'Taken'});
+      await tick();
+      await tick();
+    }
+    assert.deepEqual([Boolean(one.configuring), Object.fromEntries(one.changed), one.sent.length, one._saving, one._sentEntries],
+      second === 'refused' ? [false, {note: 'later'}, 2, null, null] : [true, {}, second ? 2 : 1, null, null], what);
+  }
+});
+
 test('the answer to one group\'s save leaves the entries of the group opened after its Cancel', async () => {
   for (const [answer, words] of [[applied({name: 'A'}), null], [{answer: 'refused', errors: {name: 'Taken'}}, 'Taken'], [{answer: 'conflict', message: 'Moved'}, 'Moved']]) {
     const one = card('auto');

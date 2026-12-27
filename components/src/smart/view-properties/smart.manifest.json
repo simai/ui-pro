@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.4",
+  "version": "1.42.5",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1785,6 +1785,13 @@
           "version 1.42.4 (2026-12-27): a patch, after Cancel the save on its way belongs to no edit. «Изменить» of another group and «Отмена» of its question put the entries of that save into the group being edited, and the next Save sent them for it; the group asked for did not open. Now the question is asked over the entries of the edit that is open, and they alone are dropped or saved. The View set does so already (its _releaseSave)",
           "The answer to a save left by Cancel does not take away what was asked for over the next edit's save, nor saves the entries of that edit unasked"
         ]
+      },
+      {
+        "from": "1.42.4",
+        "to": "1.42.5",
+        "changes": [
+          "version 1.42.5 (2026-12-27): a patch, «Сохранить» of the question asked while a create is on its way saves what was entered after it, and what was asked for opens. Since 1.42.4 nothing was sent and nothing was said: the id the card gives itself after the create counted as another record"
+        ]
       }
     ]
   },
@@ -1794,7 +1801,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "c1486535a953707ccd5be41bba2b32dc2bdd8f162e4e130731420b052eeaf115"
+        "sha256": "5ef3837a277c4844325f92eb5c78f686857d802f079498d4ee01c09a75ab585d"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",

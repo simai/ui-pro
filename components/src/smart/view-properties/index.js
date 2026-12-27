@@ -3302,11 +3302,15 @@ class SfPropertyView extends PropertyViewElement {
                     // What was entered while the create was on its way is an
                     // unsaved edit of the new record, with every field open.
                     const asked = this._switchAfterSave;
+                    const {_saving, _sentEntries, _releases} = this;
                     this.setAttribute("mode", left.size ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
                     this._keepEntries(left);
                     // What was asked for over the new record's entries still opens.
                     this._switchAfterSave = asked;
+                    // The id is the card's own doing: nobody left this save, and
+                    // the question that waits for it is still about it.
+                    Object.assign(this, {_saving, _sentEntries, _releases});
                     if (answer.record) {
                         this.record = answer.record;
                         this._takeSections(answer.record);
