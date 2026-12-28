@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.16",
+  "version": "1.45.17",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -2501,6 +2501,13 @@
           "changes": [
             "version 1.45.16 (2026-12-28): a patch. «Сбросить» in «Фильтр» resets the filter and leaves the person's columns alone. Before this version it wiped them: which columns were hidden, their order, widths and pins, in the browser and, where the host keeps them, on the host. It unticks the fields, or ticks those of the open saved view, and «Применить» takes the conditions off, as in the list with head=\"list\"; on the tab of the saved views it drops what was not applied. In the window of one field it takes the condition off and closes. A field unticked in «Фильтр» takes its condition along; the condition went on without a field to show it. Another saved view chosen in the same window opens with all its own fields and conditions, and a field the window does not list keeps its condition. After «Сбросить фильтры» in an empty list, or «Очистить» at the fields, a filter set from the window works, and no saved view is taken for the open one; it was lost until a view was chosen or the page loaded anew.",
             "index.js: resetFilterDraft and resetFilterValue at the two buttons in place of requestColumnSettingsReset; that method stays for a page that calls it. getMergedFilterDraftData drops the value of a field switched off in the open view, selectTempFilterTemplate leaves the draft's fields and conditions behind for another view, filterWindowFields lists the window's fields, «Применить» of the filter window says filter-change where a condition went. filter.unnamed holds the conditions while no saved view is chosen. Contract tests table-filter-reset and view-filter-reset, browser probe table-filter-reset. Ported from the View set (its sf-view-table 1.46.15)"
+          ]
+        },
+        {
+          "from": "1.45.16",
+          "to": "1.45.17",
+          "changes": [
+            "version 1.45.17 (2026-12-28): a patch. When sf-view gives the table another list, the row menu, the windows of the filter and the columns and the menu of a filter template close, a choice of theirs that comes late is dropped, and a row held is let go. As the View set does since its sf-view-table 1.46.16 and 1.46.17"
           ]
         }
       ]

@@ -4626,6 +4626,21 @@ class SfTable extends TableElement {
         }));
     }
 
+    // The list becomes another one (sf-view): the menus, the windows and the marks
+    // were of its records, and nothing of them is asked of the new one.
+    _leaveList() {
+        this._listTurns = (this._listTurns ?? 0) + 1;
+        if (this._templateMenu) globalThis.document?.querySelector?.("[data-sf-menu-shared]")?.close?.({reason: "api", restoreFocus: false});
+        this._rowMenu?.close?.({restoreFocus: false});
+        this._rowMenuContext = null;
+        this._pendingCells?.clear();
+        this.tempSettings = null;
+        if (this.state?.contextMenu?.open) this.closeContextMenu(false);
+        // A row taken and not yet dropped goes nowhere.
+        this._reorderDrag = null;
+        this.clearSelection();
+    }
+
     clearCellPending(id, key) {
         if (this._pendingCells?.delete(`${id}\u0000${key}`)) this.requestComponentUpdate("cell-pending");
     }
@@ -5451,6 +5466,8 @@ class SfTable extends TableElement {
         const temp = this.getFilterTemplateByKey(template.key, this.tempSettings?.filter || null);
         const isDeleted = (temp || template).deleted;
         const isDefaultTemplate = (temp || template).default === true;
+        const turn = this._listTurns;
+        this._templateMenu = true;
         const choice = await menuOpen({
             anchor,
             label: this.getContextMenuLabel({type: 'filter-template-actions', template}),
@@ -5463,6 +5480,8 @@ class SfTable extends TableElement {
                     icon: isDeleted ? 'restore_from_trash' : 'delete', danger: !isDeleted},
             ],
         });
+        this._templateMenu = false;
+        if (turn !== this._listTurns) return null;
         const id = choice?.id;
         if (id === 'rename') {
             this.set((prevState) => ({filter: {...(prevState.filter || {}), rename: template.key}}));
@@ -7337,7 +7356,9 @@ class SfTable extends TableElement {
             : {id: action.id, text: action.name, icon: iconOf(action), danger: action.danger === true}));
         // The standard menu is a lazy relation of the table: fetched after the
         // page is ready, and asked for here if a press comes first.
+        const turn = this._listTurns;
         await globalThis.SF?.Loader?.ensure?.(["sf-menu-context"]);
+        if (turn !== this._listTurns) return null;
         const menu = this.rowMenu();
         menu.setAttribute("aria-label", this.getContextMenuLabel({row, menu: "row-settings"}));
         menu.entries = entries;

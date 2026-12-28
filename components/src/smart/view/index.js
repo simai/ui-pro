@@ -108,6 +108,9 @@ function projectColumn(column) {
     return projected;
 }
 
+// What a press on a row asks the host to do: never sent for the rows of a list left.
+const OF_THE_ROWS = new Set(["record.mutate", "record.set", "record.reorder", "node.targets", "node.move", "bulk.apply_selected", "bulk.apply_under_filter"]);
+
 const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0"];
 
 // Creating a record and saving personal column settings became capabilities in
@@ -960,6 +963,7 @@ class SfDataView extends DataViewElement {
     // the empty one. View 1.27.0, sf-view 1.51.1 (this copy keeps no history
     // entry, so there is none to read over it).
     _askPortAgain() {
+        this._leaveList();
         this.epoch += 1;
         this.hostPort = null;
         // The columns, their revision and a save still waiting are the old
@@ -1131,12 +1135,42 @@ class SfDataView extends DataViewElement {
         this._renderProjection();
     }
 
+    // What names the list: the host's collection, and the owner, record and group
+    // a list inside a card was asked for. Empty where the page names none.
+    _listName() {
+        const parts = [this.getAttribute("collection"), this.portOwner, this.portRecord, this.portGroup].map((one) => one || "");
+        return parts[0] || parts[3] ? JSON.stringify(parts) : "";
+    }
+
+    // The list under the view becomes another one: its records may have the same
+    // numbers. What was marked and what stands open was meant for the records
+    // before, so it goes, and nothing of it is sent. Until the new list answers,
+    // the rows on screen are still the old ones (OF_THE_ROWS in _raise).
+    _leaveList() {
+        if (!this.hostPort) return;
+        for (const close of [...this._listWindows ?? []]) close();
+        this.table?._leaveList?.();
+        this.clearSelection();
+        if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
+        this._rowsLeft = this.records.length > 0;
+    }
+
     setHostPort(host) {
         if (!host || typeof host.raise !== "function" || !SUPPORTED_PORT_VERSIONS.includes(host.version)) {
             throw new TypeError(
                 `sf-view requires a declared dataview host port: ${SUPPORTED_PORT_VERSIONS.join(", ")}`,
             );
         }
+        // Another list is told by its name, not by the host object: a host may give
+        // a new one for the same list. A list without a name is known by nothing
+        // else, so there another object is another list: a mark lost can be set
+        // again, a record of another list deleted cannot be brought back.
+        const name = this._listName();
+        if (this.hostPort && (name ? name !== this._namedList : this.hostPort !== host || this._namedList)) {
+            this._leaveList();
+            this.epoch += 1;
+        }
+        this._namedList = name;
         this.hostPort = host;
         this._applyForAll();
         if (this.isConnected) this.refresh("host-connected");
@@ -1277,6 +1311,12 @@ class SfDataView extends DataViewElement {
             this._showAnswer(intent, answer);
             return answer;
         }
+        // Asked of the rows of the list before, while the new one is on its way.
+        if (this._rowsLeft && OF_THE_ROWS.has(intent)) {
+            const answer = {answer: "unavailable", reason: "list-loading"};
+            this._showAnswer(intent, answer);
+            return answer;
+        }
         // The tree's intents are announced as the one event the port names
         // for them, so a page can watch them without standing in the way.
         if (TREE_INTENTS.has(intent)) {
@@ -1300,6 +1340,11 @@ class SfDataView extends DataViewElement {
             }
             if (query && answer.sequence != null && answer.sequence !== sequence) return null;
             if (query) this.pending = null;
+            // Marked on the old rows while the new list was on its way.
+            if (query && this._rowsLeft && answer.answer === "applied") {
+                this._rowsLeft = false;
+                this.clearSelection();
+            }
             // Refused for access: «no access», without the toolbar. Refused for
             // the query: the query stays on screen to be corrected (isAccessRefusal).
             if (query) this._queryRefused = answer.answer === "refused" && isAccessRefusal(answer.reason);
@@ -1317,6 +1362,7 @@ class SfDataView extends DataViewElement {
             if (!query && answer.answer === "refused" && answer.reason === "confirm_required"
                 && answer.data?.confirm?.digest && !payload?.confirm) {
                 await this._ensureElements(["sf-button"]);
+                if (epoch !== this.epoch) return null;
                 const confirmed = await this._dialog({
                     title: pageText(DATA_VIEW_TEXT, "confirmTitle", this),
                     text: String(answer.data.confirm.summary ?? ""),
@@ -1867,11 +1913,13 @@ class SfDataView extends DataViewElement {
     // this element's language and theme. Resolves with what was chosen, true
     // for a plain confirmation, or null.
     async _dialog({title, text = "", apply, options = null, reorder = false}) {
+        const epoch = this.epoch;
         await this._ensureElements(["sf-modal", "sf-button", ...(options ? ["sf-radio"] : [])]);
         if (!globalThis.customElements?.get("sf-modal")) {
             this.notify(pageText(DATA_VIEW_TEXT, "noticeUnavailable", this));
             return null;
         }
+        if (epoch !== this.epoch) return null;
         const modal = document.createElement("sf-modal");
         modal.slot = "dialog";
         modal.className = "sf-data-view-dialog";
@@ -1956,9 +2004,12 @@ class SfDataView extends DataViewElement {
         // accepted through confirm(), else closed by Escape, the scrim, the
         // close button or «Отмена».
         const scope = new AbortController();
+        const leave = () => modal.close({reason: "cancelled"});
+        (this._listWindows ??= new Set()).add(leave);
         const answer = await modal.open({}, {signal: scope.signal});
+        this._listWindows.delete(leave);
         modal.remove();
-        return answer?.outcome === "applied" && answer.value?.accepted === true ? chosen : null;
+        return epoch === this.epoch && answer?.outcome === "applied" && answer.value?.accepted === true ? chosen : null;
     }
 
     _renderTreeRows() {
@@ -2011,10 +2062,11 @@ class SfDataView extends DataViewElement {
             }
         }
         const first = previous.find((record) => ids.map(String).includes(String(record.id)));
+        const epoch = this.epoch;
         const answer = await this._raise("record.reorder", {
             record_ids: [...ids], before, revision: first?._revision ?? first?.revision ?? null,
         });
-        if (answer?.answer !== "applied") {
+        if (answer?.answer !== "applied" && epoch === this.epoch) {
             this.records = previous;
             this._renderProjection();
         }

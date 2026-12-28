@@ -2,7 +2,7 @@
   "$comment": "sf-data-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/data-view; every x-todo decided in x-decisions.",
   "id": "smart.view",
   "tag": "sf-view",
-  "version": "1.49.0",
+  "version": "1.49.1",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -1588,6 +1588,14 @@
           "changes": [
             "version 1.49.0 (2026-12-28): a minor, wrong records. «Для всех (N)» under a search went to the host with the filters alone, and after its conflict acted on records the search hides. It is now offered and sent under a search only to a host that declares simai.dataview-port 1.20.0 (a draft of ui-view contracts/ports, registered nowhere), with search in bulk.apply_under_filter. A host of an earlier edition is offered it without a search, as before; under one it is not offered, and a call is answered unavailable, search-not-read, with nothing sent",
             "The number of another query is counted again before it is confirmed, and a conflict of a query left does not put its number here. As the View set does since its sf-view 1.57.0"
+          ]
+        },
+        {
+          "from": "1.49.0",
+          "to": "1.49.1",
+          "changes": [
+            "version 1.49.1 (2026-12-28): a patch, wrong records. When the list under the view becomes another one (another port-owner, port-record, port-group or collection, or for a list that names none of them another host object), its records may have the same numbers. The marks go, the confirm and the move windows close, nothing asked of the old rows is sent to the new host, and until it answers an action on a row left on screen is answered unavailable, list-loading. The same list read anew, or given a new host object under the same name, keeps its marks and windows",
+            "A page that gives a new host object for the same list names the list with collection or port-group, or its marks go with the old object. As the View set does since its sf-view 1.57.1 to 1.57.3"
           ]
         }
       ]

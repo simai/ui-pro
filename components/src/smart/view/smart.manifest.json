@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.0",
+  "version": "1.49.1",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1725,6 +1725,14 @@
           "version 1.49.0 (2026-12-28): a minor, wrong records. «Для всех (N)» under a search went to the host with the filters alone, and after its conflict acted on records the search hides. It is now offered and sent under a search only to a host that declares simai.dataview-port 1.20.0 (a draft of ui-view contracts/ports, registered nowhere), with search in bulk.apply_under_filter. A host of an earlier edition is offered it without a search, as before; under one it is not offered, and a call is answered unavailable, search-not-read, with nothing sent",
           "The number of another query is counted again before it is confirmed, and a conflict of a query left does not put its number here. As the View set does since its sf-view 1.57.0"
         ]
+      },
+      {
+        "from": "1.49.0",
+        "to": "1.49.1",
+        "changes": [
+          "version 1.49.1 (2026-12-28): a patch, wrong records. When the list under the view becomes another one (another port-owner, port-record, port-group or collection, or for a list that names none of them another host object), its records may have the same numbers. The marks go, the confirm and the move windows close, nothing asked of the old rows is sent to the new host, and until it answers an action on a row left on screen is answered unavailable, list-loading. The same list read anew, or given a new host object under the same name, keeps its marks and windows",
+          "A page that gives a new host object for the same list names the list with collection or port-group, or its marks go with the old object. As the View set does since its sf-view 1.57.1 to 1.57.3"
+        ]
       }
     ]
   },
@@ -1734,7 +1742,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "0c9b66be9f8012087bf69cb305c0fd36164925e988ceae4c69348ca0e3946969"
+        "sha256": "ca7704a129a1ba385a71d7719b536896f441aac9fef89347e6159b9fab068c8a"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1742,7 +1750,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "f942d7f637a5bb6292b25a6d71daf115423186a2d30863467a754dffab07edb1"
+        "sha256": "4a200881c8554a7d3a86df156b087c574483902519558d33c7241ff5cc7944d5"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",
