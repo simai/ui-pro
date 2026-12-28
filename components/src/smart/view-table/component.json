@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.21",
+  "version": "1.45.22",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -2536,6 +2536,13 @@
           "to": "1.45.21",
           "changes": [
             "version 1.45.21 (2026-12-29): a patch. The least width of the table counts a column at the width it is drawn at: the person's, else the declared one (px, rem, em), else its content's within the cap. A column made narrower than its content kept the table as wide as before: the list scrolled sideways for nothing, and the columns shared the surplus. A wider one took its room from the column of the spare room. As the View set does since its sf-view-table 1.46.20, without its fitting of the columns to the room"
+          ]
+        },
+        {
+          "from": "1.45.21",
+          "to": "1.45.22",
+          "changes": [
+            "version 1.45.22 (2026-12-29): a patch. What is typed for one list does not reach the next. A condition typed in the filter window as the list changed came back with the last change its field says while it is taken off the page, and stood in the filter of the next list; after Esc or a press outside it stood there in the same list. A search typed in the last half second was sent to the next list. Both stay with the list they were typed for"
           ]
         }
       ]

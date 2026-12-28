@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.21",
+  "version": "1.45.22",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2889,6 +2889,13 @@
         "changes": [
           "version 1.45.21 (2026-12-29): a patch. The least width of the table counts a column at the width it is drawn at: the person's, else the declared one (px, rem, em), else its content's within the cap. A column made narrower than its content kept the table as wide as before: the list scrolled sideways for nothing, and the columns shared the surplus. A wider one took its room from the column of the spare room. As the View set does since its sf-view-table 1.46.20, without its fitting of the columns to the room"
         ]
+      },
+      {
+        "from": "1.45.21",
+        "to": "1.45.22",
+        "changes": [
+          "version 1.45.22 (2026-12-29): a patch. What is typed for one list does not reach the next. A condition typed in the filter window as the list changed came back with the last change its field says while it is taken off the page, and stood in the filter of the next list; after Esc or a press outside it stood there in the same list. A search typed in the last half second was sent to the next list. Both stay with the list they were typed for"
+        ]
       }
     ]
   },
@@ -2898,7 +2905,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "17846118cc7f8866929267e60eab6467f78a14824f93d58254e7e250a58e1322"
+        "sha256": "9ef8e77d4e6937b932b663d81e99ee06a8b0a036d1ad01bcc9c2cd699cd019aa"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

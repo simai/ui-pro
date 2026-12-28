@@ -4651,6 +4651,15 @@ class SfTable extends TableElement {
         this._pendingCells?.clear();
         this.tempSettings = null;
         if (this.state?.contextMenu?.open) this.closeContextMenu(false);
+        // A search typed and not sent yet was for the list left; at the turn only:
+        // what is typed while the new one is on its way is for it.
+        if (this._searchPendingProps && left?.() === true) {
+            this.clearSearchDebounce();
+            this._searchPendingProps = null;
+            this._searchHoldKey = '';
+            const box = this.querySelector('sf-input[name="sf_table_search"]');
+            if (box) box.value = this.state.search?.value ?? '';
+        }
         // A row taken and not yet dropped goes nowhere.
         this._reorderDrag = null;
         this.clearSelection();
@@ -7883,7 +7892,12 @@ class SfTable extends TableElement {
             }
         });
         this.stopContextMenuPositions();
+        // A field typed in and still focused says its last change as it is taken
+        // off the page (Chrome). Its window is over: a draft dropped before that
+        // stays dropped, or the condition stood in the filter of the next list.
+        const draft = this.tempSettings;
         render(null, this.getPortalContainer());
+        this.tempSettings = draft;
         this.hidePortal();
         this._filterSheet = null;
         if (this.refs.contextMenu) {
