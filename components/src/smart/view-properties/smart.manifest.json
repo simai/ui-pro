@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.12",
+  "version": "1.42.13",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1844,6 +1844,13 @@
         "changes": [
           "version 1.42.12 (2026-12-28): a patch, a field writes for the record and the edit it was drawn for, whenever its value comes: a field gives its value once more as it leaves the page, and with the card on another record by then the value stood there as an unsaved entry, or a file was uploaded for it. The next record draws controls of its own, and what was half typed in a money, rows or requisites field goes with its record. A view chosen in «⋯», or the arranging, over entries with no edit opens; with the edited group not on screen (a view without it, the phone's list of sections) the question is drawn: that section's screen comes back, or the foot asks. A question over an entry taken back while the save is on its way opens what was asked for once the save applies"
         ]
+      },
+      {
+        "from": "1.42.12",
+        "to": "1.42.13",
+        "changes": [
+          "version 1.42.13 (2026-12-28): a patch, a card that is not in a panel draws «⋯» for several views alone, as in a panel: the row it stands in was drawn only for the page's actions, its menu or another entry, so the views could not be chosen. One view brings no menu, as before"
+        ]
       }
     ]
   },
@@ -1857,7 +1864,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "99fc5395e37f2eb6cef892f89b2f1924b2b1a1d03e91bba2814d656613965ae1"
+        "sha256": "658154039d022ff640de50fda70595e057d00b6e6488e77a203f7ae8761ba8d8"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",

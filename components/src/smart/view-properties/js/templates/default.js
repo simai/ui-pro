@@ -1141,13 +1141,16 @@ function renderUnplaced(context) {
 // and whether the rare entries are shown. It is a menu because there is more than
 // one of them; pressing «⋯» used to run the first item straight away, so the
 // second never had anywhere to be.
-function renderMenuControl(context) {
-    const items = context.panelMenuItems;
-    const host = context.hasHostSlot('menu') ? context.hostSlot('menu') : null;
+function menuDrawn(context) {
     // The views are chosen from this menu too, so more than one of them is a
     // reason for it to stand even with nothing else in it.
     const views = !context.configuring && (context.viewProfiles?.length ?? 0) > 1;
-    if (!items.length && !host && !views) return nothing;
+    return context.panelMenuItems.length > 0 || context.hasHostSlot('menu') || views;
+}
+
+function renderMenuControl(context) {
+    if (!menuDrawn(context)) return nothing;
+    const host = context.hasHostSlot('menu') ? context.hostSlot('menu') : null;
 
     // Always the menu, never the one item drawn in its place. The place is the
     // panel's own: what belongs in it depends on the task, and a consumer that
@@ -1599,7 +1602,7 @@ function renderBody(context, railOutside = false, withActions = true) {
         <div class="sf-property-view-status" role="status" aria-live="polite" ?hidden=${!context.message}>
             ${context.message}
         </div>
-        ${!context.panel && (context.hasHostSlot('actions') || context.hasHostSlot('menu') || context.panelMenuItems.length)
+        ${!context.panel && (context.hasHostSlot('actions') || menuDrawn(context))
                 ? html`
                     <div class="sf-property-view-host-actions flex flex-wrap items-cross-center justify-end gap-1">
                         ${context.hasHostSlot('actions') ? context.hostSlot('actions') : nothing}
