@@ -38,7 +38,7 @@ function card(mode) {
   if (mode === 'auto') one.editGroup('s', 'g');
   return one;
 }
-const turnTo = (one, id) => { one.setAttribute('record-id', id); one.record = record(id); one.sections = record(id).sections; one.view = record(id).view; one._setState('ready'); };
+const turnTo = (one, id) => { one.setAttribute('record-id', id); one.record = record(id); one.sections = record(id).sections; one.view = record(id).view; one._openEntries(); one._setState('ready'); };
 const done = () => ({answer: 'applied', record_id: 'r1', revision: '2', record: {...record(), revision: '2'}});
 const viewed = () => ({answer: 'applied', record: record('r1', 'b')});
 const closing = (one) => one.events.filter(([name]) => name === 'close').at(-1)?.[1];

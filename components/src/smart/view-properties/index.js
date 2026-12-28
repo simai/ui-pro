@@ -55,6 +55,8 @@ const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1
 // open at once, one save. create: an empty object of the collection, every
 // field open, one create.
 const MODES = ["view", "auto", "edit", "create"];
+// What a card asks of its host while another record is on its way.
+const READS = new Set(["record.load", "group.load", "view.profile", "field.options"]);
 
 // The most candidates a picker asks for at once, from a host on port 1.14.0 or
 // later (an earlier port's field.options payload is closed and would refuse
@@ -348,6 +350,9 @@ class SfPropertyView extends PropertyViewElement {
         // another record-id and the record it names.
         this._entries = {};
         this._entriesOpen = true;
+        // How many times another record was asked for: what was begun for one
+        // (a delete, its question) is not finished over the next.
+        this._recordTurn = 0;
         this.errors = new Map();
         // What is wrong with an entry a field control reports it cannot write
         // yet (inputErrors). The view's own, so a host's refusal does not
@@ -451,6 +456,12 @@ class SfPropertyView extends PropertyViewElement {
         return this.getAttribute("collection") || "";
     }
 
+    // Another record is asked for and the one before is still drawn: it is read,
+    // and nothing of it is written, for the card names the other already.
+    get recordOnItsWay() {
+        return !this._entriesOpen && Boolean(this.record);
+    }
+
     get showRare() {
         return this.getBooleanAttr("show-rare", false);
     }
@@ -544,7 +555,7 @@ class SfPropertyView extends PropertyViewElement {
     // digest and the reason. A record that requires a reason asks in the
     // same window before anything is sent.
     async deleteRecord() {
-        if (this.mode === "view" || this.mode === "create" || !this.recordActions.includes("record.delete")) return false;
+        if (this.recordOnItsWay || this.mode === "view" || this.mode === "create" || !this.recordActions.includes("record.delete")) return false;
         if (this.reasonRequired) return this._askDelete({summary: "", digest: null, reason: null});
         const answer = await this._raiseDelete({});
         if (!answer) return false;
@@ -556,21 +567,19 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     async _raiseDelete({reason = "", confirm = null}) {
+        if (this.recordOnItsWay) return null;
+        const turn = this._recordTurn;
+        const asked = {record_id: this.recordId || null, collection: this.collection || null, revision: this.record?.revision ?? null};
         const answer = await this._raise("record.delete", {
-            record_id: this.recordId || null,
-            collection: this.collection || null,
-            revision: this.record?.revision ?? null,
+            ...asked,
             ...(reason ? {reason} : {}),
             ...(confirm ? {confirm} : {}),
         });
         // Vocabulary §5 delete; sf-property-view-delete-record follows once (aliases.json).
-        this.sfEmit("delete", {
-            record_id: this.recordId || null,
-            collection: this.collection || null,
-            revision: this.record?.revision ?? null,
-            answer: answer?.answer ?? null,
-        });
-        return answer;
+        this.sfEmit("delete", {...asked, answer: answer?.answer ?? null});
+        // Another record stands in the card by now: the answer is not its own,
+        // and a delete done closed the card on it.
+        return turn === this._recordTurn ? answer : null;
     }
 
     _deleteAnswered(answer) {
@@ -601,8 +610,12 @@ class SfPropertyView extends PropertyViewElement {
     // it and the card; a refusal for the reason keeps it with the host's
     // words under the field; a new confirmation is asked in the same window.
     async _askDelete({summary = "", digest = null, reason = null}) {
+        const turn = this._recordTurn;
         const registry = globalThis.customElements;
         await this._ensureTags(["sf-modal", "sf-confirm", "sf-input-textarea"]);
+        // Asked about the record before: with another one in the card there is
+        // no question, and one on screen closes (_dropEntries).
+        if (turn !== this._recordTurn) return false;
         if (!registry?.get?.("sf-modal") || !registry?.get?.("sf-confirm")) {
             this.message = this.viewDeniedText;
             this.requestComponentUpdate("delete-refused");
@@ -667,6 +680,7 @@ class SfPropertyView extends PropertyViewElement {
         drawField();
         modal.append(ask);
         document.body.append(modal);
+        this._deleteWindow = modal;
         const fieldError = (message) => {
             if (!input) return;
             input.setAttribute("error-message", message);
@@ -687,6 +701,12 @@ class SfPropertyView extends PropertyViewElement {
             ask.addEventListener("sf-confirm-answer", async (event) => {
                 if (event.target !== ask) return;
                 if (!event.detail?.accepted) return;
+                if (turn !== this._recordTurn) {
+                    event.preventDefault();
+                    modal.close?.();
+                    finish(false);
+                    return;
+                }
                 const text = reasonOf();
                 if (input && text.length > inputLimit) {
                     event.preventDefault();
@@ -735,7 +755,8 @@ class SfPropertyView extends PropertyViewElement {
                 finish(false);
                 this._deleteAnswered(answer);
             });
-            requestAnimationFrame(() => modal.open?.());
+            // Closed before it was ever open says nothing: it is not opened then.
+            requestAnimationFrame(() => (turn === this._recordTurn ? modal.open?.() : finish(false)));
         });
     }
 
@@ -1322,6 +1343,7 @@ class SfPropertyView extends PropertyViewElement {
     // that does nothing until an answer arrives reads as a control that is
     // broken, which is what it read as on the stand.
     toggleFavourite() {
+        if (this.recordOnItsWay) return false;
         const next = !this.favourite;
         this.toggleAttribute("favourite", next);
         this.requestComponentUpdate("favourite");
@@ -1395,6 +1417,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     openPanelMenu(anchor) {
+        if (this.recordOnItsWay) return null;
         const entries = [];
         const profiles = this.viewProfiles;
         // The view is chosen from the menu as the admin menu's profile is: a
@@ -1464,6 +1487,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     chooseMenuItem(id) {
+        if (this.recordOnItsWay) return false;
         if (id === "configure") return this.startConfiguringView();
         if (id === "reset") return this.resetView();
         if (id === "show-rare") return this.toggleShowRare();
@@ -1498,17 +1522,28 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     static get observedAttributes() {
-        return [...(super.observedAttributes ?? []), "record-id", "hidden", "open", "full", "section"];
+        return [...(super.observedAttributes ?? []), "record-id", "collection", "hidden", "open", "full", "section"];
     }
 
     attributeChangedCallback(name, previous, next) {
         super.attributeChangedCallback?.(name, previous, next);
-        if (previous === next || !this.isConnected) return;
+        if (previous === next) return;
+        // The same number in another collection is another record. Named for the
+        // first time, a collection the record did not say is the one it was read in.
+        const recordSays = String(this.record?.collection ?? "");
+        const was = previous || recordSays;
+        const turned = name === "record-id" || (name === "collection" && was !== "" && was !== (next || recordSays)
+            && Boolean(this.recordId || this.mode === "create"));
+        // Off the page nothing is read: the entries go when the card is put back.
+        if (!this.isConnected) {
+            if (turned && this.record) this._recordMoved = true;
+            return;
+        }
         // Without a port there is nothing to read: the view stays loading and
         // the port, when it comes, reads the record (setHostPort). Read here,
         // a record-id the page printed failed at once with «port not
         // connected» while the element upgraded, before it asked for a port.
-        if (name === "record-id" && this.hostPort) {
+        if (turned && this.hostPort) {
             this._dropEntries();
             this.load("record-id-changed");
         }
@@ -1555,6 +1590,15 @@ class SfPropertyView extends PropertyViewElement {
     // record-id). It stayed, and the next Save wrote it into the new record.
     _dropEntries() {
         this._entriesOpen = false;
+        this._recordTurn += 1;
+        // What stands over the card is about the record before, and so are the
+        // candidates its fields were offered and an arrangement being written.
+        this._standardMenu?.close?.({restoreFocus: false});
+        this._deleteWindow?.close?.();
+        this._deleteWindow = null;
+        this.optionPages = new Map();
+        this.optionSearches = new Map();
+        this.viewEpoch += 1;
         this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
@@ -1695,7 +1739,10 @@ class SfPropertyView extends PropertyViewElement {
         // A view placed before it is told its record (an assembly binds
         // record-id after it places the part) asks the host nothing yet: the
         // record-id it is given reads it (attributeChangedCallback).
-        if (this.hostPort && (this.recordId || this.mode === "create")) this.load("connected");
+        const moved = this._recordMoved;
+        this._recordMoved = false;
+        if (moved) this._dropEntries();
+        if (this.hostPort && (this.recordId || this.mode === "create")) this.load(moved ? "record-id-changed" : "connected");
         else if (!this.hostPort) this._requestHostPort();
     }
 
@@ -1873,6 +1920,7 @@ class SfPropertyView extends PropertyViewElement {
         return this.createTemplateContext({
             ...props,
             component: this,
+            recordOnItsWay: this.recordOnItsWay,
             hostPort: this.hostPort,
             viewHost: this.viewHost,
             size: this.size,
@@ -2081,6 +2129,9 @@ class SfPropertyView extends PropertyViewElement {
     // found it with four reference fields in one group; the probe had one, and one
     // is a number at which concurrency does not exist.
     async _raise(intent, payload, {stale = () => false} = {}) {
+        // The last word on what an act missed: until the record asked for is here
+        // the host is only read from.
+        if (this.recordOnItsWay && !READS.has(intent)) return null;
         if (!this.hostPort) {
             this._setState("error", pageText(PROPERTY_VIEW_TEXT, "statePortNotConnected", this));
             return {answer: "unavailable", reason: "port-not-connected"};
@@ -2129,13 +2180,17 @@ class SfPropertyView extends PropertyViewElement {
         this._setState("loading", pageText(PROPERTY_VIEW_TEXT, "stateLoading", this));
         this.loadFailure = null;
         const epoch = ++this.epoch;
-        const creating = this.mode === "create";
-        const byGroup = this.readsByGroup;
-        if (byGroup) {
-            this.groupEpoch += 1;
-            this.groupReads = new Map();
-            this.groupsReading = new Set();
+        this.groupEpoch += 1;
+        this.groupReads = new Map();
+        this.groupsReading = new Set();
+        // The page may write mode, collection and record-id one after another:
+        // one read, of what they are together.
+        if (reason === "record-id-changed") {
+            await null;
+            if (epoch !== this.epoch || !this.isConnected) return null;
         }
+        const byGroup = this.readsByGroup;
+        const creating = this.mode === "create";
         // With group-load the first read is a group: group null answers the
         // group the panel opens on, with the whole arrangement and every other
         // group's field count, and names the group it carries.
@@ -2267,7 +2322,7 @@ class SfPropertyView extends PropertyViewElement {
     // again when next shown, and a group the record no longer holds
     // (unknown-group) reads the arrangement again.
     _readShownGroups(reason = "started", {force = false} = {}) {
-        if (!this.readsByGroup || !this.record) return [];
+        if (!this.readsByGroup || !this.record || this.recordOnItsWay) return [];
         const current = this.revision;
         const reads = [];
         for (const {section, group} of this._shownGroups()) {
@@ -2355,7 +2410,7 @@ class SfPropertyView extends PropertyViewElement {
     async startFieldUpload(field, items) {
         const key = String(field.key ?? "");
         const chosen = Array.isArray(items) ? items : [];
-        if (!chosen.length) return null;
+        if (!chosen.length || this.recordOnItsWay) return null;
         // Recorded before anything is sent, because the component is the only
         // thing that knows what the person chose: sf-file-upload fills its own
         // list and every render writes this one over it.
@@ -2491,6 +2546,7 @@ class SfPropertyView extends PropertyViewElement {
     // following the href would be routing for the consumer, and opening a window
     // itself would be deciding whether a half-edited window may be covered.
     async openReference(field, value) {
+        if (this.recordOnItsWay) return null;
         if (!value || typeof value !== "object") return null;
         const answer = await this._raise("record.open", {
             record_id: this.recordId || null,
@@ -2615,7 +2671,8 @@ class SfPropertyView extends PropertyViewElement {
 
     openFullPage() {
         const address = this.address;
-        if (!address) return null;
+        // The address is the record's before, the number the next one's.
+        if (!address || this.recordOnItsWay) return null;
         // An intent, not a navigation: the component does not know whether the
         // consumer routes by href, by a client router or by replacing a region.
         // Vocabulary §5 open-full {id}; the address and record_id stay for the
@@ -2751,6 +2808,7 @@ class SfPropertyView extends PropertyViewElement {
     // write-only field (a password), and a save must carry nothing for it --
     // not an empty value that would clear what the host keeps.
     changeField(field, value) {
+        if (this.recordOnItsWay) return this;
         const key = String(field.key ?? "");
         // Back to what the record holds is no change. A control is drawn with
         // the change it made, so it compares a later entry with that and not
@@ -2803,7 +2861,7 @@ class SfPropertyView extends PropertyViewElement {
     // is the change itself (the set writes the text as shown) and is kept.
     reportFieldError(field, message) {
         const key = String(field?.key ?? "");
-        if (!key) return this;
+        if (!key || this.recordOnItsWay) return this;
         const before = this.inputErrors.get(key);
         if (message) {
             this.inputErrors.set(key, String(message));
@@ -2940,7 +2998,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     editGroup(section, group) {
-        if (!this.mayEdit) return this;
+        if (!this.mayEdit || this.recordOnItsWay) return this;
         // Another group's «Изменить» over unsaved entries: they were dropped
         // without a word. The edited group asks first, and the other one opens
         // on the answer (the View set's question, owner decisions C462, C464).
@@ -3312,8 +3370,9 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     _tracked(run) {
-        // A press while the save waits for a file sends nothing more.
-        if (this._filesWait) return Promise.resolve(null);
+        // A press while the save waits for a file sends nothing more, nor one over a
+        // record that is not the card's any more.
+        if (this._filesWait || this.recordOnItsWay) return Promise.resolve(null);
         const before = this._sentEntries;
         const saving = run();
         if (this._sentEntries !== before) {
@@ -3491,7 +3550,7 @@ class SfPropertyView extends PropertyViewElement {
                     // What was entered while the create was on its way is an
                     // unsaved edit of the new record, with every field open.
                     const asked = this._switchAfterSave;
-                    const {_saving, _sentEntries, _releases, uploads} = this;
+                    const {_saving, _sentEntries, _releases, uploads, optionPages, optionSearches, _recordMoved} = this;
                     this.setAttribute("mode", left.size || this._filesComing.length ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
                     this._keepEntries(left);
@@ -3499,7 +3558,7 @@ class SfPropertyView extends PropertyViewElement {
                     this._switchAfterSave = asked;
                     // The id is the card's own doing: nobody left this save, and
                     // the question that waits for it is still about it.
-                    Object.assign(this, {_saving, _sentEntries, _releases, uploads});
+                    Object.assign(this, {_saving, _sentEntries, _releases, uploads, optionPages, optionSearches, _recordMoved});
                     if (this.getAttribute("mode") === "edit") this._entriesOpen = true;
                     else this._openEntries();
                     if (answer.record) {
@@ -3633,6 +3692,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     setReason(value) {
+        if (this.recordOnItsWay) return this;
         this.reasonText = typeof value === "string" ? value : String(value ?? "");
         if (this.reasonError) {
             this.reasonError = "";
@@ -3903,6 +3963,7 @@ class SfPropertyView extends PropertyViewElement {
     // as before arranging, and a save on its way is waited for (since 1.42.7).
     // Arranged, the card has nothing unsaved but a file that came meanwhile.
     _chooseView(id) {
+        if (this.recordOnItsWay) return null;
         const view = String(id ?? "");
         if (view === this.viewProfile || !this.viewProfiles.some((profile) => profile.id === view)) return null;
         if (!this.configuring) {
@@ -3933,6 +3994,8 @@ class SfPropertyView extends PropertyViewElement {
                 ? pageText(PROPERTY_VIEW_TEXT, "stateLoadFailed", this) : this.viewDeniedText));
             return answer;
         }
+        // The view alone came, and the record is still on its way: it is read now.
+        if (this.recordOnItsWay && !answer.record) return this.load("requested");
         this.record = answer.record ?? this.record;
         this._openEntries();
         this._takeSections(answer.record);
@@ -4006,7 +4069,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     startConfiguringView() {
-        if (!this.canConfigureView) return false;
+        if (!this.canConfigureView || this.recordOnItsWay) return false;
         // Arranging draws no fields to type into, so what was typed was dropped
         // without a word: the card asks first, as for another group.
         if (!this.configuring && this._askOver({configure: true})) return false;

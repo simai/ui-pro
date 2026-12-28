@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
+import {cardClass} from './fixtures/class-harness.mjs';
+
+// One record's data written into another (sf-view-properties 1.42.14): the card was given
+// its next record off the page, or the same number in another collection, and kept what was
+// entered; and until the next record's answer came, the one before was drawn, so its Delete,
+// its star and its Save acted under the next one's number.
+const settle = async () => { for (let turn = 0; turn < 8; turn += 1) await new Promise((next) => { setTimeout(next, 0); }); };
+const made = [];
+class Node {
+  constructor(tag) { Object.assign(this, {tag, attributes: new Map(), heard: {}, dataset: {}, parts: [], isConnected: false}); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  removeAttribute(name) { this.attributes.delete(name); }
+  toggleAttribute() {}
+  addEventListener(name, listener) { this.heard[name] = listener; }
+  append(...parts) { this.parts.push(...parts); }
+  prepend(...parts) { this.parts.unshift(...parts); }
+  querySelector() { return null; }
+  remove() {}
+  open() { this.opened = true; }
+  close() { if (this.opened) { this.opened = false; this.heard['sf-modal-closed']?.(); } }
+}
+const frames = [];
+const frame = async () => { for (const run of frames.splice(0)) run(); await settle(); };
+const Card = cardClass({SaveKeys, CSS: {escape: String}, versionAtLeast: () => true, versionBefore: () => false,
+  globalThis: {customElements: {get: () => true}}, requestAnimationFrame: (run) => { frames.push(run); },
+  document: {addEventListener() {}, removeEventListener() {}, querySelectorAll: () => [], body: new Node('body'), createElement: (tag) => { const node = new Node(tag); made.push(node); return node; }},
+  fieldConditions: () => ({visible: true, enabled: true}), viewLayers: () => ({}),
+  CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
+const NAME = {key: 'name', value: ''};
+const DOC = {key: 'doc', propertyType: 'file', value: null};
+const record = (id, more = {}) => ({record_id: id, revision: '1', actions: ['record.edit', 'record.delete'],
+  view: {profiles: [{id: 'a', label: 'a'}, {id: 'b', label: 'b'}], profile: 'a', editable: ['personal'], layers: {}},
+  sections: [{key: 's', groups: [{key: 'g', fields: [NAME, DOC]}]}], ...more});
+function card(mode = 'edit', {collection = 'orders'} = {}) {
+  const one = new Card();
+  Object.assign(one, {reads: [], sent: [], waiting: [], children: []});
+  for (const quiet of ['_focusAfterRender', '_readShownGroups', '_bindSectionDropTarget', '_focusSwitch', '_requestHostPort']) one[quiet] = () => {};
+  one._ensureTags = async () => {};
+  one._layerRevision = () => '1';
+  one._layerCopy = () => ({});
+  Object.defineProperty(one, 'wide', {value: true, writable: true});
+  one.setAttribute('mode', mode);
+  if (mode !== 'create') one.setAttribute('record-id', 'r1');
+  if (collection) one.setAttribute('collection', collection);
+  Object.assign(one, {record: record(mode === 'create' ? null : 'r1'), view: record('r1').view, sections: record('r1').sections, selectedSection: 's'});
+  one.hostPort = {version: '1.25.0', capabilities: ['field-upload', 'field-options', 'view-settings'], raise(intent, payload) {
+    if (intent === 'record.load') return new Promise((next) => { one.reads.push({...payload, land: async (answer) => { next(answer ?? {answer: 'applied', record: record(payload.record_id)}); await settle(); }}); });
+    one.sent.push({intent, ...payload});
+    return new Promise((next) => { one.waiting.push(async (answer) => { next(answer); await settle(); }); });
+  }};
+  one.toggleAttribute = (name, on) => (on ? one.attributes.set(name, '') : one.attributes.delete(name));
+  one.setAttribute = (name, value) => { const before = one.getAttribute(name); one.attributes.set(name, String(value)); one.attributeChangedCallback(name, before, String(value)); };
+  if (mode === 'auto') one.editGroup('s', 'g');
+  return one;
+}
+const asked = (one) => one.reads.map(({record_id: id, collection}) => [id, collection]);
+const save = async (one) => { one.saveGroup(); await settle(); };
+const empty = (one, note) => assert.deepEqual([[...one.changed], one.unsavedFields, one.inputErrors.size, one.uploads.size, one.sent], [[], 0, 0, 0, []], note);
+async function awayAndBack(one, changes) {
+  one.isConnected = false;
+  for (const [name, value] of changes) one.setAttribute(name, value);
+  await settle();
+  assert.equal(one.reads.length, 0, 'off the page nothing is read');
+  one.isConnected = true;
+  one.onConnected();
+  await settle();
+}
+
+test('taken off the page, given another record and put back: nothing of the first one is saved into it', async () => {
+  for (const mode of ['edit', 'auto', 'create']) {
+    for (const changes of [[['record-id', 'r2']], [['collection', 'products']], [['record-id', 'r2'], ['collection', 'products']]]) {
+      if (mode === 'create' && changes.length === 1 && changes[0][0] === 'record-id') changes.unshift(['mode', 'edit']);
+      const one = card(mode);
+      one.changeField(NAME, 'typed over the first');
+      await awayAndBack(one, changes);
+      await save(one);
+      empty(one, `${mode}: before its answer`);
+      assert.deepEqual(asked(one), [[mode === 'create' && one.mode === 'create' ? null : one.recordId, one.collection]], `${mode}: one read`);
+      await one.reads[0].land();
+      if (one.mode !== 'create') await save(one);
+      empty(one, `${mode}: ${JSON.stringify(changes)}`);
+    }
+  }
+});
+
+test('off the page and back with the same record the entries stay', async () => {
+  const one = card();
+  one.changeField(NAME, 'typed');
+  await awayAndBack(one, []);
+  await one.reads[0].land();
+  assert.deepEqual([...one.changed], [['name', 'typed']]);
+});
+
+test('the same number in another collection is another record: read once, and nothing of the first is saved', async () => {
+  for (const named of [true, false]) {
+    const one = card('edit', {collection: named ? 'orders' : ''});
+    if (!named) one.record = record('r1', {collection: 'orders'});
+    if (!named) one.setAttribute('collection', 'orders');
+    await settle();
+    assert.deepEqual(asked(one), [], 'the name the record was read under is no change');
+    one.changeField(NAME, 'typed in orders');
+    one.setAttribute('collection', 'products');
+    await save(one);
+    assert.deepEqual(asked(one), [['r1', 'products']]);
+    empty(one, 'before its answer');
+    await one.reads[0].land();
+    await save(one);
+    empty(one, 'after it');
+    one.setAttribute('collection', 'products');
+    await settle();
+    assert.equal(one.reads.length, 1, 'the same name again');
+  }
+});
+
+test('a collection named where nothing was named before, or with no record yet, reads nothing', async () => {
+  const one = card('edit', {collection: ''});
+  one.changeField(NAME, 'typed');
+  one.setAttribute('collection', 'orders');
+  await settle();
+  assert.deepEqual([asked(one), [...one.changed]], [[], [['name', 'typed']]]);
+});
+
+test('record-id, collection and mode written in one go, in any order: one read of what they are together', async () => {
+  const changes = [['record-id', 'r2'], ['collection', 'products'], ['mode', 'edit']];
+  for (const order of [changes, changes.toReversed(), [changes[1], changes[0], changes[2]]]) {
+    const one = card('create');
+    one.changeField(NAME, 'typed');
+    for (const [name, value] of order) one.setAttribute(name, value);
+    await settle();
+    assert.deepEqual(asked(one), [['r2', 'products']]);
+    await one.reads[0].land();
+    empty(one);
+  }
+});
+
+test('written apart, the first answer is dropped', async () => {
+  const one = card();
+  one.setAttribute('record-id', 'r2');
+  await settle();
+  one.setAttribute('collection', 'products');
+  await settle();
+  assert.equal(one.reads.length, 2);
+  await one.reads[0].land();
+  assert.equal(one.recordOnItsWay, true);
+  await one.reads[1].land();
+  assert.equal(one.recordOnItsWay, false);
+});
+
+test('while the next record is on its way, or did not come, the card writes nothing; here, it does', async () => {
+  const one = card('auto');
+  one.cancelEdit();
+  one.setAttribute('record-id', 'r2');
+  await settle();
+  const acts = async () => {
+    assert.equal(await one.deleteRecord(), false);
+    one.toggleFavourite();
+    one.openPanelMenu({});
+    one._chooseView('b');
+    one.startConfiguringView();
+    one.openReference(NAME, {id: 'x'});
+    one.editGroup('s', 'g');
+    one.changeField(NAME, 'typed');
+    one.reportFieldError(NAME, 'not a value');
+    one.startFieldUpload(DOC, [{name: 'a.pdf', state: 'process', file: {name: 'a.pdf'}}]);
+    one.setReason('why');
+    await save(one);
+    for (const intent of ['view.save', 'view.reset', 'record.delete', 'group.save', 'record.save']) assert.equal(await one._raise(intent, {}), null);
+    empty(one);
+    assert.deepEqual([one.editing, one.configuring, one.favourite, one.reasonText || ''], [null, false, false, '']);
+    assert.ok(!one.events.some(([name]) => /delete|favourite|^open/u.test(name)));
+  };
+  await acts();
+  await one.reads[0].land({answer: 'unavailable', message: 'No connection'});
+  await acts();
+  one.load('retry');
+  await settle();
+  await one.reads[1].land();
+  one.editGroup('s', 'g');
+  one.changeField(NAME, 'own');
+  await save(one);
+  assert.deepEqual(one.sent.map(({intent, record_id: id, values}) => [intent, id, values]), [['group.save', 'r2', {name: 'own'}]]);
+});
+
+test('the question of Delete is about the record it was asked over: with another one in the card it closes and deletes nothing', async () => {
+  const ask = async (when) => {
+    made.length = frames.length = 0;
+    const one = card('auto');
+    one.cancelEdit();
+    one.closePanel = () => { one.closed = true; };
+    one.deleteRecord();
+    await settle();
+    if (when !== 'asked') await one.waiting[0]({answer: 'refused', reason: 'confirm_required', confirm: {digest: 'd', summary: ''}});
+    const [modal] = made.filter(({tag}) => tag === 'sf-modal');
+    if (when === 'open') await frame();
+    one.setAttribute('record-id', 'r2');
+    await settle();
+    await one.reads[0].land();
+    await frame();
+    if (when === 'asked') await one.waiting[0]({answer: 'applied'});
+    else assert.ok(!modal.opened, when);
+    const question = made.find(({tag}) => tag === 'sf-confirm');
+    await question?.heard['sf-confirm-answer']?.({target: question, detail: {accepted: true}, preventDefault() {}});
+    await settle();
+    assert.deepEqual(one.sent.map(({intent, record_id: id}) => [intent, id]), [['record.delete', 'r1']], when);
+    assert.ok(!one.closed, `${when}: the next record stays open`);
+  };
+  for (const when of ['asked', 'closed before its first frame', 'open']) await ask(when);
+});
+
+test('what does nothing yet does not seem to: inert while the record is on its way', () => {
+  const template = readFileSync(new URL('../src/smart/view-properties/js/templates/default.js', import.meta.url), 'utf8');
+  assert.match(template, /class="sf-property-view-layout"\s+\?inert=\$\{context\.recordOnItsWay\}/u);
+  for (const action of ['delete', 'menu', 'favourite']) assert.match(template, new RegExp(`data-action="${action}"\\s+\\?inert=\\$\\{context\\.recordOnItsWay\\}`, 'u'), action);
+});
