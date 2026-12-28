@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.3",
+  "version": "1.49.4",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1748,6 +1748,14 @@
           "version 1.49.3 (2026-12-28): a patch, wrong records. A menu, a window or a mark opened over the rows of the list left while the new one was on its way closes with the first answer of the new list: before, «delete» chosen in it then went to the new list for the record of the same number. Until that answer everything that names a record, a saved view or the columns of the list left is answered unavailable, list-loading: also view.save, view.save_shared, view.delete, settings.save_personal, settings.save_shared and tree.expand, and view.open of a view of that list. A read that failed does not open it; reading the same list again closes nothing",
           "The same host object given again after the list got its first name (collection) is the same list. Another collection is another list from the next setHostPort on: the attribute alone is not followed. As the View set does since its sf-view 1.57.5"
         ]
+      },
+      {
+        "from": "1.49.3",
+        "to": "1.49.4",
+        "changes": [
+          "version 1.49.4 (2026-12-28): a patch. Whether the list on screen is still the one before is kept in one place, and the table asks for it: a table taken off the page while the new list was on its way and put back no longer has its rows shut at every later read. A new list that refuses the filters carried over leaves the filters and the search open; a corrected query opens the list",
+          "openView right after setHostPort, with a key the list before has too, is answered unavailable, list-loading: a view is opened after the first answer. As the View set does since its sf-view 1.57.6"
+        ]
       }
     ]
   },
@@ -1757,7 +1765,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "5041b5ebb60d0dd7490119afd5bb7ec8a840f5990957ad8eb570e087aca7ae21"
+        "sha256": "dd9d17986449ed36c1efcdadc434d56bc26556a9e955620cefc0b4db6a2b5818"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1765,7 +1773,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "b47e37433d997acc2e230e053a14dc86b8846867e1d0dc0ccb3e614b0d708d63"
+        "sha256": "942b01e15521edd309d2bf27f68fb66d56760c2a2374f41b9fdfbd756ff075b6"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

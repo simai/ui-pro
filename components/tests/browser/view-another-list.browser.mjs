@@ -3,7 +3,7 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. sf-view 1.49.0 to 1.49.3, sf-view-table 1.45.18, by real presses
+// NOT RUN YET. sf-view 1.49.0 to 1.49.4, sf-view-table 1.45.19, by real presses
 // (View's view-another-list):
 // 1. an action for all under a search: a host of 1.19.0 is not offered it and is
 //    sent nothing, and is offered it again without the search; a host of 1.20.0

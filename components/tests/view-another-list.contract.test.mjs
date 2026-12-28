@@ -5,7 +5,7 @@ import {tableClass} from './fixtures/class-harness.mjs';
 import {DataView, connect, tick} from './fixtures/view-harness.mjs';
 
 // The list under the view becomes another one (sf-view 1.49.1, sf-view-table 1.45.17,
-// 1.49.3 and 1.45.18, 2026-12-28): the records of the new list have the same numbers, and what was marked or
+// 1.49.4 and 1.45.19, 2026-12-28): the records of the new list have the same numbers, and what was marked or
 // asked for the old ones went to them. Read anew, the same list keeps it all.
 const CAPS = ['row-actions', 'bulk-under-filter', 'inline-edit', 'row-reorder', 'tree', 'tree-move'];
 const settle = async () => { for (let turn = 0; turn < 12; turn += 1) await tick(); };
@@ -62,7 +62,7 @@ async function start({attributes = {}, act, capabilities} = {}) {
   view.notify = (text) => { if (text) one.said.push(text); };
   table.getSelectedRecordIds = () => one.marked;
   table.clearSelection = () => { one.marked = []; };
-  table._leaveList = () => { one.left += 1; };
+  table._leaveList = ({left}) => { one.left += 1; one.shut = left; };
   one.a = port('A', {act, ...(capabilities ? {capabilities} : {})});
   view.setHostPort(one.a.port);
   await settle();
@@ -282,6 +282,60 @@ test('a new list that does not come, or refuses, leaves the old rows shut', asyn
   }
 });
 
+test('a new list that refuses the filters carried over: the query corrected opens it', async () => {
+  const one = await start();
+  one.view.query.filters = {status: 'a'};
+  const b = port('B');
+  const {raise} = b.port;
+  b.port.raise = (intent, payload) => (intent === 'query.change' && payload.query.filters.status ? Promise.resolve({answer: 'refused', reason: 'bad-filter'}) : raise(intent, payload));
+  await WAYS.setHostPort(one, b);
+  await settle();
+  assert.deepEqual([one.view._queryRefused, one.view._dataState, one.shut()], [false, 'error', true], 'the toolbar stays, the list is not here');
+  await one.view._onEvent({type: 'sf-view-table-filter-change', detail: {filters: {}}, target: {closest: () => one.view}, currentTarget: null});
+  await settle();
+  assert.deepEqual([one.view.records[0].title, one.shut()], ['B 1', false]);
+  await one.view.setCell({id: '5', key: 'title', value: 'new'});
+  assert.equal(b.asked.length, 1);
+});
+
+test('a table taken out of the view during the load and put back later is as open as the view', async () => {
+  const one = await start();
+  const table = new (tableClass())();
+  Object.assign(table, {clearSelection() {}, closeContextMenu() {}});
+  const b = port('B');
+  let land;
+  b.hold = new Promise((next) => { land = next; });
+  one.table._leaveList = (told) => { table._leaveList(told); };
+  await WAYS.setHostPort(one, b);
+  assert.equal(table._listLeft(), true);
+  one.table._leaveList = () => {};
+  land();
+  await settle();
+  assert.equal(table._listLeft(), false);
+});
+
+test('two turns in a row, and off the page and back: the last list opens', async () => {
+  const one = await start();
+  const slow = port('B');
+  let late;
+  slow.hold = new Promise((next) => { late = next; });
+  await WAYS.setHostPort(one, slow);
+  await WAYS.setHostPort(one, port('C'));
+  await settle();
+  late();
+  await settle();
+  assert.deepEqual([one.view.records[0].title, one.shut()], ['C 1', false]);
+  const d = port('D');
+  d.hold = new Promise(() => {});
+  await WAYS.setHostPort(one, d);
+  one.view.isConnected = false;
+  one.view.disconnectedCallback();
+  d.hold = null;
+  connect(one.view);
+  await settle();
+  assert.deepEqual([one.view.records[0].title, one.shut()], ['D 1', false]);
+});
+
 test('a view of the list left is not opened in the new one, another is', async () => {
   const one = await start();
   const b = port('B', {capabilities: [...CAPS, 'saved-views']});
@@ -314,13 +368,14 @@ test('the table: the row menu, the window and a row held are let go', () => {
   table.state.contextMenu = {open: true, menu: 'filter-favorites'};
   let drawn = 0;
   table.requestComponentUpdate = () => { drawn += 1; };
-  table._leaveList();
+  let left = true;
+  table._leaveList({left: () => left});
   assert.equal(drawn, 1, 'drawn again, though it was loading already');
-  assert.equal(table._rowsLeft, true);
+  assert.equal(table._listLeft(), true);
   assert.deepEqual([window, menu, table._rowMenuContext, table._pendingCells.size, table._reorderDrag, table.tempSettings, table.cleared],
     [1, 1, null, 0, null, null, true]);
-  table._leaveList({landed: true});
-  assert.equal(table._rowsLeft, false);
+  left = false;
+  assert.equal(table._listLeft(), false, 'asked for, not kept');
 });
 
 test('the table: the rows of the list left are inert while the new one loads', () => {

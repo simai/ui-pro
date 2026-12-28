@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.18",
+  "version": "1.45.19",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2868,6 +2868,13 @@
         "changes": [
           "version 1.45.18 (2026-12-28): a patch. The rows of the list left are inert while the new one loads, and what was opened over them closes with its first answer. As the View set does since its sf-view-table 1.46.18"
         ]
+      },
+      {
+        "from": "1.45.18",
+        "to": "1.45.19",
+        "changes": [
+          "version 1.45.19 (2026-12-28): a patch. The table asks sf-view whether its rows are still those of the list before, and keeps no answer of its own: put back after the new list came, its rows are pressed as any. As the View set does since its sf-view-table 1.46.19"
+        ]
       }
     ]
   },
@@ -2877,7 +2884,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "535c3177ee461f178d31ceb0b744b02fb6090fd52ac0bbae9c33c9accd5775cf"
+        "sha256": "fdceb64fdfa912724dc700655bcf3c82bc0185c02f696a54425fd35c4792e857"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

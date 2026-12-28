@@ -1156,9 +1156,11 @@ class SfDataView extends DataViewElement {
 
     // The list under the view becomes another one: its records may have the same
     // numbers. What was marked and what stands open was meant for the records
-    // before, so it goes, and nothing of it is sent. Until the new list answers,
-    // the rows and the views on screen are still the old ones: the rows take no
-    // press (sf-view-table) and nothing of the old is sent (OF_THE_LIST in _raise).
+    // before, so it goes, and nothing of it is sent. _rowsLeft is the one answer
+    // to whether the list on screen is still the one before: set here, taken
+    // back by the first applied answer (_takeList) and by nothing else. The
+    // sending is forbidden by it (OF_THE_LIST in _raise), and the table asks for
+    // it (left) where it draws its rows, also one put back into the view later.
     _leaveList() {
         if (!this.hostPort) return;
         this._rowsLeft = true;
@@ -1170,12 +1172,12 @@ class SfDataView extends DataViewElement {
     // the new list by its number, with the new revision.
     _takeList() {
         this._rowsLeft = false;
-        this._letGo({landed: true});
+        this._letGo();
     }
 
-    _letGo({landed = false} = {}) {
+    _letGo() {
         for (const close of [...this._listWindows ?? []]) close();
-        this.table?._leaveList?.({landed});
+        this.table?._leaveList?.({left: () => this._rowsLeft === true});
         this.clearSelection();
         if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
     }
