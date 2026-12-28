@@ -13,15 +13,21 @@
 // - the stored value shows: «15.11.2026 10:30», and «09:30» for a time;
 // - an untouched datetime is not written;
 // - a new value typed whole is ISO 8601 with the time; a text that is not a
-//   whole value writes nothing;
+//   whole value holds the save and is marked at its field over sf-input-date
+//   1.19.0 and newer, and over an older one writes nothing for that field;
 // - a changed time keeps the record's zone; a time of day brought back to
 //   what it held writes nothing; clearing writes null; a time of day is written as hh:mm.
 import {resolve, join} from 'node:path';
-import {existsSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 if (!process.argv[2]) throw new Error('Build output root is required');
 const out = resolve(process.argv[2]);
+// The version of the date field in this build says what a text it refuses does.
+const dateField = JSON.parse(readFileSync(join(out, 'smart/smart/input-date/component.json'), 'utf8')).version;
+if (!/^\d+\.\d+\.\d+$/u.test(dateField)) throw new Error(`sf-input-date of the build has no version: ${dateField}`);
+const [major, minor] = dateField.split('.').map(Number);
+const refuses = major > 1 || (major === 1 && minor >= 19);
 const styles = [
   'core/core/css/core.css', 'core/core/css/utility.full.css',
   'component/component/badges/css/badges.css', 'component/component/avatars/css/avatars.css',
@@ -179,13 +185,25 @@ try {
   results.written = written;
   if (written.values.length !== 1 || written.values[0].ends !== '2026-11-20T09:30:00' || 'starts' in written.values[0]) note({case: 'a new day and time', got: written});
 
-  // A day alone is not a whole value: nothing is written for it.
+  // A day alone is not a whole value. sf-input-date 1.19.0 refuses it (the owner's
+  // decision q-4b40e91cbd): the save is held, the text stays and the field is marked.
+  // An older one takes it for no value: the other field is saved without it.
   await make('1');
   await typeInto(input('ends'), '20.11.2026');
   await page.evaluate(() => document.getElementById('view').changeField({key: 'title'}, 'Совещание'));
   const partial = await saves();
+  partial.field = await page.evaluate((selector) => {
+    const one = document.querySelector(selector);
+    return {text: one.value, wrong: one.getAttribute('aria-invalid')};
+  }, input('ends'));
+  partial.over = dateField;
   results.partial = partial;
-  if (partial.values.length !== 1 || 'ends' in partial.values[0]) note({case: 'a day without a time writes nothing', got: partial});
+  if (refuses) {
+    if (partial.values.length || partial.answer !== 'refused' || partial.reason !== 'input_invalid') note({case: 'a day without a time holds the save', got: partial});
+    if (!partial.field.text.startsWith('20.11.2026') || partial.field.wrong !== 'true') note({case: 'the field keeps the day and is marked wrong', got: partial});
+  } else if (partial.answer !== 'applied' || JSON.stringify(partial.values) !== '[{"title":"Совещание"}]') {
+    note({case: 'a day without a time writes nothing', got: partial});
+  }
 
   // A changed time keeps the record's zone.
   await make('1');
