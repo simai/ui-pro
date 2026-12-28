@@ -864,7 +864,8 @@ function renderOpenAllBar(context) {
                     size=${context.controlSize ?? nothing}
                     text=${creating ? context.createText : context.saveText}
                     data-action=${creating ? 'create' : 'save'}
-                    ?disabled=${(!creating && context.changed.size === 0) || context.inputsInvalid}
+                    ?disabled=${(!creating && context.changed.size === 0 && !context.filesComing) || context.inputsInvalid}
+                    ?loading=${context.awaitsFiles}
                     @click=${() => context.component.saveAll()}
             ></sf-button>
             <sf-button
@@ -1002,7 +1003,8 @@ function renderActions(context, {panel = false} = {}) {
                                 size=${context.controlSize ?? nothing}
                                 text=${context.saveText}
                                 data-action="save"
-                                ?disabled=${context.changed.size === 0 || context.inputsInvalid}
+                                ?disabled=${(context.changed.size === 0 && !context.filesComing) || context.inputsInvalid}
+                                ?loading=${context.awaitsFiles}
                                 @click=${() => context.component.saveGroup()}
                         ></sf-button>
                         <sf-button

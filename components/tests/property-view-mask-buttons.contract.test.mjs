@@ -58,8 +58,8 @@ test('both saves stop while an entry is not a value, and Save says so by being d
   assert.match(view, /async _saveGroup\(\{confirm = null\} = \{\}\) \{\n\s+this\._askFields\(\);\n\s+if \(this\.editing && this\.inputErrors\.size\) return this\._inputsInvalid\(\);/u);
   assert.match(view, /async _saveAll\(\{confirm = null\} = \{\}\) \{\n\s+this\._askFields\(\);\n\s+if \(this\.inputErrors\.size\) return this\._inputsInvalid\(\);/u);
   assert.match(view, /inputsInvalid: this\.inputErrors\.size > 0,/u);
-  assert.match(template, /\?disabled=\$\{\(!creating && context\.changed\.size === 0\) \|\| context\.inputsInvalid\}/u);
-  assert.match(template, /\?disabled=\$\{context\.changed\.size === 0 \|\| context\.inputsInvalid\}\n\s+@click=\$\{\(\) => context\.component\.saveGroup\(\)\}/u);
+  assert.match(template, /\?disabled=\$\{\(!creating && context\.changed\.size === 0 && !context\.filesComing\) \|\| context\.inputsInvalid\}/u);
+  assert.match(template, /\?disabled=\$\{\(context\.changed\.size === 0 && !context\.filesComing\) \|\| context\.inputsInvalid\}\n\s+\?loading=\$\{context\.awaitsFiles\}\n\s+@click=\$\{\(\) => context\.component\.saveGroup\(\)\}/u);
   // The reason: the count beside Save reads the merged errors.
   assert.match(view, /errors: this\.inputErrors\.size \? new Map\(\[\.\.\.this\.errors, \.\.\.this\.inputErrors\]\) : this\.errors/u);
   assert.equal((template.match(/\$\{context\.errorsText\}: \$\{context\.errors\.size\}/gu) ?? []).length, 2);

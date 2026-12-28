@@ -26,6 +26,9 @@
 // - viewing: another view of the card chosen in «⋯» over an entry asks the same question;
 //   Esc stays, «Отмена» drops the entry and opens the view, «Сохранить» saves first
 //   (sf-view-properties 1.42.7; not run in the browser yet);
+// - file: «Сохранить» over a file on its way sends nothing and is busy until it is in, then sends it
+//   with the text, once; a file of another record is written nowhere (sf-view-properties 1.42.9;
+//   not run in the browser yet);
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -61,7 +64,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${(scene === 'card' || /^(?:switching|arranging|leaving|viewing)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
+${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -84,10 +87,11 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving|viewing)/u.test(scene)) 
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
   var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:${scene === 'viewing' ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
-    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
-  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : '[]'},raise:function(intent,p){p=copy(p||{});
+    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}${scene === 'file' ? ",{key:'doc',label:'Документ',propertyType:'file',value:null}" : ''}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
+  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : scene === 'file' ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
     window.__sent.push([intent,p]);
+    if(intent==='field.upload')return new Promise(function(done){window.__land=done});
     if(intent==='view.profile'){window.__profile=p.profile;return Promise.resolve({answer:'applied',record:record(p.record_id)})}
     return new Promise(function(done){window.__save=done})}};
   window.__record=record;
@@ -345,6 +349,33 @@ const WALKS = {
     await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
     if (await sent() !== 'view.profile') fail('«Отмена» writes nothing and opens the view', await sent());
   },
+  async file(page, fail) {
+    const input = page.locator('#c [data-field="name"] input').first();
+    const save = page.locator('#c .sf-property-view-actions [data-action="save"]').first();
+    const sent = () => page.evaluate(() => window.__sent);
+    const begin = async () => {
+      await page.locator('#c [data-group="g"] button[data-action="edit"]').click();
+      await input.fill('Первое');
+      await page.locator('#c [data-group="g"] input[type="file"]').first().setInputFiles({name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text')});
+      await page.waitForFunction(() => window.__land);
+    };
+    const land = () => page.evaluate(() => { const done = window.__land; window.__land = null; done({answer: 'applied', file: {value: 'f1', label: 'a.txt'}}); });
+    await begin();
+    await save.click();
+    await page.waitForTimeout(400);
+    if ((await sent()).length !== 1 || !await save.evaluate((node) => node.closest('sf-button').hasAttribute('loading'))) fail('nothing is sent before the file, «Сохранить» is busy', await sent());
+    await land();
+    await page.waitForFunction(() => window.__save);
+    const [, [intent, payload]] = await sent();
+    if (intent !== 'group.save' || payload.values.name !== 'Первое' || payload.values.doc?.[0]?.value !== 'f1') fail('sent together', payload);
+    await page.reload();
+    await begin();
+    await page.evaluate(() => document.getElementById('c').setAttribute('record-id', 'r2'));
+    await page.waitForTimeout(400);
+    await land();
+    await page.waitForTimeout(400);
+    if (await page.evaluate(() => document.getElementById('c').changed.size)) fail('the file of another record is written nowhere', await sent());
+  },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
     await link.waitFor({timeout: 20000});
@@ -356,7 +387,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['file', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;

@@ -374,6 +374,13 @@ A reason of the change typed with no field changed is not asked about: there is 
 save. It stands in the next edit of the same record, after arranging, another group or
 another view, until it is saved or cancelled; closing the card drops it (since 1.42.8).
 
+A file still on its way (`field.upload` not answered) is an unsaved entry of the edit it
+was chosen in (since 1.42.9): the same question is asked over it, and `unsaved_fields` of
+`sf-view-properties-close` counts it. «Сохранить» and «Создать» wait for it, busy, and
+send everything together; a file that does not arrive stops the save, nothing is sent and
+what was entered stays. «Отменить» gives the wait up. The answer for another record, or
+for an edit that is over, is written nowhere. An image is sent once, as the host stored it.
+
 ## A save that was not made (since 1.42.2)
 
 It is said beside «Сохранить»: the host's `message`, or the card's own words when
