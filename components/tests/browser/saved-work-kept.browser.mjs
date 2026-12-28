@@ -338,6 +338,8 @@ const WALKS = {
       await plate.waitFor();
       if (!(await plate.innerText()).includes('Сохранить изменения?')) fail('another view asks', await plate.innerText());
       if (await view() !== 'full') fail('the view is not changed yet', await view());
+      // The question takes the focus a frame after it is drawn; a key goes to it from then on.
+      await page.waitForFunction(() => document.activeElement?.closest('#c [data-switching] [data-action="switch-save"]'));
     };
     await choose('Первое');
     await page.keyboard.press('Escape');
