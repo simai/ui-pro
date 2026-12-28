@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.23",
+  "version": "1.45.24",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2903,6 +2903,13 @@
         "changes": [
           "version 1.45.23 (2026-12-29): a patch. The filter of a list on a phone opens. Its bottom sheet waited for sf-drawer to say that it is drawn, which sf-drawer never says, so the button opened nothing; it waits two frames at the most"
         ]
+      },
+      {
+        "from": "1.45.23",
+        "to": "1.45.24",
+        "changes": [
+          "version 1.45.24 (2026-12-29): a patch. A table taken off the page with its filter window open does not come back with the condition that was typed there and not applied"
+        ]
       }
     ]
   },
@@ -2912,7 +2919,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "9dd20426a02e120248f984160479e33da7365c2723d14bb4b3b529037ab48283"
+        "sha256": "3c0fa72bcfc26ca13445074f00629f10841646c4cd4ddf8563531ccf6bae55af"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

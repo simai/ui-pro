@@ -8073,6 +8073,8 @@ class SfTable extends TableElement {
         this.contextTarget = null;
         if (this._portalContainer) {
             render(null, this._portalContainer);
+            // A field in an open window said its last change as it went.
+            this.tempSettings = null;
             this._portalContainer.remove();
             this._portalContainer = null;
         }

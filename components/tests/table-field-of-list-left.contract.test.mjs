@@ -35,6 +35,16 @@ test('a window closed by Esc or a press outside takes its last change with it', 
   assert.equal(one.tempSettings, null);
 });
 
+test('a table taken off the page with its window open brings no condition back with it', () => {
+  const one = table();
+  Object.getPrototypeOf(Object.getPrototypeOf(one)).disconnectedCallback ??= () => {};
+  for (const quiet of ['unBindHoverEvent', 'unbindColumnResizeEvent', 'unbindColumnDragEvent', 'clearSearchDebounce']) one[quiet] = () => {};
+  one._portalContainer = {remove() {}};
+  one.type('not applied');
+  one.disconnectedCallback();
+  assert.deepEqual([one.tempSettings, draft(one)], [null, {}]);
+});
+
 test('a window that gives way to another one of the same filter keeps what was set in it', () => {
   const one = table();
   one.patchTempFilterValue('title', {value: 'set', operator: 'contains'});
