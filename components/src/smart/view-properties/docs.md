@@ -391,6 +391,18 @@ A field writes for the record, and for the edit, it was drawn for. The value it 
 more as it leaves the page, or a file chosen in it, goes nowhere when the card shows another
 record by then, the same record opened again, or a later edit (since 1.42.12).
 
+## The next record while it is on its way (since 1.42.14)
+
+A new `record-id`, or another `collection` with the same `record-id`, is another
+record: what was entered is dropped and the host is asked once, however many of
+`mode`, `collection` and `record-id` the page writes in one go. A `collection`
+named for the first time reads nothing. Until the answer comes the record before
+stays drawn and is only read: its fields, «Сохранить», «Удалить», the star, «⋯»
+and the choice of a view do nothing, for the card names the other record already.
+A read that failed leaves it so until one succeeds. The question of «Удалить»
+closes with the record it was asked about. Closing the card and opening it in full work throughout.
+Off the page nothing is read; the change is taken when the card is put back.
+
 ## A save that was not made (since 1.42.2)
 
 It is said beside «Сохранить»: the host's `message`, or the card's own words when
@@ -488,9 +500,9 @@ group and «Показать все» opened it.
 
 | input | what it does |
 |:---|:---|
-| `record-id` | which object to read; changing it re-reads and keeps nothing from the previous one |
+| `record-id` | which object to read; changing it re-reads and keeps nothing from the previous one, also when it is changed while the card is off the page |
 | `section` | the section to open on, by key (since 1.37.2) |
-| `collection` | what kind of object, in the host's vocabulary; passed back, never interpreted |
+| `collection` | what kind of object, in the host's vocabulary; passed back, never interpreted; the same `record-id` in another collection is another object, read anew |
 | `show-rare` | show what the host marked rare |
 | `empty-text` | what an empty value reads as; the host translates it |
 

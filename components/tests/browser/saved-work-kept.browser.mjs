@@ -35,6 +35,9 @@
 //   closes the card nothing is sent; refused by the page, the wait goes on and the save goes;
 //   another view opens once the save applies, and a file that does not load or never comes
 //   opens none (sf-view-properties 1.42.9);
+// - turning: one record's data is not saved into another (sf-view-properties 1.42.14): the card taken
+//   off the page, given another record and put back; the same number in another collection, read
+//   once; Delete, its question open and the fields while the next record is on its way;
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -70,7 +73,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing)/u.test(scene)) ? `<sf-view-properties id="c"${scene === 'filing' ? ' panel="true" open="true"' : ''} record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
+${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing|turning)/u.test(scene)) ? `<sf-view-properties id="c"${scene === 'filing' ? ' panel="true" open="true"' : ''} record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit', 'turning'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -82,7 +85,7 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing)/u.t
   var ROWS=[1,2,3].map(function(i){return {id:'s'+i,revision:'1',actions:['view'],title:'Сайт '+i,domain:'site'+i+'.test',file:{text:'Файл '+i,href:'/files/'+i}}});
   var VIEWS={a:{key:'a',label:'Новые сайты',revision:'1',query:{filters:{status:['new']}},layout:{columns:[{key:'domain'}]},settings:{filter_fields:['status']}},
     b:{key:'b',label:'Работающие сайты',revision:'4',query:{filters:{status:['live']}},layout:{columns:[{key:'domain'}]},settings:{filter_fields:['status']}}};
-  window.__sent=[];window.__views=VIEWS;window.__open={answer:'applied'};window.__query=null;window.__save=null;
+  window.__sent=[];window.__reads=[];window.__hold=false;window.__views=VIEWS;window.__open={answer:'applied'};window.__query=null;window.__save=null;
   var port={version:'1.19.0',capabilities:['row-actions','saved-views'],
     describe:function(){return {fields:FIELDS}},
     raise:function(intent,p){p=copy(p||{});
@@ -92,10 +95,13 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing)/u.t
       if(intent==='view.open')return Promise.resolve(window.__open.answer==='applied'?{answer:'applied',data:{echo:copy(VIEWS[p.key].query)}}:window.__open);
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
-  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:${['viewing', 'filing'].includes(scene) ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
+  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'${scene === 'turning' ? ",'record.delete'" : ''}],view:${['viewing', 'filing'].includes(scene) ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
     fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}${['file', 'filing'].includes(scene) ? ",{key:'doc',label:'Документ',propertyType:'file',value:null}" : ''}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
   var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : ['file', 'filing'].includes(scene) ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
-    if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
+    if(intent==='record.load'){window.__reads.push([p.record_id,p.collection]);
+      if(window.__hold)return new Promise(function(done){window.__arrive=function(){done({answer:'applied',record:record(p.record_id)})}});
+      return Promise.resolve({answer:'applied',record:record(p.record_id)})}
+    if(intent==='record.delete'&&!p.confirm){window.__sent.push([intent,p]);return Promise.resolve({answer:'refused',reason:'confirm_required',confirm:{digest:'d',summary:'Запись будет удалена'}})}
     window.__sent.push([intent,p]);
     if(intent==='field.upload')return new Promise(function(done){window.__land=done});
     if(intent==='view.profile'){window.__profile=p.profile;return Promise.resolve({answer:'applied',record:record(p.record_id)})}
@@ -478,6 +484,65 @@ const WALKS = {
       await again();
     }
   },
+  async turning(page, fail) {
+    const input = page.locator('#c [data-field="name"] input').first();
+    const save = page.locator('#c').getByRole('button', {name: 'Сохранить'}).filter({visible: true});
+    const remove = page.locator('#c [data-action="delete"]').first();
+    const sent = () => page.evaluate(() => window.__sent.map(([intent, {record_id: id}]) => `${intent} ${id}`).join());
+    // Changes written in one go, on the page or off it; the reads they make are held.
+    const turn = (changes, {away = false} = {}) => page.evaluate(([list, off]) => {
+      window.__reads.length = window.__sent.length = 0;
+      window.__hold = true;
+      const card = document.getElementById('c');
+      const place = card.parentNode;
+      if (off) card.remove();
+      for (const [name, value] of list) card.setAttribute(name, value);
+      if (off) place.append(card);
+    }, [changes, away]);
+    const pressSave = async () => { if (await save.count() && await save.last().isEnabled()) await save.last().click({force: true, timeout: 1000}).catch(() => {}); };
+    const arrive = async () => {
+      await page.waitForFunction(() => window.__arrive);
+      await page.evaluate(() => { const done = window.__arrive; window.__arrive = null; window.__hold = false; done(); });
+      await page.waitForFunction(() => !document.querySelector('#c .sf-property-view-layout')?.inert);
+      await page.waitForTimeout(200);
+    };
+    await input.waitFor({timeout: 20000});
+    const WAYS = [
+      ['off the page', [['record-id', 'r2']], true, '[["r2","pages"]]'],
+      ['another collection', [['collection', 'news']], false, '[["r2","news"]]'],
+      ['both at once', [['collection', 'pages'], ['record-id', 'r1']], false, '[["r1","pages"]]'],
+    ];
+    for (const [way, changes, away, reads] of WAYS) {
+      await input.fill('Первое');
+      await turn(changes, {away});
+      await page.waitForTimeout(200);
+      if (!await page.evaluate(() => document.querySelector('#c .sf-property-view-layout').inert)) fail(`${way}: the record before is read only while the next one is on its way`);
+      await pressSave();
+      if (await sent()) fail(`${way}: nothing is written before the next record is here`, await sent());
+      await arrive();
+      const asked = await page.evaluate(() => JSON.stringify(window.__reads));
+      if (asked !== reads) fail(`${way}: read once`, asked);
+      const text = await input.inputValue();
+      if (text === 'Первое' || await page.evaluate(() => document.getElementById('c').unsavedFields)) fail(`${way}: nothing of the first record in the next`, text);
+      await pressSave();
+      if (await sent()) fail(`${way}: nothing of the first record is saved into the next`, await sent());
+    }
+    // Delete: pressed while the next record is on its way, and its question open as the record changes.
+    await turn([['record-id', 'r2']]);
+    await page.waitForTimeout(200);
+    await remove.click({force: true, timeout: 1000}).catch(() => {});
+    await page.evaluate(() => document.getElementById('c').deleteRecord());
+    if (await sent()) fail('Delete does nothing while the next record is on its way', await sent());
+    await arrive();
+    await remove.click();
+    const question = page.locator('sf-modal').getByRole('button', {name: 'Удалить'}).filter({visible: true});
+    await question.first().waitFor();
+    await turn([['record-id', 'r1']]);
+    await arrive();
+    await page.waitForTimeout(600);
+    if (await question.count()) fail('the question about the record before is closed');
+    if (await sent()) fail('and it deletes nothing', await sent());
+  },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
     await link.waitFor({timeout: 20000});
@@ -489,7 +554,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['file', [1440, 768, 390]], ['filing', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['file', [1440, 768, 390]], ['filing', [1440, 768, 390]], ['turning', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;

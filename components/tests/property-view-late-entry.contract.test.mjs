@@ -42,7 +42,7 @@ function card(mode = 'auto') {
   return one;
 }
 const turnTo = (one, id) => one.setAttribute('record-id', id);
-const arrive = async (one) => { one.loads.at(-1)(); await settle(); };
+const arrive = async (one) => { await settle(); one.loads.at(-1)(); await settle(); };
 const NAME = {key: 'name', value: ''};
 const DOC = {key: 'doc', propertyType: 'file', value: null};
 // What the field's control is given to write with, as it is drawn now.
@@ -99,7 +99,8 @@ test('«Изменить» pressed on the record before while the next one is on
     host.setFieldValue(NAME, 'typed');
     if (comes === 'record') await arrive(one);
     else {
-      one._chooseView('b');
+      // The page's own choice: a person's waits for the record (1.42.14).
+      one.selectViewProfile('b');
       await settle();
       one.waiting.at(-1)({answer: 'applied', record: record('r2', 'b')});
       await settle();

@@ -1038,6 +1038,7 @@ function renderActions(context, {panel = false} = {}) {
                                 size=${context.controlSize ?? nothing}
                                 icon="delete"
                                 data-action="delete"
+                                ?inert=${context.recordOnItsWay}
                                 title=${context.deleteText}
                                 aria-label=${context.deleteText}
                                 @click=${() => context.component.deleteRecord()}
@@ -1169,6 +1170,7 @@ function renderMenuControl(context) {
                 size=${context.controlSize ?? nothing}
                 icon="more_horiz"
                 data-action="menu"
+                ?inert=${context.recordOnItsWay}
                 aria-haspopup="menu"
                 aria-expanded="false"
                 aria-label=${context.menuLabel}
@@ -1202,6 +1204,7 @@ function renderPanelHead(context) {
                         icon="star"
                         pressed=${context.favourite ? 'true' : 'false'}
                         data-action="favourite"
+                        ?inert=${context.recordOnItsWay}
                         aria-label=${context.favouriteLabel}
                         title=${context.favouriteLabel}
                         @click=${() => context.component.toggleFavourite()}
@@ -1212,6 +1215,7 @@ function renderPanelHead(context) {
                         icon="star"
                         ?filled=${context.favourite}
                         data-action="favourite"
+                        ?inert=${context.recordOnItsWay}
                         aria-pressed=${context.favourite ? 'true' : 'false'}
                         aria-label=${context.favouriteLabel}
                         @click=${() => context.component.toggleFavourite()}
@@ -1614,6 +1618,7 @@ function renderBody(context, railOutside = false, withActions = true) {
                 ? renderSectionTabs(context, sections)
                 : nothing}
         <div class="sf-property-view-layout"
+             ?inert=${context.recordOnItsWay}
              style=${`--sf-property-view--sections-width: ${context.sectionsWidth};${context.panel ? '' : sizeStyle(context)}`}
              data-sections=${String(sections.length)}
              data-sections-layout=${sidebarDrawn(context) ? 'column' : (context.wide && context.sectionsLayout === 'tabs' && sections.length > 1 ? 'tabs' : 'none')}
