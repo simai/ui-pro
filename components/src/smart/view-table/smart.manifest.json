@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.19",
+  "version": "1.45.20",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2875,6 +2875,13 @@
         "changes": [
           "version 1.45.19 (2026-12-28): a patch. The table asks sf-view whether its rows are still those of the list before, and keeps no answer of its own: put back after the new list came, its rows are pressed as any. As the View set does since its sf-view-table 1.46.19"
         ]
+      },
+      {
+        "from": "1.45.19",
+        "to": "1.45.20",
+        "changes": [
+          "version 1.45.20 (2026-12-29): a patch. The cross of a filter field and «Очистить» take themselves away with what they clear, and the focus on them fell to the page. It is handed to the same field's button where the field stays, else to «Фильтр»; a focus elsewhere is left. As the View set does since its sf-view 1.57.7"
+        ]
       }
     ]
   },
@@ -2884,11 +2891,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "fdceb64fdfa912724dc700655bcf3c82bc0185c02f696a54425fd35c4792e857"
+        "sha256": "aea743d3afca6f58e893d593e3ed247822c041ea0f118bac4208020c5ba3bfa5"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "d2bd1a36e15343455271ac231b47158becd7dbd3a06f6c5c364b36fb9162a8cc"
+        "sha256": "3b06aa215b14ebdf8c6912f9c820d6e38a4a54728f88531043b44d9f322c879a"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",
@@ -2904,7 +2911,7 @@
       },
       {
         "path": "src/smart/view-table/docs/smart-table-guide.md",
-        "sha256": "059c23ed25e9ac36f3a4828034347dadac5f6eaf2afe0d4b95c6fb32d9fddaf3"
+        "sha256": "1de1cadd3aed7415cb2ad4ce7194d8b0e6675dcb8e5bc1fc1bd29b51e81949ba"
       },
       {
         "path": "src/smart/pagination/index.js",

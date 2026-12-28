@@ -5194,6 +5194,25 @@ class SfTable extends TableElement {
         `;
     }
 
+    // The cross of a field or «Очистить», pressed: the control goes with what it
+    // clears. A focus that stood on it is handed on before it goes, to the same
+    // field's button where the field stays, else to «Фильтр».
+    _clearByPress(event, id = null) {
+        const pressed = event?.currentTarget;
+        const page = globalThis.document;
+        const bar = pressed?.closest?.(".sf-table-toolbar");
+        const held = page?.activeElement;
+        const holds = Boolean(bar && held && pressed.contains(held));
+        this.removeFilterTag(id);
+        // The page may have placed the focus itself, on hearing of the change.
+        const now = page?.activeElement;
+        if (!holds || (now && now !== held && now !== page.body)) return;
+        const tag = id ? this.getCurrentFilterTags()?.[id] : null;
+        const next = tag && tag.active !== false ? pressed.querySelector("button")
+            : bar.querySelector(".sf-table-list-filter button, .sf-table-toolbar-start > div:first-child > sf-button button");
+        next?.focus({preventScroll: true});
+    }
+
     removeFilterTag(id = null) {
         if (id) {
             this.tempSettings = null;

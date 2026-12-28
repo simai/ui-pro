@@ -15,8 +15,9 @@
 // 4. the same with the question of «Удалить» open: it closes, its digest is not sent.
 // Then, on lists of their own (View's scenes 5 and 6):
 // 5. the new list refuses the filter carried over: the person takes it off by the
-//    field's window or by «Очистить»; the list comes with one more read, and after
-//    the window the focus is not on the page;
+//    field's window, or with the keyboard by «Очистить» or the field's cross; the
+//    list comes with one more read, and the focus is not on the page: after the
+//    two it stands on «Фильтр»;
 // 6. a row's menu while the new list loads: a press on the old row opens none; one
 //    opened by a script goes with the first answer, and its action is not sent.
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -71,7 +72,7 @@ const body = (scene) => (scene.turn ? turned(scene) : marked(scene));
 const scenes = [];
 for (const version of ['1.19.0', '1.20.0']) for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, version, name: `host ${version}`});
 
-for (const turn of [{turn: 'filter', by: 'window', name: 'a refused filter, by its window'}, {turn: 'filter', by: 'clear', name: 'a refused filter, by «Очистить»'}, {turn: 'menu', name: 'a row menu during the load'}]) {
+for (const turn of [{turn: 'filter', by: 'window', name: 'a refused filter, by its window'}, {turn: 'filter', by: 'clear', name: 'a refused filter, by «Очистить»'}, {turn: 'filter', by: 'cross', name: 'a refused filter, by the cross of its field'}, {turn: 'menu', name: 'a row menu during the load'}]) {
   for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, ...turn});
 }
 
@@ -103,13 +104,22 @@ async function turns({page, scene, phone, want, press}) {
     want(await row('Страница 1').count() === 0, 'an old row stands under the refusal');
     want(await tag.count() === 1, 'the field of the refused filter is gone', await tag.count());
     if (scene.by === 'window') { await open(tag); await press(button('Сбросить')); }
-    else await press(page.locator('#t').getByRole('button', {name: 'Очистить', exact: true}).filter({visible: true}));
+    else {
+      const gone = scene.by === 'cross' ? tag.locator('sf-button-icon button')
+        : page.locator('#t').getByRole('button', {name: 'Очистить', exact: true}).filter({visible: true});
+      await gone.focus();
+      await page.keyboard.press('Enter');
+    }
     await row('Заказ 1').waitFor();
     await settle(800);
     const reads = await page.evaluate(() => window.reads.filter((one) => one.list === 'Заказ'));
     want(reads.length === 2 && !reads.at(-1).filters.title, 'not one more read, without the filter', reads);
     want(await page.locator('#t :is(tbody, ul)[inert]').count() === 0, 'the new list takes no press');
     if (scene.by === 'window') want(await page.evaluate(() => document.activeElement !== document.body), 'the focus fell to the page');
+    else {
+      const on = await page.evaluate(() => { const at = document.activeElement; return at.closest('.sf-table-toolbar') ? (at.getAttribute('aria-label') || at.textContent).trim() : at.localName; });
+      want(/Фильтр/u.test(on), 'the focus is not on «Фильтр»', on);
+    }
     want((await asked()).length === 0, 'more than reads was sent', await asked());
     return;
   }

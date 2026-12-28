@@ -110,12 +110,12 @@ function renderListToolbar(context) {
                         return html`
                             <sf-tag type="default" size=${context.controlSize ?? nothing} text='${tag.label}' interactive closable :key=${k}
                                     root-class="active" count='${count}'
-                                    @close="${() => context.component.removeFilterTag(k)}"
+                                    @close="${(e) => context.component._clearByPress(e, k)}"
                                     @click=${(e) => context.component.openContextMenu(e, {type: 'bottom', menu: 'tag-settings', fieldKey: k, anchorSelector: '.sf-tag'})}
                             ></sf-tag>`;
                     })}
                     <sf-button size=${context.controlSize ?? nothing} appearance="ghost" scheme="on-surface" text=${context.clearText}
-                               @click="${() => context.component.removeFilterTag()}"></sf-button>
+                               @click="${(e) => context.component._clearByPress(e)}"></sf-button>
                 </div>` : nothing}
         </div>
     `;
@@ -190,9 +190,7 @@ function renderToolbar(context) {
                                     closable
                                     :key=${k}
                                     root-class="${hasFilteredValues ? 'active' : ''}"
-                                    @close="${() => {
-                                        context.component.removeFilterTag(k);
-                                    }}"
+                                    @close="${(e) => context.component._clearByPress(e, k)}"
                                     @click=${(e) => {
                                         context.component.openContextMenu(e, {
                                             type: 'bottom',
@@ -221,7 +219,7 @@ function renderToolbar(context) {
                                 appearance="outline"
                                 scheme="on-surface"
                                 text=${context.clearText}
-                                @click="${() => context.component.removeFilterTag()}"
+                                @click="${(e) => context.component._clearByPress(e)}"
                         ></sf-button>
                     ` : nothing}
                 ` : nothing}
