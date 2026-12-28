@@ -3,15 +3,21 @@
 // create button and create menu, template selection, sortable headers (not
 // after a column drag or resize), column drag without duplicated cells, badge
 // filter options, the actions system column.
-// Usage: PLAYWRIGHT_MODULE=… node table-intents.browser.mjs <lab> <distr> <smart-root> <output-dir>
+// Usage: node this-file /absolute/path/to/output [folder for the pictures]
+// Build output root is required: the free output with the set laid into
+// smart/smart (scripts/run-browser-probes.mjs makes it). The probe serves its
+// lab page itself, on a free port (tests/fixtures/probe-lab.mjs).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { serveLab } from '../fixtures/probe-lab.mjs';
 
-const [labUrl, assetsUrl, smartUrl, outputDir] = process.argv.slice(2);
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-mkdirSync(outputDir, { recursive: true });
+const served = await serveLab(process.argv[2], 'table-intents-lab.html');
+const outputDir = process.argv[3] ? resolve(process.argv[3]) : null;
+if (outputDir) mkdirSync(outputDir, { recursive: true });
+let checks = 0;
 const failures = []; const errors = []; const observations = [];
-const check = (value, name, details = null) => { if (!value) failures.push({ name, details }); };
+const check = (value, name, details = null) => { checks += 1; if (!value) failures.push({ name, details }); };
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (error) => errors.push(error.message));
@@ -24,7 +30,7 @@ const clearEvents = () => page.evaluate(() => { window.labEvents.length = 0; });
 
 async function load({ dir, theme }) {
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto(`${labUrl}?${new URLSearchParams({ assets: assetsUrl, smart: smartUrl, dir, theme })}`);
+  await page.goto(served.url({ dir, theme }));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
 }
 
@@ -157,7 +163,7 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
   check(byText['Отменено']?.scheme === 'error', `${tag}: danger badge`, byText['Отменено']);
   check(byText['Черновик']?.scheme === 'neutral' && byText['Черновик']?.background !== byText['Прочее']?.background, `${tag}: hex badge tinted`, [byText['Черновик'], byText['Прочее']]);
   check(byText['Прочее']?.scheme === 'neutral', `${tag}: invalid colour falls back to neutral`, byText['Прочее']);
-  await page.screenshot({ path: resolve(outputDir, `table-intents-${theme}-${dir}.png`) });
+  if (outputDir) await page.screenshot({ path: resolve(outputDir, `table-intents-${theme}-${dir}.png`) });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
 
@@ -166,7 +172,8 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
     data: { tags: { status: { label: 'Статус', active: true } }, values: {} } }]));
   const chip = page.locator('sf-view-table#table .sf-table-tags sf-tag .sf-tag').first();
   await chip.waitFor();
-  await chip.click({ position: { x: 12, y: 8 } });
+  // The chip's own label, not a point of it: right to left the × stands at the left edge.
+  await chip.locator('.sf-tag-action').click();
   const tagMenu = page.locator('sf-menu-context[aria-label^="Настройка фильтра"] > .sf-context-menu');
   await tagMenu.waitFor();
   await page.waitForTimeout(250);
@@ -189,10 +196,11 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(await page.evaluate(() => document.activeElement?.classList.contains('sf-tag-action')), `${tag}: focus returns to the chip after Escape`);
-  const removeName = await page.locator('sf-view-table#table .sf-table-tags sf-tag sf-button-icon button').first().getAttribute('aria-label');
-  check(removeName === 'Удалить', `${tag}: chip keeps a separate remove action`, removeName);
+  const removeName = await page.locator('sf-view-table#table .sf-table-tags sf-tag sf-button-close button').first().getAttribute('aria-label');
+  check(removeName === 'Удалить Статус', `${tag}: chip keeps a separate remove action, named after the chip`, removeName);
 
-  // Row menu opens beside its button with the tail towards it.
+  // The row menu is the standard menu (sf-menu-context popup): it opens under its
+  // button, their start edges in line.
   const rowButton = page.locator('sf-view-table#table tbody tr').first().locator('td[data-key="settings"] button').first();
   await rowButton.click();
   const rowMenu = page.locator('sf-menu-context[aria-label="Действия со строкой"]');
@@ -200,26 +208,31 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
   await page.waitForTimeout(250);
   const buttonBox = await rowButton.boundingBox();
   const rowBox = await rowMenu.locator(':scope > .sf-context-menu').boundingBox();
-  const beside = dir === 'rtl' ? rowBox.x + rowBox.width <= buttonBox.x + 1 : rowBox.x >= buttonBox.x + buttonBox.width - 1;
-  const centered = Math.abs((rowBox.y + rowBox.height / 2) - (buttonBox.y + buttonBox.height / 2)) <= 3 || rowBox.y >= 0;
-  check(beside && centered && await rowMenu.getAttribute('position') === 'left', `${tag}: row menu beside its button`, { buttonBox, rowBox, position: await rowMenu.getAttribute('position') });
+  const under = rowBox.y >= buttonBox.y + buttonBox.height && rowBox.y <= buttonBox.y + buttonBox.height + 12;
+  const inLine = dir === 'rtl' ? Math.abs(rowBox.x + rowBox.width - (buttonBox.x + buttonBox.width)) <= 2 : Math.abs(rowBox.x - buttonBox.x) <= 2;
+  check(under && inLine, `${tag}: row menu under its button`, { buttonBox, rowBox });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
 
-  // Clicking the action-for-all label toggles it once, not twice. The band of
-  // bulk controls only exists while something is marked -- round two made it so,
-  // on the consumer's request -- so the pager is given a selection first.
+  // All records under the filter. The «для всех» checkbox of the pager's band is
+  // gone (owner decision C295, sf-pagination 1.9.0): the band is sf-bulk-actions,
+  // and «Выбрать все N» is its button, offered once the whole page is marked.
+  // The pager's event and its detail are the same.
+  const forAll = () => events('sf-pagination-action-for-all-change');
+  const bar = page.locator('#pager sf-bulk-actions');
+  const offer = bar.locator('[data-sf-bulk-offer]');
   await clearEvents();
   await page.evaluate(() => document.getElementById('pager').setAttribute('selected-count', '2'));
-  await page.locator('#pager sf-checkbox').first().locator('label').first().waitFor();
-  await page.locator('#pager sf-checkbox').first().locator('label').first().click();
-  await page.waitForTimeout(250);
-  const forAllByLabel = await events('sf-pagination-action-for-all-change');
-  check(JSON.stringify(forAllByLabel) === '[{"actionForAll":true}]', `${tag}: action-for-all label click toggles once`, forAllByLabel);
-  await page.locator('#pager sf-checkbox input[type="checkbox"]').first().click();
-  await page.waitForTimeout(250);
-  const forAllAfter = await events('sf-pagination-action-for-all-change');
-  check(JSON.stringify(forAllAfter) === '[{"actionForAll":true},{"actionForAll":false}]', `${tag}: action-for-all box click toggles back once`, forAllAfter);
+  await bar.getByText('Выбрано 2', { exact: true }).waitFor();
+  check(await page.locator('#pager sf-checkbox').count() === 0, `${tag}: the band draws no checkbox for all`);
+  check(await offer.count() === 0, `${tag}: a part of the page marked offers no «all»`);
+  await page.evaluate(() => document.getElementById('pager').setAttribute('selected-count', '10'));
+  await bar.getByText('Выбрать все 25', { exact: true }).click();
+  await bar.getByText('Выбраны все 25', { exact: true }).waitFor();
+  check(JSON.stringify(await forAll()) === '[{"actionForAll":true}]', `${tag}: «Выбрать все 25» takes all once`, await forAll());
+  await bar.getByText('Только эта страница (10)', { exact: true }).click();
+  await bar.getByText('Выбрано 10', { exact: true }).waitFor();
+  check(JSON.stringify(await forAll()) === '[{"actionForAll":true},{"actionForAll":false}]', `${tag}: «Только эта страница» goes back once`, await forAll());
 
   // Deleting a saved template on Apply is its own intent.
   await clearEvents();
@@ -236,7 +249,8 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
   const templateRow = templateMenu.locator('[data-context-submenu-anchor="old"]').first();
   await templateRow.waitFor();
   await templateRow.click();
-  const remove = page.locator('sf-menu-context[data-context-submenu] sf-button').filter({ hasText: 'Удалить' }).first();
+  // An item of the standard menu, not a button of its own.
+  const remove = page.locator('sf-menu-context[data-context-submenu]').getByText('Удалить', { exact: true });
   await remove.waitFor();
   await remove.click();
   await page.waitForTimeout(250);
@@ -264,11 +278,23 @@ for (const theme of ['light', 'dark']) for (const dir of ['ltr', 'rtl']) {
   const helper = await page.evaluate(() => window.labOuterHelper);
   check(JSON.stringify(helper) === '["outer"]', `${tag}: onAfterOpen receives only its own drawer`, helper);
 
-  // Modal events bubble too; the on* helper keeps its own modal only.
+  // Modal events bubble too; the on* helper keeps its own modal only. A window
+  // over a window is refused unless it is a question: at most two windows, the
+  // second only a question (owner decision C159 (7); sf-modal's open() in
+  // ui-source src/smart/modal/index.js, docs/docs.md).
   await clearEvents();
   await page.evaluate(() => document.getElementById('m-outer').open());
   await page.waitForTimeout(500);
-  await page.evaluate(() => document.getElementById('m-inner').open());
+  const second = await page.evaluate(() => document.getElementById('m-inner').open());
+  await page.waitForTimeout(300);
+  check(second?.outcome === 'refused' && second.reason === 'stacked', `${tag}: a second window that is no question is refused`, second);
+  check((await events('sf-modal-opened')).length === 1, `${tag}: a refused window says nothing opened`, await events('sf-modal-opened'));
+  const question = await page.evaluate(() => {
+    const inner = document.getElementById('m-inner');
+    inner.setAttribute('size', 'question');
+    return inner.open();
+  });
+  check(question?.outcome === 'applied', `${tag}: a question opens over a window`, question);
   await page.waitForTimeout(500);
   await page.evaluate(() => document.getElementById('m-inner').close());
   await page.waitForTimeout(500);
@@ -310,9 +336,10 @@ await page.waitForTimeout(300);
 check((await events('sf-view-table-template-select')).length === 1, 'Apply without a new choice emits no template select');
 
 await browser.close();
-const report = { schema: 'simai.framework.table-intents-browser.v1', lab: labUrl, failures, errors, observations };
-writeFileSync(resolve(outputDir, 'table-intents-browser.json'), `${JSON.stringify(report, null, 2)}\n`);
-console.log(`table intents: ${failures.length} failures, ${errors.length} errors`);
+await served.close();
+const report = { schema: 'simai.framework.table-intents-browser.v1', checks, failures, errors, observations };
+if (outputDir) writeFileSync(resolve(outputDir, 'table-intents-browser.json'), `${JSON.stringify(report, null, 2)}\n`);
+console.log(`table intents: ${checks} checks, ${failures.length} failures, ${errors.length} errors`);
 if (failures.length) console.log(JSON.stringify(failures.slice(0, 12), null, 1));
 if (errors.length) console.log(JSON.stringify(errors.slice(0, 8), null, 1));
 process.exit(failures.length || errors.length ? 1 : 0);

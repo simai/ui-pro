@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// Usage: node this-file <core-distr> <smart-root> <lab-fixture>
+// Usage: node this-file /absolute/path/to/output
+// Build output root is required: the free output with the set laid into
+// smart/smart (scripts/run-browser-probes.mjs makes it). The probe serves its
+// lab page itself, on a free port (tests/fixtures/probe-lab.mjs).
+//
 // A tab can be hidden for its whole load -- opened in the background, restored
 // with a session, behind another window -- and a hidden tab pauses
 // requestAnimationFrame. The loader used to schedule its work, bootstrap
@@ -10,51 +14,15 @@
 // The tab is emulated the way a paused one behaves: document.hidden is true and
 // requestAnimationFrame never calls back. Nothing is shown during the test, so
 // a loader that waits for a frame waits for ever and this probe says so.
-import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
-import {resolve, sep} from 'node:path';
 import {chromium} from 'playwright';
+import {serveLab} from '../fixtures/probe-lab.mjs';
 
 // The probe serves the bytes itself. python's http.server truncates a file now
 // and then under parallel requests -- the other Framework session found it, and
 // it explains two intermittent results of ours that were put down to a warming
 // server. A truncated core.js looks exactly like a loader that never starts,
 // which is the very thing this probe is here to judge.
-const [coreRoot, smartRoot, fixture] = process.argv.slice(2).map((path) => path && resolve(path));
-if (!coreRoot || !smartRoot || !fixture) {
-  throw new Error('Core distr, smart root and the lab fixture are required');
-}
-
-const types = new Map([
-  ['.js', 'text/javascript'], ['.mjs', 'text/javascript'], ['.css', 'text/css'],
-  ['.json', 'application/json'], ['.woff2', 'font/woff2'], ['.svg', 'image/svg+xml'],
-]);
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://localhost');
-  const roots = [['/distr/', coreRoot], ['/smartroot/', smartRoot]];
-  const match = roots.find(([prefix]) => url.pathname.startsWith(prefix));
-  try {
-    const file = match
-      ? resolve(match[1], decodeURIComponent(url.pathname.slice(match[0].length)))
-      : fixture;
-    if (match && !file.startsWith(match[1] + sep)) throw new Error('path escape');
-    const bytes = await readFile(file);
-    const extension = file.slice(file.lastIndexOf('.'));
-    response.writeHead(200, {
-      'Content-Type': types.get(extension) ?? 'text/html',
-      'Content-Length': bytes.length,
-    });
-    response.end(bytes);
-  } catch {
-    response.writeHead(404);
-    response.end();
-  }
-});
-await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const origin = `http://127.0.0.1:${server.address().port}`;
-const labUrl = `${origin}/lab.html`;
-const assetsUrl = `${origin}/distr`;
-const smartUrl = `${origin}/smartroot`;
+const served = await serveLab(process.argv[2], 'table-intents-lab.html');
 
 const failures = [];
 const browser = await chromium.launch();
@@ -71,7 +39,7 @@ await page.addInitScript(() => {
   };
   window.cancelAnimationFrame = () => {};
 });
-await page.goto(`${labUrl}?${new URLSearchParams({assets: assetsUrl, smart: smartUrl, dir: 'ltr', theme: 'light'})}`);
+await page.goto(served.url({dir: 'ltr', theme: 'light'}));
 
 try {
   // The lab's own readiness waits for sf-view-table to be defined, so reaching it at
@@ -125,7 +93,7 @@ if (!late.defined) {
 
 console.error(JSON.stringify({state, late}, null, 1));
 await browser.close();
-server.close();
+await served.close();
 
 if (failures.length) {
   console.error(JSON.stringify(failures, null, 2));

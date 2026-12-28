@@ -11,7 +11,9 @@
 // verify-package-reproducibility.cjs). The two are combined into one output root
 // with the package folders and the package rule file in smart/smart, and each
 // probe gets the roots it asks for, read from the sentence it throws when it is
-// not given them (as ui-source's scripts/run-browser-probes.mjs does).
+// not given them (as ui-source's scripts/run-browser-probes.mjs does). None is
+// left out: a probe that needs a served page serves it itself, on a free port
+// (tests/fixtures/probe-lab.mjs).
 //
 // The probes run from the overlay (scripts/overlay.mjs; default .overlay/,
 // made by scripts/test.mjs or here when absent), so their fixtures and imports
@@ -56,8 +58,6 @@ const roots = {
   core: join(combined, 'core'),
 };
 
-// Probes that drive a served lab and take URLs; not part of a build's evidence.
-const needsLab = new Set(['composition-routing', 'loader-hidden-tab', 'table-intents', 'table-search-caret']);
 const WANTS = [
   [/Smart output root and distr root/u, () => [roots.smart, roots.core]],
   [/Core and Smart output roots/u, () => [roots.core, roots.smartParent]],
@@ -66,10 +66,9 @@ const WANTS = [
 ];
 
 const own = readdirSync(join(PACKAGE_ROOT, 'tests', 'browser')).sort();
-const results = {passed: [], failed: [], skipped: [], unknown: [], cli: own.filter((name) => name.endsWith('.cli.js'))};
+const results = {passed: [], failed: [], unknown: [], cli: own.filter((name) => name.endsWith('.cli.js'))};
 for (const file of own.filter((name) => name.endsWith('.browser.mjs'))) {
   const name = file.replace('.browser.mjs', '');
-  if (needsLab.has(name)) { results.skipped.push(name); continue; }
   const path = join(overlay, 'tests', 'browser', file);
   const source = readFileSync(path, 'utf8');
   const wanted = WANTS.find(([pattern]) => pattern.test(source));
@@ -86,7 +85,6 @@ for (const file of own.filter((name) => name.endsWith('.browser.mjs'))) {
 console.log(JSON.stringify({
   passed: results.passed.length,
   failed: results.failed,
-  skipped: {count: results.skipped.length, why: 'these drive a served lab and take URLs', names: results.skipped},
   unknown: {count: results.unknown.length, names: results.unknown},
   cli: {count: results.cli.length, why: 'page functions against a fixture server and a published runtime; not run here'},
   unaccounted: own.filter((name) => !name.endsWith('.browser.mjs') && !name.endsWith('.cli.js')),

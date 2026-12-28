@@ -1,5 +1,9 @@
 #!/usr/bin/env node
-// Usage: PLAYWRIGHT_MODULE=… node this-file <lab> <distr> <smart-root> <output-dir>
+// Usage: node this-file /absolute/path/to/output [folder for the pictures]
+// Build output root is required: the free output with the set laid into
+// smart/smart (scripts/run-browser-probes.mjs makes it). The probe serves its
+// lab page itself, on a free port (tests/fixtures/probe-lab.mjs).
+//
 // Text can arrive without keystrokes: a keyboard-layout switcher, dictation or
 // an on-screen keyboard insert it whole. While a width transition runs under
 // the focused field, Chrome leaves the caret uncommitted and every insertion
@@ -7,10 +11,11 @@
 // therefore not animate its width while it holds focus.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { serveLab } from '../fixtures/probe-lab.mjs';
 
-const [labUrl, assetsUrl, smartUrl, outputDir] = process.argv.slice(2);
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-mkdirSync(outputDir, { recursive: true });
+const served = await serveLab(process.argv[2], 'table-intents-lab.html');
+const outputDir = process.argv[3] ? resolve(process.argv[3]) : null;
 const failures = [];
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -18,7 +23,7 @@ const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 
 await page.setViewportSize({ width: 1100, height: 760 });
-await page.goto(`${labUrl}?${new URLSearchParams({ assets: assetsUrl, smart: smartUrl, dir: 'ltr', theme: 'light' })}`);
+await page.goto(served.url({ dir: 'ltr', theme: 'light' }));
 await page.waitForFunction(() => document.documentElement.dataset.ready === 'true');
 
 const search = 'sf-view-table#table sf-input[name=sf_table_search] input';
@@ -58,9 +63,13 @@ for (const word of ['Вторая', 'Second']) {
 }
 
 const observed = { ...focused, errors };
-writeFileSync(resolve(outputDir, 'table-search-caret.json'), `${JSON.stringify(observed, null, 2)}\n`);
-await page.screenshot({ path: resolve(outputDir, 'table-search-caret.png') });
+if (outputDir) {
+  mkdirSync(outputDir, { recursive: true });
+  writeFileSync(resolve(outputDir, 'table-search-caret.json'), `${JSON.stringify(observed, null, 2)}\n`);
+  await page.screenshot({ path: resolve(outputDir, 'table-search-caret.png') });
+}
 await browser.close();
+await served.close();
 
 if (errors.length) failures.push({ pageErrors: errors });
 if (failures.length) throw new Error(JSON.stringify(failures, null, 2));

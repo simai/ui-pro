@@ -1,20 +1,25 @@
 #!/usr/bin/env node
 // Browser acceptance for generic cross-composite routing with real sf-view-table
-// instances. Usage: PLAYWRIGHT_MODULE=/abs/playwright/index.mjs node
-//   composition-routing.browser.mjs <lab-url> <distr-url> <smart-url> <source-url> <output-dir>
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// instances.
+// Usage: node this-file /absolute/path/to/output [folder for the pictures]
+// Build output root is required: the free output with the set laid into
+// smart/smart (scripts/run-browser-probes.mjs makes it). The probe serves its
+// lab page itself, on a free port (tests/fixtures/probe-lab.mjs).
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { serveLab } from '../fixtures/probe-lab.mjs';
 
-const [labUrl, assetsUrl, smartUrl, sourceUrl, outputDir] = process.argv.slice(2);
-if (!labUrl || !assetsUrl || !smartUrl || !sourceUrl || !outputDir) throw new Error('usage: lab distr smart source output');
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-mkdirSync(outputDir, { recursive: true });
+const served = await serveLab(process.argv[2], 'composition-routing-lab.html');
+const outputDir = process.argv[3] ? resolve(process.argv[3]) : null;
+if (outputDir) mkdirSync(outputDir, { recursive: true });
+const picture = (name, fullPage) => outputDir && page.screenshot({ path: resolve(outputDir, name), fullPage });
 
 const failures = [];
 const errors = [];
 const observations = {};
-const check = (value, name, details = null) => { if (!value) failures.push({ name, details }); };
+let checks = 0;
+const check = (value, name, details = null) => { checks += 1; if (!value) failures.push({ name, details }); };
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -22,13 +27,12 @@ page.on('pageerror', (error) => errors.push(error.message));
 page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
 page.on('request', (request) => {
-  if (/^https?:/u.test(request.url()) && !request.url().startsWith('http://127.0.0.1:8766/')) errors.push(`external request: ${request.url()}`);
+  if (/^https?:/u.test(request.url()) && !request.url().startsWith(`${served.origin}/`)) errors.push(`external request: ${request.url()}`);
 });
 
 async function open({ width = 1280, theme = 'light', dir = 'ltr' } = {}) {
   await page.setViewportSize({ width, height: 900 });
-  const query = new URLSearchParams({ assets: assetsUrl, smart: smartUrl, source: sourceUrl, theme, dir });
-  await page.goto(`${labUrl}?${query}`);
+  await page.goto(served.url({ theme, dir }));
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', null, { timeout: 30000 });
   await page.waitForFunction(() => document.querySelectorAll('sf-view-table .sf-table').length === 5, null, { timeout: 30000 });
 }
@@ -99,7 +103,8 @@ await page.waitForTimeout(1000);
 state = await lab();
 const race = state.results.slice(beforeRace).filter((entry) => entry.key === 'workspace/lines');
 observations.race = race;
-check(race.length === 2 && race[0].applied === true && race[1].applied === false && race[1].sequence < race[0].sequence, 'newest answer applied, older late answer refused', race);
+check(race.length === 2 && race[0].applied.outcome === 'applied'
+  && race[1].applied.outcome === 'refused' && race[1].applied.reason === 'stale' && race[1].sequence < race[0].sequence, 'newest answer applied, older late answer refused', race);
 check(JSON.stringify(await rowsOf('workspace', 'lines')) === '["l-11","l-12"]', 'visible rows belong to the newest context', await rowsOf('workspace', 'lines'));
 
 // Remount the whole scope five times; one selection still yields one delivery.
@@ -143,15 +148,16 @@ state = await lab();
 const late = state.results.slice(beforeRemoval).filter((entry) => entry.key === 'workspace/lines');
 const dataState = await page.evaluate(() => document.querySelector('sf-composition-scope[data-sf-composition-id="workspace"] sf-view-table[data-sf-endpoint="lines"]').getAttribute('data-state'));
 observations.lateAfterTargetRemount = { late, dataState };
-check(late.length === 2 && late.find((entry) => !entry.applied) && late.find((entry) => entry.applied)
-  && late.find((entry) => !entry.applied).sequence < late.find((entry) => entry.applied).sequence, 'removed target refuses its old answer and re-requests once after remount', late);
+const refusedLate = late.find((entry) => entry.applied.outcome === 'refused');
+const appliedLate = late.find((entry) => entry.applied.outcome === 'applied');
+check(late.length === 2 && refusedLate?.applied.reason === 'stale' && refusedLate.sequence < appliedLate?.sequence, 'removed target refuses its old answer and re-requests once after remount', late);
 check(dataState === null, 'remounted target leaves the loading state after the new answer', dataState);
 check(state.intents.every((entry) => !entry.key.startsWith('archive/')), 'archive scope never receives workspace traffic', null);
 
 // Accessibility and layout across widths and themes.
 const a11y = await page.evaluate(() => [...document.querySelectorAll('sf-view-table')].map((element) => element.getAttribute('aria-label')));
 check(a11y.every(Boolean) && new Set(a11y).size === a11y.length, 'every routed table keeps a distinct accessible name', a11y);
-await page.screenshot({ path: resolve(outputDir, 'routing-wide-light.png'), fullPage: false });
+await picture('routing-wide-light.png', false);
 await open({ width: 390, theme: 'dark' });
 const narrow = await page.evaluate(() => ({ viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
 observations.narrowDark = narrow;
@@ -159,17 +165,16 @@ check(narrow.scrollWidth <= narrow.viewport, 'narrow dark layout has no document
 await rowCheckbox('workspace', 'orders', 'Заказ 1').check();
 await settle();
 check(JSON.stringify(await rowsOf('workspace', 'lines')) === '["l-11","l-12"]', 'routing works at narrow width in dark theme', await rowsOf('workspace', 'lines'));
-await page.screenshot({ path: resolve(outputDir, 'routing-narrow-dark.png'), fullPage: true });
+await picture('routing-narrow-dark.png', true);
 await open({ width: 1280, dir: 'rtl' });
 await rowCheckbox('workspace', 'orders', 'Заказ 1').check();
 await settle();
 check(JSON.stringify(await rowsOf('workspace', 'lines')) === '["l-11","l-12"]', 'routing works in RTL', await rowsOf('workspace', 'lines'));
-await page.screenshot({ path: resolve(outputDir, 'routing-wide-rtl.png'), fullPage: false });
+await picture('routing-wide-rtl.png', false);
 
 await browser.close();
-const screenshots = Object.fromEntries(['routing-wide-light.png', 'routing-narrow-dark.png', 'routing-wide-rtl.png']
-  .map((name) => [name, createHash('sha256').update(readFileSync(resolve(outputDir, name))).digest('hex')]));
-const result = { status: failures.length || errors.length ? 'failed' : 'passed', failures, errors, observations, screenshots };
-writeFileSync(resolve(outputDir, 'routing-browser.json'), `${JSON.stringify(result, null, 2)}\n`);
-process.stdout.write(`${JSON.stringify({ status: result.status, failures, errors: errors.slice(0, 8) })}\n`);
+await served.close();
+const result = { status: failures.length || errors.length ? 'failed' : 'passed', checks, failures, errors, observations };
+if (outputDir) writeFileSync(resolve(outputDir, 'routing-browser.json'), `${JSON.stringify(result, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ status: result.status, checks, failures, errors: errors.slice(0, 8) })}\n`);
 if (result.status !== 'passed') process.exitCode = 1;
