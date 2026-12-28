@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.13",
+  "version": "1.45.14",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -701,10 +701,7 @@
         },
         "rows": "list"
       },
-      "summary": "Apply rows answering the newest pending context query. Returns false and changes nothing for a stale, repeated or unknown sequence.",
-      "x-returns": {
-        "type": "boolean"
-      }
+      "summary": "Apply rows answering the newest pending context query and answer {outcome: applied}. For a stale, repeated or unknown sequence, or rows that are no list, nothing changes and the answer is {outcome: refused, reason: stale}."
     },
     "clear-selection": {
       "summary": "Clear the explicit selection of this instance; emits the selection port once when it changes."
@@ -2472,6 +2469,13 @@
           "changes": [
             "version 1.45.13 (2026-12-27): a patch. In an sf-view whose host keeps the person's columns the table takes them from the host's answer and neither reads nor writes columnSettings and widths under preferences-key: that record is one per list, so one saved view's columns came up in the others. The record is not cleared, and its other fields are used as before; a list given another port whose host keeps no columns has them in the browser again. A table alone, or under a host without column_settings, is as it was",
             "Ported from the View set (its sf-view-table 1.46.8 and the round after it, ui-view 124048ab)"
+          ]
+        },
+        {
+          "from": "1.45.13",
+          "to": "1.45.14",
+          "changes": [
+            "version 1.45.14 (2026-12-28): a patch, words only. The reference says what applyQueryResult answers: {outcome: applied}, or {outcome: refused, reason: stale} with nothing changed; it said a boolean, which the method no longer gives. A host that reads the answer as true or false takes a refusal for an applied answer: read outcome"
           ]
         }
       ]
