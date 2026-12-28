@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.15",
+  "version": "1.42.16",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1865,6 +1865,13 @@
         "changes": [
           "version 1.42.15 (2026-12-28): a patch. A view the page chooses with selectViewProfile while a record is on its way, and the host refuses, no longer leaves the card without the record: its answer had given way to the choice, so the record is read again. As the View set does since its 1.47.15"
         ]
+      },
+      {
+        "from": "1.42.15",
+        "to": "1.42.16",
+        "changes": [
+          "version 1.42.16 (2026-12-29): a patch. In the arranging, the name and the hint typed for a field, and the name typed for a view, are written for the record and the field they were typed over: with a record of another collection in the card by then, or another field in the same place, the last change such a control says as it goes is dropped. It was written into the arrangement of the other collection, or renamed its view"
+        ]
       }
     ]
   },
@@ -1878,7 +1885,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "db47291ff683924394b542f1c0ec751eb14b8a4e621a70de9bd567f39052c46a"
+        "sha256": "d0edd2e030c2a1f33e758c56b078b7a38e30e390c4d028514be6177515729801"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",

@@ -258,3 +258,32 @@ test('a view the page chose while a record was on its way, refused by the host: 
     assert.deepEqual([one.recordOnItsWay, one.record.record_id], [false, 'r2'], refusal.answer);
   }
 });
+
+// Chrome says the last change of a field typed in as the render takes it off the page,
+// and by then the next record may be here (sf-view-properties 1.42.16).
+test('a name typed in the arranging for one record is not written into the arrangement of the next', async () => {
+  const draw = (name) => fromSource('src/smart/view-properties/js/templates/default.js', name, {keyed: (_key, one) => one});
+  const [settings, views] = [draw('renderFieldSettings'), draw('renderViewProfiles')];
+  const drawnBy = (one) => {
+    const context = {component: one, entriesKey: one.entriesKey, viewProfiles: one.viewProfiles, canDeleteViewProfile: () => true};
+    return [handlers(settings(context, NAME, 'name'), 'change', '').slice(0, 2), handlers(views(context), 'change', '').slice(0, 1)].flat();
+  };
+  const typed = {target: {value: 'typed for the first'}, detail: {}};
+  const one = card('auto');
+  one.cancelEdit();
+  one._layerCopy = () => ({fields: {}, sections: {}, groups: {}});
+  assert.equal(one.startConfiguringView(), true);
+  const before = drawnBy(one);
+  assert.equal(before.length, 3, 'the label, the hint and the name of a view');
+  one.setAttribute('collection', 'products');
+  await settle();
+  for (const say of before) say(typed);
+  await one.reads[0].land();
+  assert.equal(one.configuring, true, 'the arranging goes on over the next record');
+  for (const say of before) say(typed);
+  await settle();
+  assert.deepEqual([one.sent, one.layerDraft.fields], [[], {}]);
+  drawnBy(one)[0](typed);
+  await settle();
+  assert.deepEqual(one.sent.map(({intent, collection, view}) => [intent, collection, view.fields.name.label]), [['view.save', 'products', 'typed for the first']]);
+});

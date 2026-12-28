@@ -121,10 +121,16 @@ function renderConfigureBar(context) {
 // than under every field at once. Drawn under each field they were four controls
 // per row, so a group of eight fields was thirty-two controls and the
 // arrangement -- the thing being edited -- could no longer be read.
+//
+// Of one field of one record: a name typed for the record before was written into
+// the arrangement of the next collection, by the field's last change (Chrome says it
+// as the render takes the field away) or by the same control drawn for another field.
 function renderFieldSettings(context, field, key) {
     const variants = Array.isArray(field.variantOptions) ? field.variantOptions : [];
+    const still = context.component.drawnFor?.() ?? (() => true);
+    const set = (patch) => (still() ? context.component.setFieldView(key, patch) : false);
 
-    return html`
+    return keyed(context.entriesKey, keyed(key, html`
         <sf-popover placement="bottom-end" width="16rem" label=${context.fieldSettingsText}
                     data-settings-for=${key}>
             <sf-button-icon
@@ -147,7 +153,7 @@ function renderFieldSettings(context, field, key) {
                             aria-label=${context.fieldLabelText}
                             placeholder=${String(field.label ?? key)}
                             value=${String(field.label ?? '')}
-                            @change=${(event) => context.component.setFieldView(key, {
+                            @change=${(event) => set({
                                 label: String(event.target?.value ?? '').trim() || null,
                             })}
                     ></sf-input>
@@ -161,7 +167,7 @@ function renderFieldSettings(context, field, key) {
                             aria-label=${context.hintText}
                             placeholder=${context.hintText}
                             value=${String(field.hint ?? '')}
-                            @change=${(event) => context.component.setFieldView(key, {hint: event.target?.value ?? ''})}
+                            @change=${(event) => set({hint: event.target?.value ?? ''})}
                     ></sf-input>
                 </label>
                 ${variants.length
@@ -182,7 +188,7 @@ function renderFieldSettings(context, field, key) {
                                             value: String(variant.value ?? variant),
                                             selected: String(field.variant ?? '') === String(variant.value ?? variant),
                                         }))}
-                                        @change=${(event) => context.component.setFieldView(key, {variant: event.detail?.value ?? null})}
+                                        @change=${(event) => set({variant: event.detail?.value ?? null})}
                                 ></sf-dropdown>
                             </label>`
                         : nothing}
@@ -192,14 +198,14 @@ function renderFieldSettings(context, field, key) {
                             size="1/2"
                             data-action="width"
                             ?checked=${field.width === 'full'}
-                            @change=${(event) => context.component.setFieldView(key, {
+                            @change=${(event) => set({
                                 width: event.target?.checked ? 'full' : 'half',
                             })}
                     ></sf-switch>
                 </label>
             </div>
         </sf-popover>
-    `;
+    `));
 }
 
 // The two controls a field carries while the view is arranged: taking it out of
@@ -1412,11 +1418,13 @@ function renderSectionIcon(context, section) {
 function renderViewProfiles(context) {
     const profiles = context.viewProfiles ?? [];
     if (!profiles.length) return nothing;
+    // A name typed for a view of the record before is not given to one of the next.
+    const still = context.component.drawnFor?.() ?? (() => true);
 
     return html`
         <section class="sf-property-view-profiles flex flex-col gap-1/3">
             <h3 class="sf-property-view-profiles-title">${context.viewProfileLabel}</h3>
-            ${profiles.map((profile) => html`
+            ${profiles.map((profile) => keyed(context.entriesKey, keyed(profile.id, html`
                 <div class="sf-property-view-profile flex items-cross-center gap-1/3" data-profile=${profile.id}>
                     <sf-input
                             size="1/2"
@@ -1425,8 +1433,8 @@ function renderViewProfiles(context) {
                             value=${profile.label}
                             aria-label=${profile.label}
                             data-action="rename-profile"
-                            @change=${(event) => context.component.renameViewProfile(
-                                    profile.id, event.detail?.value ?? event.target?.value ?? '')}
+                            @change=${(event) => (still() ? context.component.renameViewProfile(
+                                    profile.id, event.detail?.value ?? event.target?.value ?? '') : null)}
                     ></sf-input>
                     <span class="sf-property-view-profile-scope color-on-surface-variant">
                         ${profile.shared ? context.sharedLayerText : context.personalLayerText}
@@ -1445,7 +1453,7 @@ function renderViewProfiles(context) {
                             @click=${() => context.component.deleteViewProfile(profile.id)}
                     ></sf-button-icon>
                 </div>
-            `)}
+            `)))}
             ${context.namingView ? renderNewViewName(context) : html`
                 <sf-button
                         appearance="outline"

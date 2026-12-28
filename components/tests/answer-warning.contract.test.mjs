@@ -170,7 +170,7 @@ test('this copy has no saved filters: filter.default is never raised', () => {
 });
 
 test('both editions are in the code, component.json and the manifest; the declared contracts stay', () => {
-  for (const [folder, versions, declared, version] of [['view', VERSIONS, '1.15.0', '1.49.4'], ['view-properties', CARD_VERSIONS, '1.18.0', '1.42.15']]) {
+  for (const [folder, versions, declared, version] of [['view', VERSIONS, '1.15.0', '1.49.4'], ['view-properties', CARD_VERSIONS, '1.18.0', '1.42.16']]) {
     const component = json(`src/smart/${folder}/component.json`);
     const manifest = json(`src/smart/${folder}/smart.manifest.json`);
     assert.deepEqual(component['x-port'].supports, versions, folder);
