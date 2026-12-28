@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
 import * as decimals from '../src/smart/view-properties/js/decimal.js';
 import * as money from '../src/smart/view-properties/js/money.js';
 import * as requisites from '../src/smart/view-properties/js/requisites.js';
 import * as rows from '../src/smart/view-properties/js/rows.js';
-import {fromSource, handlers} from './fixtures/class-harness.mjs';
+import {cardClass, fromSource, handlers} from './fixtures/class-harness.mjs';
 
 // What is half typed is held by the control alone, so a control kept for its place and
 // given to another field, or to another row, shows it there (sf-view-properties 1.42.17).
@@ -52,4 +53,41 @@ test('a row taken out or moved leaves no control to the next one; a row added to
   assert.notEqual(removed['plan[1].day'], first['plan[1].day'], 'a row taken out');
   press('down', 1)();
   assert.notEqual(under()['plan[1].day'], removed['plan[1].day'], 'a row moved');
+});
+
+// sf-view-properties 1.42.18: a refused text goes with the control it was typed in.
+test('the mistake of a half-typed date goes with its control, and holds the save while its section is shut', () => {
+  const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
+  const Card = cardClass({SaveKeys, document: page, CSS: {escape: String}, versionAtLeast: () => true, fieldRefusal: () => null,
+    fieldConditions: (field, values) => ({visible: field.key !== 'from' || !values.get('kind'), enabled: true})});
+  const make = () => {
+    const one = new Card();
+    let drawnThen = null;
+    Object.assign(one, {sections: [{key: 's1', groups: [{key: 'a', fields: [{key: 'kind', value: ''}, {key: 'from', value: '2026-10-14'}]}]}, {key: 's2', groups: [{key: 'b', fields: [{key: 'paid'}]}]}],
+      selectedSection: 's1', record: {}, wide: true, hostPort: {version: '1.24.0'}, _readShownGroups() {}, _sectionChanged() {}, whenRendered: (done) => { drawnThen = done; }});
+    Object.defineProperty(one, 'openAll', {value: true});
+    one._fieldRoot = (key) => (one._fieldsOnScreen().here.some((field) => field.key === key) ? {} : null);
+    const control = {isConnected: true, addEventListener() {}};
+    one.askedErrors.hold('from', {control, message: 'no such date'});
+    one.askedErrors.askAll = () => {};
+    return {one, control, draw: () => { const done = drawnThen; drawnThen = null; done?.(); }, held: () => [...one.inputErrors.keys()]};
+  };
+  const turned = make();
+  assert.deepEqual(turned.held(), ['from']);
+  turned.one.selectSection('s2');
+  turned.control.isConnected = false;
+  turned.draw();
+  assert.deepEqual(turned.held(), ['from'], 'its section is shut');
+  turned.one.selectSection('s1');
+  turned.draw();
+  assert.deepEqual(turned.held(), [], 'drawn anew with the value it holds');
+  const hidden = make();
+  hidden.one.changeField({key: 'kind', value: ''}, 'x');
+  hidden.control.isConnected = false;
+  hidden.draw();
+  assert.deepEqual(hidden.held(), [], 'hidden by its condition');
+  const kept = make();
+  kept.one.changeField({key: 'paid'}, '2026-01-01');
+  kept.draw();
+  assert.deepEqual(kept.held(), ['from'], 'still on screen');
 });

@@ -2713,6 +2713,7 @@ class SfPropertyView extends PropertyViewElement {
         // the edit stays, and the foot has its Save again.
         // A surface open all at once asks at the foot, whatever the section.
         if (this.switchAsk && !this.openAll && this.editing?.section !== this.selectedSection) this.switchAsk = null;
+        this._forgetGoneEntries();
         this.requestComponentUpdate("section");
         // A section that starts reads the groups it has not read at this
         // revision (port 1.15.0, group-load).
@@ -2833,6 +2834,7 @@ class SfPropertyView extends PropertyViewElement {
         // later save the person confirmed.
         if (this.confirmation) this._switchAfterSave = null;
         this.confirmation = null;
+        this._forgetGoneEntries();
         this.requestComponentUpdate("changed");
         return this;
     }
@@ -2881,6 +2883,20 @@ class SfPropertyView extends PropertyViewElement {
     // the View set's sf-view-properties 1.43.0.
     _askFields() {
         this.askedErrors.askAll(this._editedFields());
+    }
+
+    // What a field refused is held in its control. The control gone and the field
+    // drawn anew (its section left and opened again, its condition met again), or
+    // hidden by its condition, the entry is no more: its mistake stood under a right
+    // value and shut Save. In a section not open it holds the save, as before.
+    _forgetGoneEntries() {
+        if (![...this.askedErrors.keys()].length) return;
+        this.whenRendered(() => {
+            const edited = new Set(this._editedFields().map((field) => String(field.key ?? "")));
+            for (const [key, control] of [...this.askedErrors.held]) {
+                if (!control.isConnected && (this._fieldRoot(key) || !edited.has(key))) this.askedErrors.hold(key, null);
+            }
+        }, {next: true});
     }
 
     _fieldAsking() {
