@@ -107,8 +107,8 @@ try {
       if (phone) await one.tap(); else await one.click();
       await page.waitForTimeout(250);
     };
-    const edit = (group) => press(card.locator(`[data-group="${group}"] [data-action="edit"] button`));
-    const action = (name) => press(card.locator(`[data-action="${name}"] button`));
+    const edit = (group) => press(card.locator(`[data-group="${group}"] button[data-action="edit"]`));
+    const action = (name) => press(card.locator(`button[data-action="${name}"]`));
     const input = (key) => card.locator(`[data-key="${key}"] input, [data-key="${key}"] textarea, [data-field="${key}"] input, [data-field="${key}"] textarea`).filter({visible: true}).first();
     const type = async (key, value) => { await input(key).fill(value); await page.waitForTimeout(100); };
     const say = async (answer) => { await page.evaluate((one) => window.__say(one), answer); await page.waitForTimeout(400); };
@@ -122,7 +122,7 @@ try {
     const asked = () => card.locator('[data-switching]').filter({visible: true}).count();
     try {
       await page.goto('http://probe.test/');
-      await card.locator('[data-group="delivery"] [data-action="edit"] button').filter({visible: true}).first().waitFor({timeout: 20000});
+      await card.locator('[data-group="delivery"] button[data-action="edit"]').filter({visible: true}).first().waitFor({timeout: 20000});
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(400);
       await edit('delivery');

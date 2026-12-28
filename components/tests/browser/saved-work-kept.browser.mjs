@@ -281,7 +281,10 @@ const WALKS = {
     };
     const back = async (exit) => {
       await bar.waitFor();
-      if (await record.count() || await input.count()) fail(`${exit}: arranged, no fields to type into and no Save`);
+      // The arranging of a field has controls of its own; its value has none.
+      const typed = await page.locator('#c [data-field="name"] .sf-property-view-field-value input').count();
+      if (typed || await record.count()) fail(`${exit}: arranged, no fields to type into and no Save`, {typed, saves: await record.count()});
+      await page.waitForTimeout(400);
       if (process.env.PROBE_SHOTS) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-${scene}-${page.viewportSize().width}.png`)});
       await bar.locator(`button[data-action="${exit}"]`).click();
       await bar.waitFor({state: 'detached'});
