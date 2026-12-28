@@ -28,8 +28,8 @@ test('DF-10: «Мои файлы» make sf-progress-bar when a quota comes, not 
 test('DF-13: the package declares sf-editor-content retired, with its date', () => {
   const component = json('editor-content/component.json');
   const manifest = json('editor-content/smart.manifest.json');
-  assert.equal(component.version, '1.5.5');
-  assert.equal(manifest.version, '1.5.5');
+  assert.equal(component.version, '1.5.6');
+  assert.equal(manifest.version, '1.5.6');
   assert.equal(manifest.lifecycle, 'deprecated');
   assert.equal(manifest.compatibility.replacement, '<sf-editor>');
   assert.equal(component['x-retirement'].replacement, 'sf-editor');

@@ -393,6 +393,7 @@ class SfContentEditor extends ContentEditorElement {
         }
         this.markPicked();
         this.updateTabStop();
+        this.drawnDoc = this.doc;
     }
 
     /** Draws one block again in its place; the other blocks keep their elements. */
@@ -2314,6 +2315,10 @@ class SfContentEditor extends ContentEditorElement {
         event.stopPropagation();
         const address = event.type === "change" ? event.target.closest?.("[data-sf-zone-src]") : null;
         if (address) {
+            // A field typed in says its last change as it is taken off the page
+            // (Chrome). Of the Document before it is dropped: blocks are numbered
+            // alike in every one, so the next page took the address as its own.
+            if (this.drawnDoc !== this.doc) return;
             const value = String(event.detail?.value ?? address.value ?? event.target.value ?? "").trim();
             if (value) this.setSource(address.dataset.sfZoneSrc, value);
             return;
