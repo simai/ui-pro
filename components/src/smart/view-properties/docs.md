@@ -361,6 +361,9 @@ answer. With every group open (`mode="edit"`, `mode="create"`) the question stan
 once, in the place of «Сохранить» (since 1.42.6), and «Отмена» here drops the entries without
 `sf-view-properties-cancel`, which asks the page to close. A save on its way is waited
 for: the arranging opens once it applies, and a save not made keeps the entries.
+Arranged, such a card has the same «Готово» and «Отмена» of the arranging at its foot
+as any other and shows its fields without controls; after either every group is open
+again (since 1.42.6).
 
 ## A save that was not made (since 1.42.2)
 

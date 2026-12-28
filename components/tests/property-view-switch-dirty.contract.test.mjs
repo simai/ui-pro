@@ -442,6 +442,34 @@ test('one question on screen: under the edited group, or at the foot of a surfac
   }
 });
 
+test('a surface open all at once is arranged as any card is: the bar of the arranging, no fields to type into, and back', async () => {
+  const template = 'src/smart/view-properties/js/templates/default.js';
+  const [group, foot] = [fromSource(template, 'renderGroup'), fromSource(template, 'renderActions')];
+  const section = {key: 's', groups: [{key: 'g', fields: []}]};
+  const actions = (one) => Array.from(drawn(one).matchAll(/data-action="?(done-configuring|cancel-configuring|reset-view)"|data-action=(save|create)\b/gu), ([, arranging, record]) => arranging ?? record);
+  for (const mode of ['edit', 'create']) {
+    const one = arranged(card(), mode);
+    one.changed.clear();
+    const look = () => {
+      const context = {configuring: one.configuring, canConfigureView: true, openAll: one.openAll, mode, mayEdit: true, editing: null, changed: one.changed, errors: new Map(),
+        recordActions: [], hasHostSlot: () => false, visible: (list) => list ?? [], entryError: () => null, canChangeVisibility: () => true, canDeleteViewProfile: () => false,
+        groupAt: () => 0, groupCount: 1, fieldChoices: () => [], saveText: 'save', createText: 'create', component: one};
+      return [actions(foot(context)), /sf-property-view-group--editing/u.test(drawn(group(context, section, section.groups[0])))];
+    };
+    const open = [[mode === 'edit' ? 'save' : 'create'], true];
+    assert.deepEqual(look(), open, mode);
+    for (const leave of ['stopConfiguringView', 'cancelConfiguringView']) {
+      assert.equal(one.startConfiguringView(), true);
+      assert.ok(!one.panelMenuItems.some(({id}) => id === 'configure'), mode);
+      assert.deepEqual(look(), [['reset-view', 'cancel-configuring', 'done-configuring'], false], `${mode} ${leave}`);
+      await one[leave]();
+      assert.deepEqual([one.configuring, one.openAll, one.sent.length], [false, true, 0], `${mode} ${leave}`);
+      assert.ok(one.panelMenuItems.some(({id}) => id === 'configure'), mode);
+      assert.deepEqual(look(), open, `${mode} ${leave}`);
+    }
+  }
+});
+
 test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
   const template = 'src/smart/view-properties/js/templates/default.js';
   const asked = [];

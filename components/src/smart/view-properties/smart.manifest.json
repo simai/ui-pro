@@ -1797,7 +1797,8 @@
         "from": "1.42.5",
         "to": "1.42.6",
         "changes": [
-          "version 1.42.6 (2026-12-28): a patch, a card open all at once (mode=\"edit\", mode=\"create\") asks «Сохранить изменения?» once, in the place of «Сохранить». Since 1.42.2 the question stood under every group as well"
+          "version 1.42.6 (2026-12-28): a patch, a card open all at once (mode=\"edit\", mode=\"create\") asks «Сохранить изменения?» once, in the place of «Сохранить». Since 1.42.2 the question stood under every group as well",
+          "Arranged, that card has the arranging's own «Готово» and «Отмена» at the foot and shows its fields as any card does; after either it is open all at once again. Before there was no way out of the arranging, only «Сохранить» and «Отменить» of the record"
         ]
       }
     ]
@@ -1812,7 +1813,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "df747a58444247133ce8e2940ddd78f320c9ccde34f27dd776f2875538862373"
+        "sha256": "91592ddaabab4395d70da920861a6c4a3a1fadb5b1e65a809e04a4750db7069b"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",

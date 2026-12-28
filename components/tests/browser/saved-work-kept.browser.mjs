@@ -20,6 +20,9 @@
 //   the host did not answer is said beside Save;
 // - arranging: the same question before the arranging of the card, in one group
 //   and with every group open, once on screen, asked from the card's own menu;
+// - leaving: a card open all at once, an edit and a create, is arranged and left by
+//   «Готово» and by «Отмена», with nothing typed and with an entry dropped by the
+//   question: every group is open again;
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -55,7 +58,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${['card', 'switching', 'arranging', 'arranging-all'].includes(scene) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'card' || scene === 'arranging-all' ? 'edit' : 'auto'}"></sf-view-properties>`
+${(scene === 'card' || /^(?:switching|arranging|leaving)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -79,7 +82,7 @@ ${['card', 'switching', 'arranging', 'arranging-all'].includes(scene) ? `<sf-vie
       return Promise.resolve({answer:'applied'})}};
   var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:{editable:['personal'],layers:{}},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
     fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
-  var card={version:'1.25.0',capabilities:${scene.startsWith('arranging') ? "['view-settings']" : '[]'},raise:function(intent,p){p=copy(p||{});
+  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : '[]'},raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
     window.__sent.push([intent,p]);
     return new Promise(function(done){window.__save=done})}};
@@ -219,12 +222,11 @@ const WALKS = {
     const last = await page.evaluate(() => window.__sent.at(-1)[1]);
     if (last.group !== 'g' || last.values.name !== 'Третье и ещё') fail('«Сохранить» saves the edited group', last);
   },
-  async arranging(page, fail, scene) {
+  async arranging(page, fail) {
     const input = page.locator('#c [data-field="name"] input').first();
     const edit = page.locator('#c [data-group="g"] button[data-action="edit"]');
     const plate = page.locator('#c [data-switching]');
-    // What only the arranging draws. A card open all at once has no bar of its own for it.
-    const bar = page.locator('#c [data-action="remove-group"]').first();
+    const bar = page.locator('#c .sf-property-view-configure-bar');
     const action = () => page.evaluate(() => document.activeElement?.closest('[data-action]')?.dataset.action ?? null);
     const ask = async (text) => {
       await input.or(edit).first().waitFor({timeout: 20000});
@@ -259,14 +261,47 @@ const WALKS = {
     if ((await page.evaluate(() => window.__sent.at(-1)[1].values)).name !== 'Третье') fail('«Сохранить» saves the entry');
     await page.evaluate(() => { const done = window.__save; window.__save = null; done({answer: 'applied', record: window.__record('r1')}); });
     await bar.waitFor();
-    if (scene === 'arranging-all') await page.evaluate(() => { document.getElementById('c').stopConfiguringView(); });
-    else await page.locator('#c button[data-action="done-configuring"]').click();
+    await bar.locator('button[data-action="done-configuring"]').click();
     await bar.waitFor({state: 'detached'});
     const before = await page.evaluate(() => window.__sent.length);
     await ask('Четвёртое');
     await plate.locator('button[data-action="switch-cancel"]').click();
     await bar.waitFor();
     if (await page.evaluate(() => window.__sent.length) !== before) fail('«Отмена» writes nothing');
+  },
+  async leaving(page, fail, scene) {
+    const input = page.locator('#c [data-field="name"] input').first();
+    const bar = page.locator('#c .sf-property-view-configure-bar');
+    const menu = page.locator('#c [data-action="menu"]').first();
+    const record = page.locator(`#c button[data-action="${scene === 'leaving-create' ? 'create' : 'save'}"]`);
+    const plate = page.locator('#c [data-switching]');
+    const arrange = async () => {
+      await menu.click();
+      await page.getByRole('menuitem', {name: 'Настроить вид'}).click();
+    };
+    const back = async (exit) => {
+      await bar.waitFor();
+      if (await record.count() || await input.count()) fail(`${exit}: arranged, no fields to type into and no Save`);
+      if (process.env.PROBE_SHOTS) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-${scene}-${page.viewportSize().width}.png`)});
+      await bar.locator(`button[data-action="${exit}"]`).click();
+      await bar.waitFor({state: 'detached'});
+      await input.waitFor();
+      await menu.waitFor();
+      if (await record.count() !== 1) fail(`${exit}: every group is open again, with its Save`, await record.count());
+    };
+    await input.waitFor({timeout: 20000});
+    const was = await input.inputValue();
+    for (const exit of ['done-configuring', 'cancel-configuring']) {
+      await arrange();
+      await back(exit);
+      await input.fill('Первое');
+      await arrange();
+      await plate.waitFor();
+      await plate.locator('button[data-action="switch-cancel"]').click();
+      await back(exit);
+      if (await input.inputValue() !== was) fail(`${exit}: «Отмена» drops the entry`, await input.inputValue());
+    }
+    if (await page.evaluate(() => window.__sent.length)) fail('nothing is written', await page.evaluate(() => window.__sent));
   },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
@@ -279,7 +314,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;
@@ -304,7 +339,7 @@ try {
     page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     try {
       await page.goto('http://probe.test/');
-      await (WALKS[name] ?? WALKS.arranging)(page, fail, name);
+      await (WALKS[name] ?? WALKS[name.split('-')[0]])(page, fail, name);
       const drawn = await drawnTheme(page);
       if (drawn.theme !== theme) fail(`the page is drawn ${theme}`, drawn);
       if (process.env.PROBE_SHOTS && load === 1) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-${name}-${width}-${theme}.png`)});
