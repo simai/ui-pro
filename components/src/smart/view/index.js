@@ -2679,8 +2679,8 @@ class SfDataView extends DataViewElement {
         const revision = base_revision ?? this.columnSettings?.layers?.[layer]?.revision ?? targetRevision;
         // A host that does not keep a person's columns (no
         // personal-column-settings): the change holds on screen, and nothing
-        // is said. The filter window's «Сбросить» comes here too, and ended in
-        // an error about columns nobody had touched. As the View set does.
+        // is said: an error would name columns nobody had touched. As the
+        // View set does.
         if (!shared && !this.hostOffers("personal-column-settings")) {
             return Promise.resolve({answer: "unavailable", reason: "capability-not-provided", session: true});
         }
@@ -2914,8 +2914,8 @@ class SfDataView extends DataViewElement {
         if (event.type === "sf-pagination-load-more") return this.changeQuery({page: this.query.page + 1}, "show-more");
         if (event.type === "sf-pagination-count") return this.count(event.detail?.reason ?? "total");
         if (event.type === "sf-view-table-column-settings-reset") {
-            // The filter window's «Сбросить» says it too, without a reason:
-            // the layer alone, as before.
+            // Without a reason it is a page that called the table's
+            // requestColumnSettingsReset(): the person's layer alone.
             return event.detail?.reason === "columns" ? this.resetColumnSettings() : this.saveColumnSettings({}, {});
         }
         // The panel's cross says the selection is over. The rows hold it, so

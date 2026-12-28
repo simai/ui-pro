@@ -52,10 +52,12 @@ const answered = (payload, ids, more = {}) => ({answer: 'applied', sequence: pay
   records: ids.map((id) => ({id: String(id), revision: '1'})), columns: [{key: 'title'}], total: 6,
   echo: {page: payload.query.page, per_page: 2, search: payload.query.search, filters: payload.query.filters, sort: []}, ...more}});
 
-// The filter window's «Сбросить» asks for the person's columns to go too: it
-// is where a host that keeps them is told. One that keeps none is not asked,
-// and the person is not told of a save nobody asked for (View round 18, V1).
-test('Reset in the filter window: a host that keeps no columns is not asked, and nothing is said', async () => {
+// A page may ask the table to let the person's columns go
+// (requestColumnSettingsReset): a host that keeps them is told. One that keeps
+// none is not asked, and the person is not told of a save nobody asked for
+// (View round 18, V1). No button does: the filter window's «Сбросить» did until
+// sf-view-table 1.45.16 (table-filter-reset).
+test('The columns asked to go by the page: a host that keeps no columns is not asked, and nothing is said', async () => {
   for (const [capabilities, asked] of [[['row-actions', 'saved-views'], []], [['row-actions', 'personal-column-settings'], ['settings.save_personal']]]) {
     const sent = [];
     const view = new DataView();

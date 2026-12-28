@@ -10,8 +10,7 @@
 // - the close, Escape, a press outside and «Применить» each take it away and give
 //   the focus back to the filter's button; it opens again, and the page can be
 //   pressed after it;
-// - «Сбросить» drops what was marked, asks the host once and leaves it open; a host
-//   that keeps no columns of a person is not asked and no error is shown;
+// - «Сбросить» drops what was marked, asks the host for nothing and leaves it open;
 // - a template's «⋯» opens its menu over the sheet, and the sheet stays; its
 //   «Переименовать», «Удалить» and «Восстановить» do so, and the host is told of
 //   the deletion only by «Применить»;
@@ -136,7 +135,7 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone
   want(look.close.length === 1 && look.close[0], 'the close is not there, or lies under something', look);
   want(look.foot.length === 2 && look.foot.every(Boolean) && /^Применить/u.test(look.words[0]), 'the two buttons are not at the foot in sight, «Применить» first', look);
   want(look.fields > 0 && look.wide <= 0, 'no fields, or the page scrolls sideways', look);
-  // «Сбросить» drops what was marked and asks the host once; the sheet stays.
+  // «Сбросить» drops what was marked, says nothing to the host, the columns are not its own; the sheet stays.
   const box = dialog.locator('sf-checkbox input').first();
   const count = async () => /\(1\)/u.test(await apply.first().innerText());
   const before = await box.isChecked();
@@ -148,13 +147,7 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone
   want(await dialog.isVisible(), '«Сбросить» took the sheet away');
   want(await box.isChecked() === before && !await count(), '«Сбросить» left the mark or the count', await apply.first().innerText());
   const resets = await raised('settings.save_personal');
-  want(resets.length === 1 && Object.keys(resets[0].columnSettings ?? {}).length === 0, '«Сбросить» did not ask the host once for the defaults', resets);
-  // A host that keeps no columns of a person is not asked, and nothing is said.
-  await page.evaluate(() => { window.said = []; document.addEventListener('sf-notification', (event) => window.said.push(event.detail)); window.port.capabilities = window.port.capabilities.filter((one) => one !== 'personal-column-settings'); });
-  await press(dialog.getByRole('button', {name: 'Сбросить', exact: true}));
-  await page.waitForTimeout(400);
-  const quiet = await page.evaluate(() => window.said);
-  want((await raised('settings.save_personal')).length === 1 && quiet.length === 0, '«Сбросить» asks a host that keeps no columns, or says an error', quiet);
+  want(resets.length === 0, '«Сбросить» of the filter saved columns', resets);
   // A press outside, over the sheet's upper edge.
   await page.touchscreen.tap(195, look.top / 2);
   await gone('a press outside');
