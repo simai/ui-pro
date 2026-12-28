@@ -51,7 +51,7 @@ test('an incomplete entry a control reports is held per field, and only that con
   assert.match(report, /\} else if \(this\.controlErrors\.has\(key\)\) \{\n\s+this\.inputErrors\.delete\(key\);\n\s+this\.controlErrors\.delete\(key\);/u);
   assert.match(body(view, '    _clearInputs() {'), /this\.controlErrors\.clear\(\);/u);
   // The edit host hands the set's setFieldError to it.
-  assert.match(template, /setFieldError: \(target, message\) => context\.component\.reportFieldError\(target, message\),/u);
+  assert.match(template, /setFieldError: own\(\(target, message\) => context\.component\.reportFieldError\(target, message\)\),/u);
 });
 
 test('both saves stop while an entry is not a value, and Save says so by being disabled', () => {

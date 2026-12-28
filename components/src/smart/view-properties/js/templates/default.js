@@ -382,7 +382,11 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                         : nothing}
             </div>
             ${editing || context.configuring || field.readonly === true || !context.mayEdit || context.openAll
-                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap">${renderFieldValue(context, field, editing, {disabled})}</div>`
+                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap">${editing
+                            // Another record's field is another control: one kept would hold the
+                            // text typed for the record before and give it as the new one's.
+                            ? keyed(context.entriesKey, renderFieldValue(context, field, editing, {disabled}))
+                            : renderFieldValue(context, field, editing, {disabled})}</div>`
                     : html`
                         <button
                                 type="button"
@@ -973,6 +977,8 @@ function renderSwitchAsk(context) {
 }
 
 function renderActions(context, {panel = false} = {}) {
+    // No edited group on screen to ask in: never nowhere.
+    if (context.switchAtFoot) return html`${renderReasonField(context)}${renderSwitchAsk(context)}`;
     // A surface placed to show the object has no footer of its own (owner,
     // 2026-10-14): a reader sees values, not controls that would refuse.
     if (context.mode === 'view') return nothing;
@@ -1135,13 +1141,16 @@ function renderUnplaced(context) {
 // and whether the rare entries are shown. It is a menu because there is more than
 // one of them; pressing «⋯» used to run the first item straight away, so the
 // second never had anywhere to be.
-function renderMenuControl(context) {
-    const items = context.panelMenuItems;
-    const host = context.hasHostSlot('menu') ? context.hostSlot('menu') : null;
+function menuDrawn(context) {
     // The views are chosen from this menu too, so more than one of them is a
     // reason for it to stand even with nothing else in it.
     const views = !context.configuring && (context.viewProfiles?.length ?? 0) > 1;
-    if (!items.length && !host && !views) return nothing;
+    return context.panelMenuItems.length > 0 || context.hasHostSlot('menu') || views;
+}
+
+function renderMenuControl(context) {
+    if (!menuDrawn(context)) return nothing;
+    const host = context.hasHostSlot('menu') ? context.hostSlot('menu') : null;
 
     // Always the menu, never the one item drawn in its place. The place is the
     // panel's own: what belongs in it depends on the task, and a consumer that
@@ -1593,7 +1602,7 @@ function renderBody(context, railOutside = false, withActions = true) {
         <div class="sf-property-view-status" role="status" aria-live="polite" ?hidden=${!context.message}>
             ${context.message}
         </div>
-        ${!context.panel && (context.hasHostSlot('actions') || context.hasHostSlot('menu') || context.panelMenuItems.length)
+        ${!context.panel && (context.hasHostSlot('actions') || menuDrawn(context))
                 ? html`
                     <div class="sf-property-view-host-actions flex flex-wrap items-cross-center justify-end gap-1">
                         ${context.hasHostSlot('actions') ? context.hostSlot('actions') : nothing}

@@ -387,6 +387,9 @@ is sent once, as the host stored it.
 What goes out after the wait is what was pressed, for the record it was pressed for, though
 the page turned `mode` meanwhile; a group goes alone, and what was entered elsewhere in the
 form stays (since 1.42.11).
+A field writes for the record, and for the edit, it was drawn for. The value it gives once
+more as it leaves the page, or a file chosen in it, goes nowhere when the card shows another
+record by then, the same record opened again, or a later edit (since 1.42.12).
 
 ## A save that was not made (since 1.42.2)
 

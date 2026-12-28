@@ -343,6 +343,11 @@ class SfPropertyView extends PropertyViewElement {
         // cannot overwrite a field somebody else saved meanwhile.
         this.editing = null;
         this.changed = new Map();
+        // What the entries belong to: one record, one edit of it. A field is
+        // drawn for it (drawnFor) and writes into no other; closed between
+        // another record-id and the record it names.
+        this._entries = {};
+        this._entriesOpen = true;
         this.errors = new Map();
         // What is wrong with an entry a field control reports it cannot write
         // yet (inputErrors). The view's own, so a host's refusal does not
@@ -1519,9 +1524,37 @@ class SfPropertyView extends PropertyViewElement {
         }
     }
 
+    // Another edit, or the edit of another record: a field drawn before writes
+    // nothing into it. Its control gives its value once more as it leaves the
+    // page, and that value stood in the next record as unsaved.
+    _nextEntries() {
+        this._entries = {};
+    }
+
+    // The record that was asked for is here: what is drawn from now on is its own.
+    _openEntries() {
+        if (this._entriesOpen) return;
+        this._nextEntries();
+        this._entriesOpen = true;
+    }
+
+    // What a field holds while it is typed in is kept by (js/set-fields.js), and
+    // its control drawn by: the next record gets controls of its own.
+    get entriesKey() {
+        return this._entries;
+    }
+
+    // Asked by a field where it is drawn; the answer says, whenever it writes,
+    // whether its record and its edit are still the card's (js/field-value.js).
+    drawnFor() {
+        const entries = this._entries;
+        return () => this._entriesOpen && this._entries === entries;
+    }
+
     // Another record: nothing entered for the one before stays (docs.md,
     // record-id). It stayed, and the next Save wrote it into the new record.
     _dropEntries() {
+        this._entriesOpen = false;
         this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
@@ -1874,6 +1907,7 @@ class SfPropertyView extends PropertyViewElement {
             selectedSection: this.selectedSection,
             editing: this.editing,
             changed: this.changed,
+            entriesKey: this.entriesKey,
             errors: this.inputErrors.size ? new Map([...this.errors, ...this.inputErrors]) : this.errors,
             // An entry that is not a value yet holds both saves (port 1.16.0):
             // Save is drawn disabled while there is one, with the count of what
@@ -1900,6 +1934,7 @@ class SfPropertyView extends PropertyViewElement {
             confirmation: this.confirmation,
             switchAsk: this.switchAsk,
             switchQuestion: this.switchQuestion,
+            switchAtFoot: this.switchAtFoot,
             confirmSaveText: pageText(PROPERTY_VIEW_TEXT, "confirmSaveText", this),
             keepEditingText: pageText(PROPERTY_VIEW_TEXT, "keepEditingText", this),
             // C460, R-B: the reason of the change in the edit (port 1.23.0).
@@ -2135,6 +2170,7 @@ class SfPropertyView extends PropertyViewElement {
             return answer;
         }
         this.record = byGroup ? {...(answer.record ?? {}), revision: answer.revision ?? answer.record?.revision ?? null} : answer.record ?? null;
+        this._openEntries();
         this._takeChangeReason(answer);
         // Copied, not held by reference. Configuring moves a field between groups
         // in this array before the host answers -- «applied immediately» is what
@@ -2921,6 +2957,7 @@ class SfPropertyView extends PropertyViewElement {
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.editing = target;
+        this._nextEntries();
         this.changed.clear();
         this._clearInputs();
         this.errors.clear();
@@ -2972,6 +3009,7 @@ class SfPropertyView extends PropertyViewElement {
         this.switchAsk = null;
         this._switchAfterSave = null;
         this.editing = null;
+        this._nextEntries();
         this._resetReason();
         this.changed.clear();
         this._clearInputs();
@@ -2987,6 +3025,7 @@ class SfPropertyView extends PropertyViewElement {
 
     // The entries of a surface open all at once, dropped in place.
     _dropAll() {
+        this._nextEntries();
         this._releaseSave();
         this.switchAsk = null;
         this._switchAfterSave = null;
@@ -3015,6 +3054,8 @@ class SfPropertyView extends PropertyViewElement {
     // none, and it opens at once.
     _askOver(target) {
         this._commitFocusedEntry();
+        // With no edit there is nowhere to ask, and nothing to ask about.
+        if (!this.editing && !this.openAll) return false;
         if (!this._laterFields()) return false;
         if (this.editing) this._showSection(this.editing.section);
         this.switchAsk = target;
@@ -3036,6 +3077,18 @@ class SfPropertyView extends PropertyViewElement {
     // «Сохранить изменения?» -- no block's name (owner decision C462).
     get switchQuestion() {
         return this.switchAsk && (this.editing || this.openAll) ? pageText(PROPERTY_VIEW_TEXT, "switchUnsavedPlainText", this) : "";
+    }
+
+    // The edited group is the one that asks. A view without that group, a rare
+    // one hidden again or the phone's list of sections draws no such group, and
+    // the question was nowhere: the foot asks then, as on a surface open all at once.
+    get switchAtFoot() {
+        if (!this.switchAsk || !this.editing || this.openAll || this.configuring) return false;
+        const sections = this.visible(this.sections);
+        if (!this.wide && sections.length > 1 && this.phoneSection === null) return true;
+        const drawn = sections.find((section) => String(section.key) === this.selectedSection) ?? sections[0];
+        return String(drawn?.key) !== this.editing.section
+            || !this.visible(drawn?.groups).some((group) => String(group.key) === this.editing.group);
     }
 
     // The answer to «Сохранить изменения?» (owner decision C462, detail in
@@ -3114,7 +3167,8 @@ class SfPropertyView extends PropertyViewElement {
     // The question and the group asked for are on screen: their section may not
     // be the one open.
     _showSection(section) {
-        if (String(this.selectedSection) === section) return;
+        // The section chosen may stand behind the phone's list of them.
+        if (String(this.selectedSection) === section && (this.wide || this.phoneSection === section || this.sections.length < 2)) return;
         if (this.wide) this.selectSection(section);
         else this.openPhoneSection(section);
     }
@@ -3317,9 +3371,18 @@ class SfPropertyView extends PropertyViewElement {
             this._takeSections(this.record);
             this._keepEntries(left);
             // Something was entered meanwhile: the edit stays open with it.
-            if (!left.size && !this._filesComing.length) this.editing = null;
+            // A question over what was entered and taken back meanwhile is over
+            // too: what was asked for opens.
+            const over = !left.size && !this._filesComing.length;
+            const ask = over ? this.switchAsk : null;
+            if (over) {
+                this.editing = null;
+                this.switchAsk = null;
+                this._nextEntries();
+            }
             this._setState("ready");
             this.announceSaved(answer);
+            if (ask) this._openAsked(ask);
             return answer;
         }
         if (answer.answer === "conflict") {
@@ -3437,6 +3500,8 @@ class SfPropertyView extends PropertyViewElement {
                     // The id is the card's own doing: nobody left this save, and
                     // the question that waits for it is still about it.
                     Object.assign(this, {_saving, _sentEntries, _releases, uploads});
+                    if (this.getAttribute("mode") === "edit") this._entriesOpen = true;
+                    else this._openEntries();
                     if (answer.record) {
                         this.record = answer.record;
                         this._takeSections(answer.record);
@@ -3816,6 +3881,7 @@ class SfPropertyView extends PropertyViewElement {
             return answer;
         }
         this.record = answer.record ?? this.record;
+        this._openEntries();
         this._takeSections(answer.record);
         this.view = answer.record?.view ?? this.view;
         this.layerDraft = this.configuring ? this._layerCopy(this.viewTarget) : null;
@@ -3868,6 +3934,7 @@ class SfPropertyView extends PropertyViewElement {
             return answer;
         }
         this.record = answer.record ?? this.record;
+        this._openEntries();
         this._takeSections(answer.record);
         this.view = answer.record?.view ?? this.view;
         // What was entered since the person was asked stays, with its edit.
@@ -3876,6 +3943,7 @@ class SfPropertyView extends PropertyViewElement {
             this._releaseSave();
             if (this.editing) this[asked ? "_holdReason" : "_resetReason"]();
             this.editing = null;
+            this._nextEntries();
             this.changed.clear();
             this._clearInputs();
         }

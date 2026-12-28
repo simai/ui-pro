@@ -25,15 +25,16 @@
 //   question: every group is open again;
 // - viewing: another view of the card chosen in «⋯» over an entry asks the same question;
 //   Esc stays, «Отмена» drops the entry and opens the view, «Сохранить» saves first
-//   (sf-view-properties 1.42.7; not run in the browser yet);
+//   (sf-view-properties 1.42.7); text typed for one record is not in the next one, nor in the
+//   same one opened again, and there another view opens at once (1.42.12, 1.42.13);
 // - file: «Сохранить» over a file on its way sends nothing and is busy until it is in, then sends it
-//   with the text, once; a file of another record is written nowhere (sf-view-properties 1.42.9;
-//   not run in the browser yet);
+//   with the text, once; a file of another record is written nowhere (sf-view-properties 1.42.9);
+//   with one view there is no «⋯»;
 // - filing: the way out pressed while «Сохранить» waits for the file, the card a panel: the
 //   cross and Escape ask the page at once, with the entries and the file counted, and once it
 //   closes the card nothing is sent; refused by the page, the wait goes on and the save goes;
 //   another view opens once the save applies, and a file that does not load or never comes
-//   opens none (sf-view-properties 1.42.9; not run in the browser yet);
+//   opens none (sf-view-properties 1.42.9);
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -337,6 +338,8 @@ const WALKS = {
       await plate.waitFor();
       if (!(await plate.innerText()).includes('Сохранить изменения?')) fail('another view asks', await plate.innerText());
       if (await view() !== 'full') fail('the view is not changed yet', await view());
+      // The question takes the focus a frame after it is drawn; a key goes to it from then on.
+      await page.waitForFunction(() => document.activeElement?.closest('#c [data-switching] [data-action="switch-save"]'));
     };
     await choose('Первое');
     await page.keyboard.press('Escape');
@@ -353,6 +356,21 @@ const WALKS = {
     await plate.locator('button[data-action="switch-cancel"]').click();
     await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
     if (await sent() !== 'view.profile') fail('«Отмена» writes nothing and opens the view', await sent());
+    // Another record while the text is typed: nothing of it there, and a view opens at once.
+    await page.reload();
+    await edit.click({timeout: 20000});
+    await input.fill('Четвёртое');
+    for (const id of ['r2', 'r1', 'r2']) {
+      await page.evaluate((next) => document.getElementById('c').setAttribute('record-id', next), id);
+      await page.waitForTimeout(200);
+      const left = await page.evaluate(() => [document.getElementById('c').unsavedFields, document.getElementById('c').textContent.includes('Четвёртое')]);
+      if (left[0] || left[1]) fail(`${id}: nothing typed for the record before`, left);
+    }
+    await page.locator('#c [data-action="menu"]').first().click();
+    await page.getByRole('menuitem').first().click();
+    await page.getByRole('menuitemradio', {name: 'Краткий'}).click();
+    await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
+    if (await plate.count() || await sent() !== 'view.profile') fail('another view of the next record opens with no question', await sent());
   },
   async file(page, fail) {
     const input = page.locator('#c [data-field="name"] input').first();
@@ -380,6 +398,7 @@ const WALKS = {
     await land();
     await page.waitForTimeout(400);
     if (await page.evaluate(() => document.getElementById('c').changed.size)) fail('the file of another record is written nowhere', await sent());
+    if (await page.locator('#c [data-action="menu"]').count()) fail('no «⋯» on a card with one view and nothing else');
   },
   async filing(page, fail) {
     const seen = (selector) => page.locator(selector).filter({visible: true});
