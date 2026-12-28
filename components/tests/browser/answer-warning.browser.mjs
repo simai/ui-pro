@@ -74,6 +74,8 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 })();
 </script></body></html>`;
 
+// A row's menu button: the table's, or the phone list's, which has no mark of its own.
+const ROW_MENU = '#v :is([data-sf-row-menu], .sf-table-list-menu button):visible';
 const failures = [];
 const results = [];
 // The page says whether its theme is the one drawn: by its class and its ink.
@@ -113,7 +115,7 @@ try {
     const act = async (answer) => {
       const before = await page.evaluate((next) => { window.__answer = next; return window.__writes.length; }, answer);
       if (by === 'row') {
-        await page.locator('#v [data-sf-row-menu]:visible').first().click();
+        await page.locator(ROW_MENU).first().click();
         await page.getByRole('menuitem').filter({visible: true, hasText: 'Опубликовать'}).first().click();
       } else {
         const input = page.locator('#c [data-field="name"] input').first();
@@ -125,7 +127,7 @@ try {
     };
     try {
       await page.goto('http://probe.test/');
-      await page.locator('#v [data-sf-row-menu]:visible').first().waitFor({timeout: 20000});
+      await page.locator(ROW_MENU).first().waitFor({timeout: 20000});
       await page.locator('#c [data-field="name"] input').first().waitFor();
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(500);
