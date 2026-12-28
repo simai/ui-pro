@@ -370,6 +370,10 @@ unsaved entries and waits for a save on its way (since 1.42.7); they were droppe
 word. `selectViewProfile(id)` called by a page asks nothing, as before: it ends the edit and
 drops what was entered.
 
+A reason of the change typed with no field changed is not asked about: there is nothing to
+save. It stands in the next edit of the same record, after arranging, another group or
+another view, until it is saved or cancelled; closing the card drops it (since 1.42.8).
+
 ## A save that was not made (since 1.42.2)
 
 It is said beside «Сохранить»: the host's `message`, or the card's own words when

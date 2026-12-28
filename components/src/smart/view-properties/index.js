@@ -379,6 +379,7 @@ class SfPropertyView extends PropertyViewElement {
         this.changeReason = null;
         this.reasonOpen = false;
         this.reasonText = "";
+        this._reasonHeld = "";
         this.reasonError = "";
         // Candidate records for a reference field, per field: the page the host
         // last answered with and the search it was answered for. Held for
@@ -772,6 +773,7 @@ class SfPropertyView extends PropertyViewElement {
     // The drawer opens and closes with it and takes the panel on and off the
     // layer stack; there is nothing to register here.
     syncPanelOpen() {
+        if (this.panel && !this.panelOpen) this._reasonHeld = "";
         this.requestComponentUpdate("panel-open");
     }
 
@@ -1523,6 +1525,7 @@ class SfPropertyView extends PropertyViewElement {
         this.conflict = null;
         this.confirmation = null;
         this._resetReason();
+        this._reasonHeld = "";
     }
 
     // The section the host asks the card to open on (attribute section):
@@ -2816,7 +2819,7 @@ class SfPropertyView extends PropertyViewElement {
         this.errors.clear();
         this.conflict = null;
         this.confirmation = null;
-        this._resetReason();
+        this._takeReason();
         this.requestComponentUpdate("editing");
         // The first page is asked for as the group opens, not when the person
         // first types: a picker that is empty until you search looks broken, and
@@ -3454,6 +3457,20 @@ class SfPropertyView extends PropertyViewElement {
         return this;
     }
 
+    // A reason typed with no field changed is of no edit: it is held over the
+    // edit's end and stands in the next edit of this record (since 1.42.8).
+    _holdReason() {
+        if (this._reasonValue()) this._reasonHeld = this.reasonText;
+        this._resetReason();
+        return this._reasonHeld;
+    }
+
+    _takeReason() {
+        this.reasonText = this._holdReason();
+        this.reasonOpen = Boolean(this.reasonText);
+        this._reasonHeld = "";
+    }
+
     _resetReason() {
         this.reasonOpen = false;
         this.reasonText = "";
@@ -3738,6 +3755,7 @@ class SfPropertyView extends PropertyViewElement {
         if (asked) this._commitTyping();
         if (!(asked && this._stillEdited && this.unsavedFields)) {
             this._releaseSave();
+            if (this.editing) this[asked ? "_holdReason" : "_resetReason"]();
             this.editing = null;
             this.changed.clear();
             this._clearInputs();
@@ -3829,7 +3847,11 @@ class SfPropertyView extends PropertyViewElement {
         this.entryErrors = new Map();
         // Nothing is unsaved here. A surface open all at once has nothing to
         // cancel then; a panel's Cancel would ask the host to close it.
-        if (!this.openAll) this.cancelEdit();
+        if (!this.openAll) {
+            const reason = this._holdReason();
+            this.cancelEdit();
+            this._reasonHeld = reason;
+        }
         this.requestComponentUpdate("configuring");
         // Arranging shows every group; those not read yet are read now.
         this._readShownGroups("started");

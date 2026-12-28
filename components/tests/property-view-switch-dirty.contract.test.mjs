@@ -574,6 +574,59 @@ test('the view changed by the page asks nothing and ends the edit, as it did', a
   assert.deepEqual([one.switchAsk ?? null, one.viewProfile, one.changed.size, one.editing], [null, 'b', 0, null]);
 });
 
+// A reason typed with no field changed (1.42.8): nothing to save and nothing asked; it stands in the next edit.
+const WHY = 'Asked by the client';
+const reasoned = () => {
+  const one = viewing('auto');
+  one.hostPort.capabilities = ['view-settings', 'change-reason'];
+  one.view.editable = ['personal'];
+  one.openReason();
+  one.setReason(WHY);
+  return one;
+};
+const LEAVES = {
+  'the arranging': async (one) => { assert.equal(one.startConfiguringView(), true); await one.stopConfiguringView(); },
+  'another view': async (one) => { choose(one, 'b'); one.waiting.shift()(viewed('b')); one.sent.length = 0; await tick(); },
+};
+for (const [name, leave] of Object.entries(LEAVES)) for (const group of ['g', 'h']) {
+  test(`a reason typed alone stands in the edit of ${group} after ${name}, and goes with its save`, async () => {
+    const one = reasoned();
+    await leave(one);
+    assert.deepEqual([one.switchAsk ?? null, one.editing], [null, null]);
+    one.editGroup('s', group);
+    assert.deepEqual([one.reasonOpen, one.reasonText], [true, WHY]);
+    type(one, group === 'g' ? 'name' : 'city', 'A');
+    one.saveGroup();
+    assert.equal(one.sent[0].reason, WHY);
+    one.waiting[0](applied({name: 'A'}));
+    await tick();
+    one.editGroup('s', group);
+    assert.equal(one.reasonText, '');
+  });
+}
+
+test('a reason typed alone goes on to another group', () => {
+  const one = reasoned();
+  one.editGroup('s', 'h');
+  assert.deepEqual([one.switchAsk ?? null, one.editing.group, one.reasonOpen, one.reasonText], [null, 'h', true, WHY]);
+});
+
+test('a reason typed alone is gone after Cancel, «Отмена» of the question, another record, a closed card and the view changed by the page', async () => {
+  const over = LEAVES['the arranging'];
+  for (const [name, leave] of Object.entries({
+    cancel: async (one) => { await over(one); one.editGroup('s', 'g'); one.cancelEdit(); },
+    question: async (one) => { type(one, 'name', 'A'); one.startConfiguringView(); await one.answerSwitch('discard'); await one.stopConfiguringView(); },
+    record: async (one) => { await over(one); one.setAttribute('record-id', 'r2'); },
+    closed: async (one) => { await over(one); Object.defineProperties(one, {panel: {get: () => true}, panelOpen: {get: () => false}}); one.syncPanelOpen(); },
+    page: async (one) => { one.selectViewProfile('b'); one.waiting[0](viewed('b')); await tick(); },
+  })) {
+    const one = reasoned();
+    await leave(one);
+    one.editGroup('s', 'g');
+    assert.deepEqual([one.reasonOpen, one.reasonText], [false, ''], name);
+  }
+});
+
 test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
   const template = 'src/smart/view-properties/js/templates/default.js';
   const asked = [];
