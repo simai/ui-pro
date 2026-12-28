@@ -399,6 +399,7 @@ class SfPropertyView extends PropertyViewElement {
         // The save that waits for them, and who is told when one is settled.
         this._filesWait = null;
         this._filesTurns = [];
+        this._pressedCreating = null;
         // How the arrangement resolved and what this person may change about it,
         // as the host stated it. Absent means the view cannot be configured, and
         // no control that would lead there is drawn.
@@ -2411,6 +2412,16 @@ class SfPropertyView extends PropertyViewElement {
         return null;
     }
 
+    // The save of a whole form after the wait, as what it was pressed.
+    _saveAllAs(creating, options) {
+        this._pressedCreating = creating;
+        try {
+            return this.saveAll(options);
+        } finally {
+            this._pressedCreating = null;
+        }
+    }
+
     // An image that did not arrive has no «Повторить» of its own, and what is
     // drawn is not a stored file: the next save sends it again.
     _sendImagesAgain() {
@@ -3351,9 +3362,11 @@ class SfPropertyView extends PropertyViewElement {
     async _saveAll({confirm = null} = {}) {
         this._askFields();
         if (this.inputErrors.size) return this._inputsInvalid();
-        const creating = this.mode === "create";
+        // After a wait for a file, what it was pressed as: the page may have
+        // turned the mode meanwhile.
+        const creating = this._pressedCreating ?? this.mode === "create";
         this._sendImagesAgain();
-        if (this._filesComing.length) return creating || this._checkReason() ? this._saveAfterFiles(() => this.saveAll({confirm})) : null;
+        if (this._filesComing.length) return creating || this._checkReason() ? this._saveAfterFiles(() => this._saveAllAs(creating, {confirm})) : null;
         if (!creating && this.changed.size === 0) return null;
         const values = this._savedValues();
         if (!creating && !Object.keys(values).length) return null;

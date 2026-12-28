@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.9",
+  "version": "1.42.10",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1823,6 +1823,13 @@
           "version 1.42.9 (2026-12-28): a patch, wrong data. A file still on its way when the card turned to another record was put among the entries of that record, and «Сохранить» wrote it there. The answer to field.upload now belongs to the record and the edit the file was chosen in, and is written nowhere else",
           "A file on its way is unsaved, as what is typed: the same question is asked over it, and sf-view-properties-close counts it in unsaved_fields. «Сохранить» and «Создать» can be pressed over a file alone, wait for it, busy, and send everything together; they went without it. A file that does not arrive stops the save, and what was entered stays; «Отменить» gives the wait up. An image was sent twice, as chosen and as stored; it is sent as stored. The requests and their payloads are the same. The View set's rule (its sf-view-properties 1.47.9)"
         ]
+      },
+      {
+        "from": "1.42.9",
+        "to": "1.42.10",
+        "changes": [
+          "version 1.42.10 (2026-12-28): a patch, a create whose mode the page turns while it waits for a file goes out as record.create, as it was pressed; it went as record.save with no record_id. docs.md says that closing the card gives the wait up too. The View set's rule (its sf-view-properties 1.47.10)"
+        ]
       }
     ]
   },
@@ -1832,7 +1839,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "80c9b0f087ea00618bda3193b6a3de619848205da530550f98ba159edc31f17c"
+        "sha256": "5a105a1756e599c20e90edac52b5a8baf796dbc6681d4e347cdbd7bb3488bcd0"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1896,7 +1903,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "71024b744e6bd4cc6f8285ee2bfd79a96d4195acbaee61233ce1eb88d4591f05"
+        "sha256": "8850c916246cd88ed70627ce857366831c0f5c29723d6354b10c2ca5e0078a90"
       }
     ],
     "generated_runtime": []

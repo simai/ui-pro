@@ -55,7 +55,7 @@ import test from 'node:test';
 // arranging that waits for a save on its way (e2889b31). Nothing to port:
 // 0c4d210a, this copy always waited; aa35dbc1 changes probes only.
 // Later: the toolbar row wrap (sf-view-table
-// 1.45.14), the busy save buttons (sf-view-properties 1.42.10).
+// 1.45.14), the busy save buttons (sf-view-properties 1.42.11).
 // Before: View 1.28.2 (view-56b41129e943, 2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
 // sf-view-properties 1.40.1), taken 2026-12-21 (Pro round for
 // simai.dataview-port 1.18.0): the edition is accepted (sf-view 1.47.5, accept
