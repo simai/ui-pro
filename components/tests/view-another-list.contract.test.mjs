@@ -312,7 +312,10 @@ test('the table: the row menu, the window and a row held are let go', () => {
   Object.assign(table, {clearSelection() { table.cleared = true; }, closeContextMenu: () => { window += 1; }, _rowMenu: {close: () => { menu += 1; }},
     _rowMenuContext: {row: {id: '5'}, items: [{id: 'delete'}]}, _pendingCells: new Set(['5\u0000done']), _reorderDrag: ['5'], tempSettings: {filter: {}}});
   table.state.contextMenu = {open: true, menu: 'filter-favorites'};
+  let drawn = 0;
+  table.requestComponentUpdate = () => { drawn += 1; };
   table._leaveList();
+  assert.equal(drawn, 1, 'drawn again, though it was loading already');
   assert.equal(table._rowsLeft, true);
   assert.deepEqual([window, menu, table._rowMenuContext, table._pendingCells.size, table._reorderDrag, table.tempSettings, table.cleared],
     [1, 1, null, 0, null, null, true]);

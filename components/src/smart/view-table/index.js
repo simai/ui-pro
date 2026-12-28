@@ -4642,6 +4642,8 @@ class SfTable extends TableElement {
         // A row taken and not yet dropped goes nowhere.
         this._reorderDrag = null;
         this.clearSelection();
+        // The table may be loading already, and then nothing else draws the rows inert.
+        this.requestComponentUpdate("list-left");
     }
 
     clearCellPending(id, key) {
