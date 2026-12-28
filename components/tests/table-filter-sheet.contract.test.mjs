@@ -128,3 +128,16 @@ test('what the sheet holds is drawn again as its elements arrive', () => {
   for (const step of next) step();
   assert.deepEqual(seen.map((root) => root === body), [true, true]);
 });
+
+test('a view renamed in its row: every button there has a name', () => {
+  const one = new (tableClass())();
+  one.setTemplates({mine: {key: 'mine', label: 'Мои'}, late: {key: 'late', label: 'Просроченные'}});
+  one.set((state) => ({filter: {...state.filter, rename: 'late'}}));
+  for (const sheet of [true, false]) {
+    const text = drawn(one.renderFilterSettingsContextMenu({}, {sheet}));
+    const buttons = text.match(/<sf-button-icon\b[^>]*>/gu);
+    assert.deepEqual(buttons.filter((button) => !/aria-label="?\S/u.test(button)), []);
+    const named = (icon) => buttons.find((button) => button.includes(`icon="${icon}"`)).match(/aria-label=([^\n]*?)(?:\s{2,}|\s\w+=|\s@|>|$)/u)[1].trim();
+    assert.deepEqual(['close', 'check'].map(named), ['Отмена: Просроченные', 'Сохранить: Просроченные']);
+  }
+});

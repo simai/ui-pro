@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.48.3",
+  "version": "1.48.4",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1709,6 +1709,13 @@
           "Saves of the columns go one at a time against the revision the one before was answered with. After a save answered «applied» alone the list is read once (query.change, reason settings-late, for its column_settings; nothing is drawn) before the next one, which was refused before; a read that fails lets the save go, and it goes once more only when the conflict names the very columns the save before sent. Any other conflict is said, never written over. A revision is a string or an integer and is compared, not counted. A host that answers the save with column_settings is not read again",
           "A view is opened after a column change still waiting to be saved, the list loading meanwhile; an answer that comes after another view opened leaves that view as it is; another port on a live view takes no columns and no waiting save of the old list; Reset keeps the change made right after it. Ported from the View set (its sf-view 1.56.2 and the round after it, ui-view 117298ad, 6428f825, 124048ab)"
         ]
+      },
+      {
+        "from": "1.48.3",
+        "to": "1.48.4",
+        "changes": [
+          "version 1.48.4 (2026-12-28): a patch. A host that does not keep a person's columns (no personal-column-settings) is no longer asked to save them, and nothing is said: the change holds on screen. «Сбросить» in the filter window asks for the columns to go too, and ended in an error about columns nobody had touched. As the View set does since its round 18 (V1). sf-view-answer is not raised for it. A host that keeps them is asked as before, and a save for everyone is refused aloud as before"
+        ]
       }
     ]
   },
@@ -1718,7 +1725,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "0964dc6c1ed928799b4345312ec786269038bf969b2e2acc0065db9c192cea03"
+        "sha256": "2d8c3defb3fd3ad24e5e5aae3cdcc73717f4e3e47995a8eb233bfc9eebb6af19"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1726,7 +1733,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "57c3a14677cae97784c3244072177a5a7da17bdeb717a639023cb77d05e5bd87"
+        "sha256": "f14104e46ed17feccced22cf828bc409e67496a689f965a2d987e617f0297a01"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

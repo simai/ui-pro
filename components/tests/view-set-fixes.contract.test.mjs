@@ -52,6 +52,42 @@ const answered = (payload, ids, more = {}) => ({answer: 'applied', sequence: pay
   records: ids.map((id) => ({id: String(id), revision: '1'})), columns: [{key: 'title'}], total: 6,
   echo: {page: payload.query.page, per_page: 2, search: payload.query.search, filters: payload.query.filters, sort: []}, ...more}});
 
+// The filter window's «Сбросить» asks for the person's columns to go too: it
+// is where a host that keeps them is told. One that keeps none is not asked,
+// and the person is not told of a save nobody asked for (View round 18, V1).
+test('Reset in the filter window: a host that keeps no columns is not asked, and nothing is said', async () => {
+  for (const [capabilities, asked] of [[['row-actions', 'saved-views'], []], [['row-actions', 'personal-column-settings'], ['settings.save_personal']]]) {
+    const sent = [];
+    const view = new DataView();
+    connect(view);
+    view.setHostPort(port(async (intent, payload) => {
+      sent.push([intent, payload]);
+      return intent === 'query.change' ? answered(payload, [1], asked.length ? {column_settings: {layers: {personal: {revision: 'r1', columns: {}}}}} : {}) : {answer: 'applied'};
+    }, capabilities));
+    await settle();
+    sent.length = 0;
+    const said = [];
+    view.notify = (text) => { if (text) said.push(text); };
+    await view._onEvent({type: 'sf-view-table-column-settings-reset', detail: {target: 'personal'}, target: {closest: () => view}, currentTarget: null});
+    await settle();
+    assert.deepEqual(said, [], capabilities.join());
+    assert.deepEqual(sent.map(([intent]) => intent), asked, capabilities.join());
+    if (asked.length) assert.equal(JSON.stringify(sent[0][1].columnSettings), '{}');
+  }
+});
+
+test('a save for everyone is refused aloud as before', async () => {
+  const view = new DataView();
+  connect(view);
+  view.setHostPort(port(async (intent, payload) => answered(payload, [1]), ['row-actions']));
+  await settle();
+  const said = [];
+  view.notify = (text) => { if (text) said.push(text); };
+  const answer = await view.saveColumnSettings({title: {visible: false}}, {shared: true, base_revision: 'r1'});
+  assert.equal(answer.reason, 'capability-not-provided');
+  assert.equal(said.length, 1);
+});
+
 test('the view clears the person\'s layer at its current revision and reads the columns again', async () => {
   const sent = [];
   const view = new DataView();

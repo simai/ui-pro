@@ -2677,6 +2677,13 @@ class SfDataView extends DataViewElement {
         const target = this.columnSettings?.target;
         const targetRevision = target && (target.kind ?? target.target ?? target) === layer ? target.revision : (target?.revision ?? null);
         const revision = base_revision ?? this.columnSettings?.layers?.[layer]?.revision ?? targetRevision;
+        // A host that does not keep a person's columns (no
+        // personal-column-settings): the change holds on screen, and nothing
+        // is said. The filter window's «Сбросить» comes here too, and ended in
+        // an error about columns nobody had touched. As the View set does.
+        if (!shared && !this.hostOffers("personal-column-settings")) {
+            return Promise.resolve({answer: "unavailable", reason: "capability-not-provided", session: true});
+        }
         if (revision == null) {
             this._showAnswer(shared ? "settings.save_shared" : "settings.save_personal", {answer: "unavailable", reason: "no-base-revision"});
             return Promise.resolve({answer: "unavailable", reason: "no-base-revision"});

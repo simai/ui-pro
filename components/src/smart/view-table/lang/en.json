@@ -44,6 +44,8 @@
   "runtime": {
     "actions-column-label": "Actions",
     "apply-text": "Apply",
+    "cell-edit-apply": "Save",
+    "cell-edit-cancel": "Cancel",
     "clear-text": "Clear",
     "close-text": "Close",
     "column-move-label": "Move the column",

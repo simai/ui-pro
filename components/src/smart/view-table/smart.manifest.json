@@ -2843,6 +2843,7 @@
         "changes": [
           "version 1.45.15 (2026-12-28): a patch. A list on a phone opens «Фильтр», and the window of one field, as the Framework's bottom sheet (sf-drawer): a heading, the close, the buttons at the foot, the main one first (C157 (3)); it was a window over the whole screen with no heading, its close under it. A list drawn wide by layout=\"list\" opens the window at its button, as a table does. A table is as it was at every width",
           "In a table cell the first of several values, when it alone is wider than its cell, ends in an ellipsis; it was cut at both ends. What does not fit folds into «+N» as before, with two layouts of the page and not one for each value folded",
+          "In a view renamed in its row of the filter window the two buttons have names: «Отмена: …» and «Сохранить: …» with the view's own; a screen reader heard neither. Two words of the View set, cell-edit-cancel and cell-edit-apply",
           "The Loader's rule names cl-drawer, lazy. Ported from the View set (its sf-view-table 1.46.14)"
         ]
       }
@@ -2854,7 +2855,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "1695844500eaca0c61118857e7e662ab5e38f14632757ba131c24ae238ac122f"
+        "sha256": "142bf089a22cd5664b7f90a1a45a9f01301b69da88ecc5daffe67b85dbd5bb8c"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

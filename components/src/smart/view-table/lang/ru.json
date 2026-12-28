@@ -44,6 +44,8 @@
   "runtime": {
     "actions-column-label": "Действия",
     "apply-text": "Применить",
+    "cell-edit-apply": "Сохранить",
+    "cell-edit-cancel": "Отмена",
     "clear-text": "Очистить",
     "close-text": "Закрыть",
     "column-move-label": "Переместить столбец",

@@ -10,7 +10,8 @@
 // - the close, Escape, a press outside and «Применить» each take it away and give
 //   the focus back to the filter's button; it opens again, and the page can be
 //   pressed after it;
-// - «Сбросить» drops what was marked, asks the host once and leaves it open;
+// - «Сбросить» drops what was marked, asks the host once and leaves it open; a host
+//   that keeps no columns of a person is not asked and no error is shown;
 // - a template's «⋯» opens its menu over the sheet, and the sheet stays; its
 //   «Переименовать», «Удалить» and «Восстановить» do so, and the host is told of
 //   the deletion only by «Применить»;
@@ -31,6 +32,7 @@ const BODY = `<main><sf-view id="v" aria-label="Страницы сайта">
       if(intent==='view.save')VIEWS=VIEWS.map(function(one){return one.key===p.key?Object.assign({},one,{label:p.label,revision:'2'}):one});
       if(intent==='view.delete')VIEWS=VIEWS.filter(function(one){return one.key!==p.key});
       return Promise.resolve(intent==='query.change'?{answer:'applied',sequence:p.sequence,data:{columns:COLS,records:ROWS,saved_views:VIEWS,total:3,column_settings:{layers:{personal:{revision:'p1',columns:{}}},target:{kind:'personal',revision:'p1'}},echo:{sort:[],per_page:20}}}:{answer:'applied'})}};
+  window.port=port;
   Promise.all(['sf-view','sf-view-table'].map(function(name){return customElements.whenDefined(name)})).then(function(){
     document.getElementById('t').setFilterFields([{key:'path',label:'Адрес',filter:{control:'text'}},{key:'title',label:'Страница',filter:{control:'text'}}]);
     document.getElementById('v').setHostPort(port)});
@@ -89,8 +91,13 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone
   want(await dialog.isVisible(), 'the menu took the sheet away with it');
   // Renamed: the new name is in the row, and the host has it once.
   await pick('Переименовать');
+  // Both buttons are found by their names; the first leaves the view as it was.
+  await press(row.getByRole('button', {name: 'Отмена: Просроченные'}));
+  await row.getByText('Просроченные').first().waitFor({state: 'visible'}).catch(() => want(false, '«Отмена» did not end the renaming'));
+  want((await raised('view.save')).length === 0, '«Отмена» saved the view');
+  await pick('Переименовать');
   await row.locator('sf-input input').fill('Сроки вышли');
-  await press(row.locator('sf-button-icon[icon="check"] button'));
+  await press(row.getByRole('button', {name: 'Сохранить: Просроченные'}));
   await row.getByText('Сроки вышли').first().waitFor({state: 'visible'}).catch(() => want(false, 'the new name is not in the row'));
   await page.waitForTimeout(400);
   const saves = await raised('view.save');
@@ -142,6 +149,12 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone
   want(await box.isChecked() === before && !await count(), '«Сбросить» left the mark or the count', await apply.first().innerText());
   const resets = await raised('settings.save_personal');
   want(resets.length === 1 && Object.keys(resets[0].columnSettings ?? {}).length === 0, '«Сбросить» did not ask the host once for the defaults', resets);
+  // A host that keeps no columns of a person is not asked, and nothing is said.
+  await page.evaluate(() => { window.said = []; document.addEventListener('sf-notification', (event) => window.said.push(event.detail)); window.port.capabilities = window.port.capabilities.filter((one) => one !== 'personal-column-settings'); });
+  await press(dialog.getByRole('button', {name: 'Сбросить', exact: true}));
+  await page.waitForTimeout(400);
+  const quiet = await page.evaluate(() => window.said);
+  want((await raised('settings.save_personal')).length === 1 && quiet.length === 0, '«Сбросить» asks a host that keeps no columns, or says an error', quiet);
   // A press outside, over the sheet's upper edge.
   await page.touchscreen.tap(195, look.top / 2);
   await gone('a press outside');
