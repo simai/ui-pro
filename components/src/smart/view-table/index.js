@@ -5641,11 +5641,14 @@ class SfTable extends TableElement {
     }
 
     // Opened once it is drawn, so it slides in and takes the focus as every
-    // sheet does. Closed meanwhile, it is not in the page any more.
+    // sheet does. Closed meanwhile, it is not in the page any more. sf-drawer draws
+    // itself into its own portal and never says that it is drawn: waited for alone,
+    // that word left the button opening nothing. Two frames, and it is opened anyhow.
     async openFilterSheet(sheet) {
         globalThis.SF?.Loader?.ensure?.(["sf-drawer"]);
         await customElements.whenDefined("sf-drawer");
-        await sheet.whenRendered?.();
+        const twoFrames = new Promise((settle) => requestAnimationFrame(() => requestAnimationFrame(settle)));
+        await Promise.race([sheet.whenRendered?.() ?? twoFrames, twoFrames]);
         if (sheet.isConnected) sheet.open?.();
     }
 

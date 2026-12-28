@@ -129,6 +129,26 @@ test('what the sheet holds is drawn again as its elements arrive', () => {
   assert.deepEqual(seen.map((root) => root === body), [true, true]);
 });
 
+// sf-drawer has whenRendered from the base and never answers it (its renderComponent is its own).
+test('the sheet opens though the drawer never says it is drawn, once, and not when closed meanwhile', async () => {
+  const frames = [];
+  const one = new (tableClass({requestAnimationFrame: (step) => frames.push(step), customElements: {whenDefined: async () => {}}}))();
+  const settle = () => new Promise((done) => { setTimeout(done, 0); });
+  const run = async (whenRendered, leave = false) => {
+    const sheet = {isConnected: true, opened: 0, whenRendered, open() { this.opened += 1; }};
+    one.openFilterSheet(sheet);
+    await settle();
+    const early = sheet.opened;
+    if (leave) sheet.isConnected = false;
+    for (let frame = 0; frame < 3; frame += 1) { for (const step of frames.splice(0)) step(); await settle(); }
+    return [early, sheet.opened];
+  };
+  assert.deepEqual(await run(() => new Promise(() => {})), [0, 1], 'silent');
+  assert.deepEqual(await run(async () => {}), [1, 1], 'one that says so');
+  assert.deepEqual(await run(undefined), [0, 1], 'one without the word');
+  assert.deepEqual(await run(() => new Promise(() => {}), true), [0, 0], 'closed meanwhile');
+});
+
 test('a view renamed in its row: every button there has a name', () => {
   const one = new (tableClass())();
   one.setTemplates({mine: {key: 'mine', label: 'Мои'}, late: {key: 'late', label: 'Просроченные'}});
