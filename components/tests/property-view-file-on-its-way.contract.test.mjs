@@ -417,3 +417,34 @@ test('a create the page turns to another mode while it waits goes out as the cre
   await answer(next, 0, landed());
   assert.equal(next.sent.at(-1).intent, 'record.save');
 });
+
+test('a save the page turns to another mode while it waits goes out as what was pressed, for the same record', async () => {
+  for (const [mode, turned] of [['auto', 'create'], ['auto', 'edit'], ['edit', 'create'], ['edit', 'auto']]) {
+    const one = card(mode);
+    one.hostPort.capabilities.push('change-reason');
+    type(one, 'name', 'A');
+    pick(one);
+    one.reasonText = 'why';
+    one.saveGroup();
+    one.setAttribute('mode', turned);
+    const all = one.openAll;
+    // The other group is open in a form open all at once; it is not in what was pressed.
+    if (mode === 'auto') type(one, 'city', 'B');
+    await answer(one, 0, landed());
+    const [, {intent, record_id, group, values, reason}] = one.sent;
+    assert.deepEqual([one.sent.length, intent, record_id, group, values, reason],
+      [2, WRITE[mode], 'r1', mode === 'auto' ? 'g' : undefined, {name: 'A', doc: [FILE]}, 'why'], `${mode} to ${turned}`);
+    await answer(one, 1, done());
+    assert.deepEqual([entered(one), one.recordId, busy(one)], [mode === 'auto' && all ? {city: 'B'} : {}, 'r1', false], `${mode} to ${turned}`);
+  }
+});
+
+test('a group of a card turned to a create, with the file taken out: nothing of another group is sent', async () => {
+  const one = card('auto');
+  pick(one);
+  one.saveGroup();
+  one.setAttribute('mode', 'create');
+  type(one, 'city', 'B');
+  await answer(one, 0, {answer: 'unavailable'});
+  assert.deepEqual([intents(one), entered(one), busy(one)], [['field.upload'], {city: 'B'}, false]);
+});

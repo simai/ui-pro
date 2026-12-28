@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.10",
+  "version": "1.42.11",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1830,6 +1830,13 @@
         "changes": [
           "version 1.42.10 (2026-12-28): a patch, a create whose mode the page turns while it waits for a file goes out as record.create, as it was pressed; it went as record.save with no record_id. docs.md says that closing the card gives the wait up too. The View set's rule (its sf-view-properties 1.47.10)"
         ]
+      },
+      {
+        "from": "1.42.10",
+        "to": "1.42.11",
+        "changes": [
+          "version 1.42.11 (2026-12-28): a patch, a group whose card the page turns to a create while its save waits for a file goes out as group.save, as it was pressed; it went as record.create, a second record. The reason typed goes with it, and what was entered elsewhere in the form stays. The View set's rule (its sf-view-properties 1.47.11)"
+        ]
       }
     ]
   },
@@ -1839,7 +1846,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "5a105a1756e599c20e90edac52b5a8baf796dbc6681d4e347cdbd7bb3488bcd0"
+        "sha256": "d646e2fcee887b5c3546d9ba51b8268d1e94157604e87e6d492cb5d39e4df213"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1903,7 +1910,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "8850c916246cd88ed70627ce857366831c0f5c29723d6354b10c2ca5e0078a90"
+        "sha256": "c8f390d214f37af7fe349e80ac24069b3bd343ea99c7a248ce3a3e70db6d75c2"
       }
     ],
     "generated_runtime": []

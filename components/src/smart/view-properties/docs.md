@@ -384,6 +384,9 @@ page lets it close nothing is sent; refused by the page, the wait goes on. Anoth
 another view and the arranging pressed during the wait are taken once the save applies.
 The answer for another record, or for an edit that is over, is written nowhere. An image
 is sent once, as the host stored it.
+What goes out after the wait is what was pressed, for the record it was pressed for, though
+the page turned `mode` meanwhile; a group goes alone, and what was entered elsewhere in the
+form stays (since 1.42.11).
 
 ## A save that was not made (since 1.42.2)
 
