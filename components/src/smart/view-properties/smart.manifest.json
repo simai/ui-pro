@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.5",
+  "version": "1.42.6",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1792,6 +1792,13 @@
         "changes": [
           "version 1.42.5 (2026-12-27): a patch, «Сохранить» of the question asked while a create is on its way saves what was entered after it, and what was asked for opens. Since 1.42.4 nothing was sent and nothing was said: the id the card gives itself after the create counted as another record"
         ]
+      },
+      {
+        "from": "1.42.5",
+        "to": "1.42.6",
+        "changes": [
+          "version 1.42.6 (2026-12-28): a patch, a card open all at once (mode=\"edit\", mode=\"create\") asks «Сохранить изменения?» once, in the place of «Сохранить». Since 1.42.2 the question stood under every group as well"
+        ]
       }
     ]
   },
@@ -1805,7 +1812,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "30efb90dc8d0e642ed97dd245510c5cdfdd3941112b6bea7d04b012faccf0727"
+        "sha256": "df747a58444247133ce8e2940ddd78f320c9ccde34f27dd776f2875538862373"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",

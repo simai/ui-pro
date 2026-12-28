@@ -358,7 +358,7 @@ questions and entries are its own (since 1.42.4).
 Arranging the card over unsaved entries («⋯», or `startConfiguringView()`, which
 then returns `false`) asks the same question, and the arranging starts on the
 answer. With every group open (`mode="edit"`, `mode="create"`) the question stands
-in the place of «Сохранить», and «Отмена» here drops the entries without
+once, in the place of «Сохранить» (since 1.42.6), and «Отмена» here drops the entries without
 `sf-view-properties-cancel`, which asks the page to close. A save on its way is waited
 for: the arranging opens once it applies, and a save not made keeps the entries.
 

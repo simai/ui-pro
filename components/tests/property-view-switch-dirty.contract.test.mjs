@@ -427,6 +427,21 @@ test('nothing typed: arranging opens at once, and a surface open all at once is 
   }
 });
 
+// The browser, 2026-12-28: a surface open all at once asked under every group and at the foot.
+test('one question on screen: under the edited group, or at the foot of a surface open all at once', () => {
+  const template = 'src/smart/view-properties/js/templates/default.js';
+  const [group, foot] = [fromSource(template, 'renderGroup'), fromSource(template, 'renderActions')];
+  const section = {key: 's', groups: [{key: 'g', fields: []}, {key: 'h', fields: []}]};
+  for (const [mode, openAll, place] of [['auto', false, 'g'], ['edit', true, 'foot'], ['create', true, 'foot']]) {
+    const context = {switchAsk: {configure: true}, switchQuestion: 'Сохранить изменения?', openAll, mode, mayEdit: true,
+      editing: openAll ? null : {section: 's', group: 'g'}, changed: new Map([['name', 'A']]), errors: new Map(), recordActions: [], hasHostSlot: () => false,
+      visible: (list) => list ?? [], component: {}};
+    const parts = [...section.groups.map((one) => [one.key, group(context, section, one)]), ['foot', foot(context)]];
+    const asks = parts.flatMap(([key, one]) => Array.from(drawn(one).matchAll(/data-switching="true"/gu), () => key));
+    assert.deepEqual(asks, [place], mode);
+  }
+});
+
 test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
   const template = 'src/smart/view-properties/js/templates/default.js';
   const asked = [];

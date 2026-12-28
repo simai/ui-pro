@@ -631,7 +631,7 @@ function renderGroup(context, section, group) {
                                         label=${String(group.label ?? groupKey)}
                                 >${rows}</sf-sortable>`
                             : html`<div class="sf-property-view-group-fields min-w-0">${rows}</div>`}
-            ${editing && context.switchAsk ? renderSwitchAsk(context) : nothing}
+            ${editing && context.switchAsk && !context.openAll ? renderSwitchAsk(context) : nothing}
         </section>
     `;
 }
@@ -854,7 +854,7 @@ function renderOpenAllBar(context) {
     if (context.confirmation) return renderConfirmation(context);
     const creating = context.mode === 'create';
     // Arranging pressed over unsaved entries: no group is the edited one here,
-    // so the question stands where Save and Cancel do.
+    // so the question stands where Save and Cancel do, once, and under no group.
     if (context.switchAsk) return html`${creating ? nothing : renderReasonField(context)}${renderSwitchAsk(context)}`;
     return html`${creating ? nothing : renderReasonField(context)}
         <div class="sf-property-view-actions flex items-cross-center gap-2 flex-wrap" role="group">

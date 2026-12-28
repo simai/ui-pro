@@ -19,7 +19,7 @@
 //   opens the other group, «Сохранить» does once the save applies, and a save
 //   the host did not answer is said beside Save;
 // - arranging: the same question before the arranging of the card, in one group
-//   and with every group open, asked from the card's own menu;
+//   and with every group open, once on screen, asked from the card's own menu;
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -129,7 +129,7 @@ const WALKS = {
     if (await page.evaluate(() => JSON.stringify(window.__views)) !== before) fail('both views are as they were kept');
   },
   async refused(page, fail) {
-    const search = page.locator('#t input[name="sf_table_search"]').first();
+    const search = page.locator('#t .sf-table-toolbar input[type="text"]').first();
     await search.waitFor({timeout: 20000});
     await page.locator('#t').getByText('site1.test').first().waitFor();
     const retry = page.locator('#t').getByRole('button', {name: 'Повторить'});
@@ -171,7 +171,7 @@ const WALKS = {
     if (await page.evaluate(() => window.__sent.length) !== writes) fail('nothing typed for one record is written into the next');
   },
   async switching(page, fail) {
-    const edit = (group) => page.locator(`#c [data-group="${group}"] [data-action="edit"] button`);
+    const edit = (group) => page.locator(`#c [data-group="${group}"] button[data-action="edit"]`);
     const input = page.locator('#c [data-field="name"] input').first();
     const plate = page.locator('#c [data-switching]');
     const focused = () => page.evaluate(() => {
@@ -199,7 +199,7 @@ const WALKS = {
     if (await plate.count() || await input.inputValue() !== 'Первое') fail('Esc stays with the entry');
     if (String(await focused()) !== 'edit,h') fail('the focus is back on the pressed Edit', await focused());
     await ask('Второе');
-    await plate.locator('[data-action="switch-cancel"] button').click();
+    await plate.locator('button[data-action="switch-cancel"]').click();
     await page.locator('#c [data-field="city"] input').waitFor();
     if (await page.evaluate(() => window.__sent.length)) fail('«Отмена» writes nothing');
     const answer = async (next) => {
@@ -208,22 +208,23 @@ const WALKS = {
       await page.waitForTimeout(400);
     };
     await ask('Третье');
-    await plate.locator('[data-action="switch-save"] button').click();
+    await plate.locator('button[data-action="switch-save"]').click();
     await answer({answer: 'unavailable'});
     if (await input.inputValue().catch(() => null) !== 'Третье') fail('a save not made keeps the entry');
     if (!await page.locator('#c .sf-property-view-actions').getByText('Не удалось сохранить').count()) fail('a save not made is said beside Save');
     await ask('Третье и ещё');
-    await plate.locator('[data-action="switch-save"] button').click();
+    await plate.locator('button[data-action="switch-save"]').click();
     await answer({answer: 'applied'});
     await page.locator('#c [data-field="city"] input').waitFor();
     const last = await page.evaluate(() => window.__sent.at(-1)[1]);
     if (last.group !== 'g' || last.values.name !== 'Третье и ещё') fail('«Сохранить» saves the edited group', last);
   },
-  async arranging(page, fail) {
+  async arranging(page, fail, scene) {
     const input = page.locator('#c [data-field="name"] input').first();
-    const edit = page.locator('#c [data-group="g"] [data-action="edit"] button');
+    const edit = page.locator('#c [data-group="g"] button[data-action="edit"]');
     const plate = page.locator('#c [data-switching]');
-    const bar = page.locator('#c .sf-property-view-configure-bar');
+    // What only the arranging draws. A card open all at once has no bar of its own for it.
+    const bar = page.locator('#c [data-action="remove-group"]').first();
     const action = () => page.evaluate(() => document.activeElement?.closest('[data-action]')?.dataset.action ?? null);
     const ask = async (text) => {
       await input.or(edit).first().waitFor({timeout: 20000});
@@ -232,12 +233,13 @@ const WALKS = {
       await input.fill(text);
       await page.locator('#c [data-action="menu"]').first().click();
       await page.getByRole('menuitem', {name: 'Настроить вид'}).click();
-      await plate.waitFor();
+      await plate.first().waitFor();
       await page.waitForTimeout(400);
     };
     await ask('Первое');
-    if (!(await plate.innerText()).includes('Сохранить изменения?')) fail('arranging asks', await plate.innerText());
-    if (await plate.count() !== 1 || await plate.getByRole('button').count() !== 2) fail('one question, two answers');
+    const asks = await plate.allInnerTexts();
+    if (asks.length !== 1 || await plate.getByRole('button').count() !== 2) fail('one question, two answers', asks);
+    if (!asks[0].includes('Сохранить изменения?')) fail('arranging asks', asks);
     if (await page.locator('#c [data-action="save"]').count()) fail('one Save on screen while it asks');
     if (await action() !== 'switch-save') fail('the focus is on Save of the question', await action());
     if (process.env.PROBE_SHOTS) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-arranging-${page.viewportSize().width}.png`)});
@@ -246,22 +248,23 @@ const WALKS = {
     if (await plate.count() || await bar.count() || await input.inputValue() !== 'Первое') fail('Esc stays with the entry');
     if (await action() !== 'menu') fail('the focus is back on the menu', await action());
     await ask('Второе');
-    await plate.locator('[data-action="switch-save"] button').click();
+    await plate.locator('button[data-action="switch-save"]').click();
     await page.waitForFunction(() => window.__save);
     await page.evaluate(() => { const done = window.__save; window.__save = null; done({answer: 'unavailable'}); });
     await page.waitForTimeout(400);
     if (await bar.count() || await input.inputValue().catch(() => null) !== 'Второе') fail('a save not made keeps the entry');
     await ask('Третье');
-    await plate.locator('[data-action="switch-save"] button').click();
+    await plate.locator('button[data-action="switch-save"]').click();
     await page.waitForFunction(() => window.__save);
     if ((await page.evaluate(() => window.__sent.at(-1)[1].values)).name !== 'Третье') fail('«Сохранить» saves the entry');
     await page.evaluate(() => { const done = window.__save; window.__save = null; done({answer: 'applied', record: window.__record('r1')}); });
     await bar.waitFor();
-    await bar.locator('[data-action="done-configuring"] button').click();
+    if (scene === 'arranging-all') await page.evaluate(() => { document.getElementById('c').stopConfiguringView(); });
+    else await page.locator('#c button[data-action="done-configuring"]').click();
     await bar.waitFor({state: 'detached'});
     const before = await page.evaluate(() => window.__sent.length);
     await ask('Четвёртое');
-    await plate.locator('[data-action="switch-cancel"] button').click();
+    await plate.locator('button[data-action="switch-cancel"]').click();
     await bar.waitFor();
     if (await page.evaluate(() => window.__sent.length) !== before) fail('«Отмена» writes nothing');
   },
@@ -301,7 +304,7 @@ try {
     page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     try {
       await page.goto('http://probe.test/');
-      await (WALKS[name] ?? WALKS.arranging)(page, fail);
+      await (WALKS[name] ?? WALKS.arranging)(page, fail, name);
       const drawn = await drawnTheme(page);
       if (drawn.theme !== theme) fail(`the page is drawn ${theme}`, drawn);
       if (process.env.PROBE_SHOTS && load === 1) await page.screenshot({path: join(process.env.PROBE_SHOTS, `saved-work-kept-${name}-${width}-${theme}.png`)});
