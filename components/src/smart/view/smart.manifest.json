@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.2",
+  "version": "1.49.3",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1740,6 +1740,14 @@
         "changes": [
           "version 1.49.2 (2026-12-28): a patch. A change of the columns still waiting for the save before it belongs to the list it was made for: another list given by setHostPort closes it, as another port-group did, and the person is told; before, it went to the new host with the old list's columns. A new host object for the same list keeps the change and saves it. As the View set does since its sf-view 1.57.4"
         ]
+      },
+      {
+        "from": "1.49.2",
+        "to": "1.49.3",
+        "changes": [
+          "version 1.49.3 (2026-12-28): a patch, wrong records. A menu, a window or a mark opened over the rows of the list left while the new one was on its way closes with the first answer of the new list: before, «delete» chosen in it then went to the new list for the record of the same number. Until that answer everything that names a record, a saved view or the columns of the list left is answered unavailable, list-loading: also view.save, view.save_shared, view.delete, settings.save_personal, settings.save_shared and tree.expand, and view.open of a view of that list. A read that failed does not open it; reading the same list again closes nothing",
+          "The same host object given again after the list got its first name (collection) is the same list. Another collection is another list from the next setHostPort on: the attribute alone is not followed. As the View set does since its sf-view 1.57.5"
+        ]
       }
     ]
   },
@@ -1749,7 +1757,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "1c077cf92e6438c48e24dde9ce2a381499b7c403200a0a633326fbab3d993448"
+        "sha256": "5041b5ebb60d0dd7490119afd5bb7ec8a840f5990957ad8eb570e087aca7ae21"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1757,7 +1765,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "4a200881c8554a7d3a86df156b087c574483902519558d33c7241ff5cc7944d5"
+        "sha256": "b47e37433d997acc2e230e053a14dc86b8846867e1d0dc0ccb3e614b0d708d63"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

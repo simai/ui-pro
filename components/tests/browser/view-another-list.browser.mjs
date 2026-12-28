@@ -3,15 +3,15 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. sf-view 1.49.0 and 1.49.1, sf-view-table 1.45.17, by real presses
+// NOT RUN YET. sf-view 1.49.0 to 1.49.3, sf-view-table 1.45.18, by real presses
 // (View's view-another-list):
 // 1. an action for all under a search: a host of 1.19.0 is not offered it and is
 //    sent nothing, and is offered it again without the search; a host of 1.20.0
 //    is offered the number found and is sent the search with it;
 // 2. the same list read again, or given a new host object, keeps its marks;
 // 3. another list under the view (another collection and host, slow to answer, the
-//    same record numbers): the marks and the row's menu go, a press on an old row
-//    asks nothing, the host is sent nothing;
+//    same record numbers): the marks and the row's menu go, the old rows take no
+//    press, the host is sent nothing;
 // 4. the same with the question of «Удалить» open: it closes, its digest is not sent.
 import {probe} from '../fixtures/probe-stand.mjs';
 
@@ -112,10 +112,12 @@ await probe({ok: 'VIEW_ANOTHER_LIST_OK', body, scenes, steps: async ({page, scen
   await settle(400);
   want(await items.count() === 0, 'the menu of the row before stays open', await items.count());
   want((await marks()).length === 0, 'the marks stay before the new list answers', await marks());
+  want(await page.locator('#t :is(tbody, ul)[inert]').filter({visible: true}).count() > 0, 'the rows of the list before still take presses');
   const early = await page.evaluate(() => document.getElementById('v')._raise('record.mutate', {action_id: 'delete', record_ids: ['p1']}));
   want(early?.reason === 'list-loading', 'a row of the list before was asked about', early);
   await shown('Заказ 1');
   want((await marks()).length === 0, 'a record of the new list is marked', await marks());
+  want(await page.locator('#t :is(tbody, ul)[inert]').count() === 0, 'the rows of the new list take no press');
   want((await asked()).length === 0, 'the new host was asked for something', await asked());
 
   // 4. the question of «Удалить» open.

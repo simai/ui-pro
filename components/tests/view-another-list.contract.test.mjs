@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {tableClass} from './fixtures/class-harness.mjs';
 import {DataView, connect, tick} from './fixtures/view-harness.mjs';
 
 // The list under the view becomes another one (sf-view 1.49.1, sf-view-table 1.45.17,
-// 2026-12-28): the records of the new list have the same numbers, and what was marked or
+// 1.49.3 and 1.45.18, 2026-12-28): the records of the new list have the same numbers, and what was marked or
 // asked for the old ones went to them. Read anew, the same list keeps it all.
 const CAPS = ['row-actions', 'bulk-under-filter', 'inline-edit', 'row-reorder', 'tree', 'tree-move'];
 const settle = async () => { for (let turn = 0; turn < 12; turn += 1) await tick(); };
@@ -90,7 +91,7 @@ for (const [how, turn] of Object.entries(WAYS)) {
     const b = port('B');
     await turn(one, b);
     await settle();
-    assert.deepEqual([one.marked, one.pagination.actionForAll, one.left], [[], false, 1]);
+    assert.deepEqual([one.marked, one.pagination.actionForAll, one.left], [[], false, 2], 'at the turn and with the first answer');
     assert.deepEqual(b.asked, []);
   });
 
@@ -160,6 +161,39 @@ for (const [how, turn] of Object.entries(WAYS)) {
 }
 
 for (const [how, turn] of Object.entries(WAYS)) {
+  test(`${how}: what was opened on an old row while the new list was on its way closes when it comes`, () => windows(async (modal) => {
+    const one = await start();
+    const b = port('B');
+    let land;
+    b.hold = new Promise((next) => { land = next; });
+    await turn(one, b);
+    await settle();
+    one.left = 0;
+    let closed = 0;
+    one.view._listWindows = new Set([() => { closed += 1; }]);
+    land();
+    await settle();
+    assert.deepEqual([one.left, closed], [1, 1]);
+    one.left = 0;
+    await one.view.refresh('retry');
+    assert.deepEqual([one.left, closed], [0, 1], 'the next read of the same list closes nothing');
+  }));
+
+  test(`${how}: a saved view of the list before is not deleted or written in the new one`, async () => {
+    const one = await start();
+    const b = port('B', {capabilities: [...CAPS, 'saved-views']});
+    let land;
+    b.hold = new Promise((next) => { land = next; });
+    await turn(one, b);
+    await settle();
+    for (const [intent, payload] of [['view.delete', {key: 'old'}], ['view.save', {key: 'old', label: 'Old', base_revision: '1'}]]) {
+      assert.equal((await one.view._raise(intent, payload)).reason, 'list-loading', intent);
+    }
+    assert.deepEqual(b.asked, []);
+    land();
+    await settle();
+  });
+
   test(`${how}: a change of the columns waiting for the save before it stays with its list`, async () => {
     let first;
     const one = await start({capabilities: [...CAPS, 'personal-column-settings'], act: (intent) => (intent === 'settings.save_personal' ? new Promise((next) => { first ??= next; }) : {answer: 'applied'})});
@@ -211,13 +245,62 @@ test('a list without a name read anew by the same host object keeps them too', a
   assert.deepEqual([one.marked, one.left], [['5'], 0]);
 });
 
+test('the same host object after the list got its first name is the same list', async () => {
+  const one = await start();
+  one.marked = ['5'];
+  one.view.setAttribute('collection', 'orders');
+  one.view.setHostPort(one.a.port);
+  await settle();
+  assert.deepEqual([one.marked, one.left], [['5'], 0]);
+});
+
+test('a new host object for the same list keeps a change of the columns waiting, and saves it', async () => {
+  let first;
+  const one = await start({attributes: {collection: 'orders'}, capabilities: [...CAPS, 'personal-column-settings'], act: () => new Promise((next) => { first ??= next; })});
+  one.view.columnSettings = {layers: {personal: {revision: '3', columns: {}}}, target: {kind: 'personal', revision: '3'}};
+  one.view._columnLayer = {};
+  one.view.saveColumnSettings({title: {width: 100}});
+  one.view.saveColumnSettings({title: {width: 200}});
+  await settle();
+  one.view.setHostPort({...one.a.port});
+  await settle();
+  first({answer: 'applied'});
+  await settle();
+  assert.deepEqual(one.a.asked.map(([, payload]) => payload.columnSettings.title.width), [100, 200]);
+});
+
+test('a new list that does not come, or refuses, leaves the old rows shut', async () => {
+  for (const answer of [{answer: 'unavailable'}, {answer: 'refused', reason: 'bad-query'}]) {
+    const one = await start();
+    const b = port('B');
+    const {raise} = b.port;
+    b.port.raise = (intent, payload) => (intent === 'query.change' ? Promise.resolve(answer) : raise(intent, payload));
+    await WAYS.setHostPort(one, b);
+    await settle();
+    assert.equal((await one.view._raise('record.mutate', {action_id: 'delete', record_ids: ['5']})).reason, 'list-loading', answer.answer);
+    assert.deepEqual(b.asked, []);
+  }
+});
+
+test('a view of the list left is not opened in the new one, another is', async () => {
+  const one = await start();
+  const b = port('B', {capabilities: [...CAPS, 'saved-views']});
+  b.hold = new Promise(() => {});
+  one.view.savedViews = [{key: 'old'}];
+  await WAYS.setHostPort(one, b);
+  assert.equal((await one.view.openView('old')).reason, 'list-loading');
+  one.view.openView('new');
+  await settle();
+  assert.deepEqual(b.asked, [['view.open', {key: 'new'}]]);
+});
+
 test('another collection is another list, by the same host object too', async () => {
   const one = await start({attributes: {collection: 'orders'}});
   one.marked = ['5'];
   one.view.setAttribute('collection', 'products');
   one.view.setHostPort(one.a.port);
   await settle();
-  assert.deepEqual([one.marked, one.left], [[], 1]);
+  assert.deepEqual([one.marked, one.left], [[], 2]);
 });
 
 // ── the table's part ──
@@ -230,8 +313,16 @@ test('the table: the row menu, the window and a row held are let go', () => {
     _rowMenuContext: {row: {id: '5'}, items: [{id: 'delete'}]}, _pendingCells: new Set(['5\u0000done']), _reorderDrag: ['5'], tempSettings: {filter: {}}});
   table.state.contextMenu = {open: true, menu: 'filter-favorites'};
   table._leaveList();
+  assert.equal(table._rowsLeft, true);
   assert.deepEqual([window, menu, table._rowMenuContext, table._pendingCells.size, table._reorderDrag, table.tempSettings, table.cleared],
     [1, 1, null, 0, null, null, true]);
+  table._leaveList({landed: true});
+  assert.equal(table._rowsLeft, false);
+});
+
+test('the table: the rows of the list left are inert while the new one loads', () => {
+  const source = readFileSync(new URL('../src/smart/view-table/js/templates/default.js', import.meta.url), 'utf8');
+  assert.equal(source.match(/\?inert=\$\{(?:busy|dataState === 'loading') && context\.rowsLeft\}/gu)?.length, 3, 'the table, the list and the list of resources');
 });
 
 test('the table: a row menu still on its way does not open over the new list', async () => {

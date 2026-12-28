@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.17",
+  "version": "1.45.18",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2861,6 +2861,13 @@
         "changes": [
           "version 1.45.17 (2026-12-28): a patch. When sf-view gives the table another list, the row menu, the windows of the filter and the columns and the menu of a filter template close, a choice of theirs that comes late is dropped, and a row held is let go. As the View set does since its sf-view-table 1.46.16 and 1.46.17"
         ]
+      },
+      {
+        "from": "1.45.17",
+        "to": "1.45.18",
+        "changes": [
+          "version 1.45.18 (2026-12-28): a patch. The rows of the list left are inert while the new one loads, and what was opened over them closes with its first answer. As the View set does since its sf-view-table 1.46.18"
+        ]
       }
     ]
   },
@@ -2870,11 +2877,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "721e9f0658ffbc4e0d850b4de395b14a28fa4e44fd410ab74147184512de2cdb"
+        "sha256": "aa9b9dc6d2bf82497d7e232d453d8c95178333a18117e60a9b1d239d1eb21f2d"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "02e32ddaf60005072d9c3786b2857fb78d2028b8be65cc81c47cf8cfa9559532"
+        "sha256": "d2bd1a36e15343455271ac231b47158becd7dbd3a06f6c5c364b36fb9162a8cc"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",

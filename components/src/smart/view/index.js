@@ -108,8 +108,10 @@ function projectColumn(column) {
     return projected;
 }
 
-// What a press on a row asks the host to do: never sent for the rows of a list left.
-const OF_THE_ROWS = new Set(["record.mutate", "record.set", "record.reorder", "node.targets", "node.move", "bulk.apply_selected", "bulk.apply_under_filter"]);
+// What names a record, a view or the columns of the list on screen: never sent for a
+// list left (view.open: only where it names a view of that list).
+const OF_THE_LIST = new Set(["record.mutate", "record.set", "record.reorder", "tree.expand", "node.targets", "node.move", "bulk.apply_selected", "bulk.apply_under_filter",
+    "view.save", "view.save_shared", "view.delete", "settings.save_personal", "settings.save_shared"]);
 
 const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0"];
 
@@ -1147,17 +1149,35 @@ class SfDataView extends DataViewElement {
         return parts[0] || parts[3] ? JSON.stringify(parts) : "";
     }
 
+    // Whether the views on screen, of the list left, have this one.
+    _viewOfList(key) {
+        return (this.savedViews ?? []).some((view) => String(view?.key ?? "") === String(key ?? ""));
+    }
+
     // The list under the view becomes another one: its records may have the same
     // numbers. What was marked and what stands open was meant for the records
     // before, so it goes, and nothing of it is sent. Until the new list answers,
-    // the rows on screen are still the old ones (OF_THE_ROWS in _raise).
+    // the rows and the views on screen are still the old ones: the rows take no
+    // press (sf-view-table) and nothing of the old is sent (OF_THE_LIST in _raise).
     _leaveList() {
         if (!this.hostPort) return;
+        this._rowsLeft = true;
+        this._letGo();
+    }
+
+    // The first answer of the new list. What was opened over the old rows while
+    // it was on its way goes as well: from here on its record would be found in
+    // the new list by its number, with the new revision.
+    _takeList() {
+        this._rowsLeft = false;
+        this._letGo({landed: true});
+    }
+
+    _letGo({landed = false} = {}) {
         for (const close of [...this._listWindows ?? []]) close();
-        this.table?._leaveList?.();
+        this.table?._leaveList?.({landed});
         this.clearSelection();
         if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
-        this._rowsLeft = this.records.length > 0;
     }
 
     setHostPort(host) {
@@ -1170,8 +1190,10 @@ class SfDataView extends DataViewElement {
         // a new one for the same list. A list without a name is known by nothing
         // else, so there another object is another list: a mark lost can be set
         // again, a record of another list deleted cannot be brought back.
+        // The same object after the list is given its first name is the same list.
         const name = this._listName();
-        if (this.hostPort && (name ? name !== this._namedList : this.hostPort !== host || this._namedList)) {
+        const another = name && this._namedList ? name !== this._namedList : this.hostPort !== host;
+        if (this.hostPort && another) {
             this._leaveList();
             this._leaveColumns();
             this.epoch += 1;
@@ -1317,8 +1339,8 @@ class SfDataView extends DataViewElement {
             this._showAnswer(intent, answer);
             return answer;
         }
-        // Asked of the rows of the list before, while the new one is on its way.
-        if (this._rowsLeft && OF_THE_ROWS.has(intent)) {
+        // Asked of the list before, while the new one is on its way.
+        if (this._rowsLeft && (OF_THE_LIST.has(intent) || (intent === "view.open" && this._viewOfList(payload.key)))) {
             const answer = {answer: "unavailable", reason: "list-loading"};
             this._showAnswer(intent, answer);
             return answer;
@@ -1346,11 +1368,8 @@ class SfDataView extends DataViewElement {
             }
             if (query && answer.sequence != null && answer.sequence !== sequence) return null;
             if (query) this.pending = null;
-            // Marked on the old rows while the new list was on its way.
-            if (query && this._rowsLeft && answer.answer === "applied") {
-                this._rowsLeft = false;
-                this.clearSelection();
-            }
+            // Opened or marked over the old rows while the new list was on its way.
+            if (this._rowsLeft && answer.answer === "applied" && (query || (intent === "view.open" && Array.isArray(answer.data?.records)))) this._takeList();
             // Refused for access: «no access», without the toolbar. Refused for
             // the query: the query stays on screen to be corrected (isAccessRefusal).
             if (query) this._queryRefused = answer.answer === "refused" && isAccessRefusal(answer.reason);
@@ -2485,6 +2504,8 @@ class SfDataView extends DataViewElement {
     // Which view was opened, so its own settings can be put back when the
     // answer arrives: the fields the filter was showing are saved with it.
     openView(key) {
+        // A view of the list left: nothing of it is opened or kept (_raise says so).
+        if (this._rowsLeft && this._viewOfList(key)) return this._raise("view.open", {key});
         this._openedView = key;
         return this._raise("view.open", {key});
     }
