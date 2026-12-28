@@ -29,6 +29,11 @@
 // - file: «Сохранить» over a file on its way sends nothing and is busy until it is in, then sends it
 //   with the text, once; a file of another record is written nowhere (sf-view-properties 1.42.9;
 //   not run in the browser yet);
+// - filing: the way out pressed while «Сохранить» waits for the file, the card a panel: the
+//   cross and Escape ask the page at once, with the entries and the file counted, and once it
+//   closes the card nothing is sent; refused by the page, the wait goes on and the save goes;
+//   another view opens once the save applies, and a file that does not load or never comes
+//   opens none (sf-view-properties 1.42.9; not run in the browser yet);
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -64,7 +69,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
+${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing)/u.test(scene)) ? `<sf-view-properties id="c"${scene === 'filing' ? ' panel="true" open="true"' : ''} record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -86,9 +91,9 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file)/u.test(sce
       if(intent==='view.open')return Promise.resolve(window.__open.answer==='applied'?{answer:'applied',data:{echo:copy(VIEWS[p.key].query)}}:window.__open);
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
-  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:${scene === 'viewing' ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
-    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}${scene === 'file' ? ",{key:'doc',label:'Документ',propertyType:'file',value:null}" : ''}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
-  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : scene === 'file' ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
+  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:${['viewing', 'filing'].includes(scene) ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
+    fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}${['file', 'filing'].includes(scene) ? ",{key:'doc',label:'Документ',propertyType:'file',value:null}" : ''}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
+  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : ['file', 'filing'].includes(scene) ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
     window.__sent.push([intent,p]);
     if(intent==='field.upload')return new Promise(function(done){window.__land=done});
@@ -376,6 +381,84 @@ const WALKS = {
     await page.waitForTimeout(400);
     if (await page.evaluate(() => document.getElementById('c').changed.size)) fail('the file of another record is written nowhere', await sent());
   },
+  async filing(page, fail) {
+    const seen = (selector) => page.locator(selector).filter({visible: true});
+    const input = seen('[data-field="name"] input').first();
+    const save = seen('.sf-property-view-actions [data-action="save"]').first();
+    const now = () => page.evaluate(() => ({sent: window.__sent.map(([intent]) => intent).join(), closes: window.__closes, view: document.getElementById('c').viewProfile}));
+    const land = async (answer) => {
+      await page.evaluate((next) => { const done = window.__land; window.__land = null; done(next); }, answer);
+      await page.waitForTimeout(400);
+    };
+    const FILE = {answer: 'applied', file: {value: 'f1', label: 'a.txt'}};
+    // Typed, a file chosen, «Сохранить» pressed; the page answers a close as told.
+    const begin = async (closes) => {
+      await seen('[data-group="g"] button[data-action="edit"]').first().waitFor({timeout: 20000});
+      await page.evaluate((lets) => {
+        window.__closes = [];
+        document.getElementById('c').addEventListener('sf-view-properties-close', (event) => {
+          window.__closes.push(event.detail.unsaved_fields);
+          if (lets) event.currentTarget.setAttribute('open', 'false'); else event.preventDefault();
+        });
+      }, closes);
+      await seen('[data-group="g"] button[data-action="edit"]').first().click();
+      await input.fill('Первое');
+      await page.locator('[data-group="g"] input[type="file"]').first().setInputFiles({name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text')});
+      await page.waitForFunction(() => window.__land);
+      await save.click();
+      await page.waitForTimeout(400);
+    };
+    const WAYS = {
+      cross: () => seen('button[data-action="close"], [data-action="close"] button').first().click(),
+      escape: () => page.keyboard.press('Escape'),
+      view: async () => {
+        await seen('[data-action="menu"]').first().click();
+        await page.getByRole('menuitem').first().click();
+        await page.getByRole('menuitemradio', {name: 'Краткий'}).click();
+      },
+    };
+    const again = async () => { await page.reload(); };
+    for (const way of ['cross', 'escape']) {
+      await begin(true);
+      await WAYS[way]();
+      await page.waitForTimeout(400);
+      let is = await now();
+      if (is.closes.join() !== '2' || is.sent !== 'field.upload') fail(`${way}: the page is asked at once, two entries unsaved`, is);
+      await land(FILE);
+      is = await now();
+      if (is.sent !== 'field.upload') fail(`${way}: nothing is sent from a closed card`, is);
+      await again();
+      await begin(false);
+      await WAYS[way]();
+      await page.waitForTimeout(400);
+      if (await input.inputValue().catch(() => null) !== 'Первое') fail(`${way}: refused by the page, the card stays with the text`, await now());
+      await land(FILE);
+      is = await now();
+      if (is.sent !== 'field.upload,group.save') fail(`${way}: refused by the page, the save goes with the file`, is);
+      await again();
+    }
+    for (const how of ['lands', 'fails', 'never']) {
+      await begin(true);
+      await WAYS.view();
+      await page.waitForTimeout(400);
+      let is = await now();
+      if (is.sent !== 'field.upload' || is.view !== 'full' || await page.locator('[data-switching]').count()) fail(`another view, ${how}: waits, with no question`, is);
+      if (how === 'never') await seen('.sf-property-view-actions [data-action="cancel"]').first().click();
+      await land(how === 'fails' ? {answer: 'refused', reason: 'too_big', message: 'Файл слишком большой'} : FILE);
+      if (how === 'lands') {
+        await page.waitForFunction(() => window.__save);
+        await page.evaluate(() => { const done = window.__save; window.__save = null; done({answer: 'applied', record: window.__record('r1')}); });
+        await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
+        is = await now();
+        if (is.sent !== 'field.upload,group.save,view.profile') fail('another view opens once the save applies', is);
+      } else {
+        is = await now();
+        if (is.sent !== 'field.upload' || is.view !== 'full') fail(`another view, ${how}: nothing is sent and the view stays`, is);
+        if (how === 'fails' && await input.inputValue().catch(() => null) !== 'Первое') fail('another view, fails: the card stays with the text');
+      }
+      await again();
+    }
+  },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
     await link.waitFor({timeout: 20000});
@@ -387,7 +470,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['file', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['file', [1440, 768, 390]], ['filing', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;
