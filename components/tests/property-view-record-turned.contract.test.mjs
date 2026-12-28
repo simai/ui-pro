@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
-import {cardClass} from './fixtures/class-harness.mjs';
+import {cardClass, fromSource, handlers} from './fixtures/class-harness.mjs';
 
 // One record's data written into another (sf-view-properties 1.42.14): the card was given
 // its next record off the page, or the same number in another collection, and kept what was
@@ -156,7 +156,9 @@ test('while the next record is on its way, or did not come, the card writes noth
   one.setAttribute('record-id', 'r2');
   await settle();
   const acts = async () => {
-    assert.equal(await one.deleteRecord(), false);
+    one.deleteRecord();
+    await settle();
+    assert.deepEqual(one.sent, []);
     one.toggleFavourite();
     one.openPanelMenu({});
     one._chooseView('b');
@@ -185,8 +187,8 @@ test('while the next record is on its way, or did not come, the card writes noth
   assert.deepEqual(one.sent.map(({intent, record_id: id, values}) => [intent, id, values]), [['group.save', 'r2', {name: 'own'}]]);
 });
 
-test('the question of Delete is about the record it was asked over: with another one in the card it closes and deletes nothing', async () => {
-  const ask = async (when) => {
+for (const when of ['open', 'closed before its first frame', 'asked']) {
+  test(`Delete, ${when}: about the record it was pressed over, and with another one in the card it deletes nothing`, async () => {
     made.length = frames.length = 0;
     const one = card('auto');
     one.cancelEdit();
@@ -201,18 +203,42 @@ test('the question of Delete is about the record it was asked over: with another
     await one.reads[0].land();
     await frame();
     if (when === 'asked') await one.waiting[0]({answer: 'applied'});
-    else assert.ok(!modal.opened, when);
     const question = made.find(({tag}) => tag === 'sf-confirm');
-    await question?.heard['sf-confirm-answer']?.({target: question, detail: {accepted: true}, preventDefault() {}});
+    question?.heard['sf-confirm-answer']?.({target: question, detail: {accepted: true}, preventDefault() {}});
     await settle();
     assert.deepEqual(one.sent.map(({intent, record_id: id}) => [intent, id]), [['record.delete', 'r1']], when);
+    assert.ok(!modal?.opened, `${when}: the question is closed`);
     assert.ok(!one.closed, `${when}: the next record stays open`);
-  };
-  for (const when of ['asked', 'closed before its first frame', 'open']) await ask(when);
-});
+  });
+}
 
 test('what does nothing yet does not seem to: inert while the record is on its way', () => {
   const template = readFileSync(new URL('../src/smart/view-properties/js/templates/default.js', import.meta.url), 'utf8');
   assert.match(template, /class="sf-property-view-layout"\s+\?inert=\$\{context\.recordOnItsWay\}/u);
   for (const action of ['delete', 'menu', 'favourite']) assert.match(template, new RegExp(`data-action="${action}"\\s+\\?inert=\\$\\{context\\.recordOnItsWay\\}`, 'u'), action);
+});
+
+test('a view chosen, made, renamed or deleted in the arranging bar over the record before does not stop the next one', async () => {
+  for (const [event, detail] of [['select', {id: 'b'}], ['create', {label: 'New', shared: false}], ['rename', {id: 'a', label: 'New'}], ['delete', {id: 'a'}]]) {
+    const one = card('auto');
+    one.cancelEdit();
+    one.canDeleteViewProfile = () => true;
+    one.startConfiguringView();
+    assert.equal(one.configuring, true);
+    one.setAttribute('record-id', 'r2');
+    await settle();
+    const bar = fromSource('src/smart/view-properties/js/templates/default.js', 'renderConfigureBar')({component: one, canConfigureView: true, configuring: true,
+      editableLayers: ['personal'], viewProfiles: one.viewProfiles, viewProfile: one.viewProfile, canDeleteViewProfile: () => true});
+    const heard = handlers(bar, `sf-profile-picker-${event}`, '');
+    assert.equal(heard.length, 1, event);
+    const press = () => heard[0]({detail});
+    press();
+    await settle();
+    assert.deepEqual(one.sent, [], event);
+    await one.reads[0].land();
+    assert.deepEqual([one.record.record_id, one.recordOnItsWay, one.getAttribute('data-state')], ['r2', false, 'ready'], event);
+    press();
+    await settle();
+    assert.deepEqual(one.sent.map(({intent, record_id: id}) => [intent, id]), [[event === 'select' ? 'view.profile' : `view.${event}`, 'r2']], `${event}: here, it does`);
+  }
 });

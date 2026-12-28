@@ -2671,8 +2671,7 @@ class SfPropertyView extends PropertyViewElement {
 
     openFullPage() {
         const address = this.address;
-        // The address is the record's before, the number the next one's.
-        if (!address || this.recordOnItsWay) return null;
+        if (!address) return null;
         // An intent, not a navigation: the component does not know whether the
         // consumer routes by href, by a client router or by replacing a region.
         // Vocabulary §5 open-full {id}; the address and record_id stay for the
@@ -3928,6 +3927,8 @@ class SfPropertyView extends PropertyViewElement {
     // The three acts answer the way a read answers, so they are taken the same
     // way: whatever the host sends back is the arrangement from now on.
     async _viewProfileIntent(intent, payload) {
+        // Before the count: it would drop the answer of the record on its way.
+        if (this.recordOnItsWay) return null;
         const epoch = ++this.epoch;
         const answer = await this._raise(intent, {
             record_id: this.recordId || null,

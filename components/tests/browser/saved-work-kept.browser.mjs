@@ -37,7 +37,8 @@
 //   opens none (sf-view-properties 1.42.9);
 // - turning: one record's data is not saved into another (sf-view-properties 1.42.14): the card taken
 //   off the page, given another record and put back; the same number in another collection, read
-//   once; Delete, its question open and the fields while the next record is on its way;
+//   once; Delete, its question open and the fields while the next record is on its way; a view
+//   renamed in the arranging bar meanwhile;
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -95,9 +96,9 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving|viewing|file|filing|turn
       if(intent==='view.open')return Promise.resolve(window.__open.answer==='applied'?{answer:'applied',data:{echo:copy(VIEWS[p.key].query)}}:window.__open);
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
-  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'${scene === 'turning' ? ",'record.delete'" : ''}],view:${['viewing', 'filing'].includes(scene) ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
+  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'${scene === 'turning' ? ",'record.delete'" : ''}],view:${scene === 'turning' ? "{profiles:[{id:'full',label:'Полный'}],profile:'full',editable:['personal'],layers:{}}" : ['viewing', 'filing'].includes(scene) ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
     fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}${['file', 'filing'].includes(scene) ? ",{key:'doc',label:'Документ',propertyType:'file',value:null}" : ''}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
-  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : ['file', 'filing'].includes(scene) ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
+  var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving|turning)/u.test(scene) ? "['view-settings']" : ['file', 'filing'].includes(scene) ? "['field-upload']" : '[]'},raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load'){window.__reads.push([p.record_id,p.collection]);
       if(window.__hold)return new Promise(function(done){window.__arrive=function(){done({answer:'applied',record:record(p.record_id)})}});
       return Promise.resolve({answer:'applied',record:record(p.record_id)})}
@@ -528,6 +529,9 @@ const WALKS = {
       if (await sent()) fail(`${way}: nothing of the first record is saved into the next`, await sent());
     }
     // Delete: pressed while the next record is on its way, and its question open as the record changes.
+    // A form open all at once has none: the card is read.
+    await page.evaluate(() => document.getElementById('c').setAttribute('mode', 'auto'));
+    await remove.waitFor();
     await turn([['record-id', 'r2']]);
     await page.waitForTimeout(200);
     await remove.click({force: true, timeout: 1000}).catch(() => {});
@@ -535,13 +539,29 @@ const WALKS = {
     if (await sent()) fail('Delete does nothing while the next record is on its way', await sent());
     await arrive();
     await remove.click();
-    const question = page.locator('sf-modal').getByRole('button', {name: 'Удалить'}).filter({visible: true});
+    // The window draws its content in a layer of its own, not under itself.
+    const question = page.getByText('Запись будет удалена').filter({visible: true});
     await question.first().waitFor();
     await turn([['record-id', 'r1']]);
     await arrive();
     await page.waitForTimeout(600);
-    if (await question.count()) fail('the question about the record before is closed');
+    if (await question.count()) {
+      fail('the question about the record before is closed');
+      await page.getByRole('dialog').getByRole('button', {name: 'Удалить'}).last().click();
+      await page.waitForTimeout(300);
+    }
     if (await sent()) fail('and it deletes nothing', await sent());
+    // The arranging bar stands beside the part that takes no press: a view renamed there meanwhile.
+    await page.locator('#c [data-action="menu"]').first().click();
+    await page.getByRole('menuitem', {name: 'Настроить вид'}).click();
+    await page.locator('#c .sf-property-view-configure-bar').waitFor();
+    await turn([['record-id', 'r2']]);
+    await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#c sf-profile-picker').dispatchEvent(new CustomEvent('sf-profile-picker-rename', {bubbles: true, detail: {id: 'full', label: 'Мой'}})));
+    if (await sent()) fail('a view is not renamed while the next record is on its way', await sent());
+    await arrive();
+    const here = await page.evaluate(() => { const card = document.getElementById('c'); return [card.record?.record_id, card.getAttribute('data-state')].join(); });
+    if (here !== 'r2,ready') fail('and the next record comes', here);
   },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();

@@ -400,7 +400,7 @@ named for the first time reads nothing. Until the answer comes the record before
 stays drawn and is only read: its fields, «Сохранить», «Удалить», the star, «⋯»
 and the choice of a view do nothing, for the card names the other record already.
 A read that failed leaves it so until one succeeds. The question of «Удалить»
-closes with the record it was asked about. Closing the card works throughout.
+closes with the record it was asked about. Closing the card and opening it in full work throughout.
 Off the page nothing is read; the change is taken when the card is put back.
 
 ## A save that was not made (since 1.42.2)
