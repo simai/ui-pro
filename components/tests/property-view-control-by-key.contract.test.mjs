@@ -48,11 +48,15 @@ test('a row taken out or moved leaves no control to the next one; a row added to
   press('add', 9)();
   assert.equal(field.value?.length ?? 0, 4);
   assert.equal(under()['plan[1].day'], first['plan[1].day'], 'a row added');
-  press('remove', 2)();
+  const added = under();
+  const same = (now, then, rows_) => rows_.map((row) => now[`plan[${row}].day`] === then[`plan[${row}].day`]);
+  press('remove', 5)();
   const removed = under();
-  assert.notEqual(removed['plan[1].day'], first['plan[1].day'], 'a row taken out');
+  assert.deepEqual(same(removed, added, [0, 1, 2]), [true, false, false], 'the second row taken out: the first keeps its controls');
   press('down', 1)();
-  assert.notEqual(under()['plan[1].day'], removed['plan[1].day'], 'a row moved');
+  const moved = under();
+  assert.deepEqual(same(moved, removed, [0, 1, 2]), [false, false, true], 'the first two changed places: the third keeps its own');
+  assert.equal(new Set(Object.values(moved)).size, 3);
 });
 
 // sf-view-properties 1.42.18: a refused text goes with the control it was typed in.

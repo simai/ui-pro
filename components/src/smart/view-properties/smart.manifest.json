@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.18",
+  "version": "1.42.19",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1886,6 +1886,13 @@
         "changes": [
           "version 1.42.18 (2026-12-29): a patch. The mistake of a half-typed date goes with the control it was typed in: its section left and opened again, or its condition met again, the field showed the value it holds with the mistake under it, and Save stayed shut. In a section not open it holds the save, as before"
         ]
+      },
+      {
+        "from": "1.42.18",
+        "to": "1.42.19",
+        "changes": [
+          "version 1.42.19 (2026-12-29): a patch. A row of an items field moved or taken out leaves the rows that stay in their place as they are: a date half typed in one of them was dropped too"
+        ]
       }
     ]
   },
@@ -1947,7 +1954,7 @@
       },
       {
         "path": "src/smart/view-properties/js/set-fields.js",
-        "sha256": "6d10afc7c46591de5cffc39f927b1a119f12daca4690562676612cb2f6583be0"
+        "sha256": "cb97efea9570805754ed0088bd462e80d73faa34f31a3cce43167ec02d2c2e17"
       },
       {
         "path": "src/smart/view-properties/rule.js",

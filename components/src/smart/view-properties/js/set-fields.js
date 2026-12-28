@@ -416,6 +416,8 @@ function itemsSummary(field, rows, columns, ctx) {
     return first ? `${count}, ${word(ctx.node, 'total').toLowerCase()} ${totalText(first, totals[first.key], columns, locale)}` : count;
 }
 
+let rowNumber = 0;
+
 function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
     const node = ctx.node;
     const locale = pageLocale(node);
@@ -448,12 +450,15 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
         writeRows(next.slice(0, Math.max(rows.length, index + 1)));
     };
     // Rows move: what was typed in a cell and is not a value yet goes with the
-    // cell's place, so the drafts of this field are dropped. A row moved or taken
-    // out gives the cells other controls too: a date half typed in one row stood in
-    // the next. A row added at the end leaves the rest as they are.
-    const turn = `${key}#turn`;
-    const reshape = (next, moved = true) => {
-        if (moved) draftsOf(node).set(turn, (draftsOf(node).get(turn) ?? 0) + 1);
+    // cell's place, so the drafts of this field are dropped. Each row has a number
+    // of its own, and a place given another row draws other controls: a date half
+    // typed in one row stood in the next. The rows that stay in place keep theirs.
+    const numbers = draftsOf(node).get(`${key}#rows`) ?? [];
+    draftsOf(node).set(`${key}#rows`, numbers);
+    while (numbers.length < drawn.length) numbers.push(rowNumber += 1);
+    numbers.length = drawn.length;
+    const swap = (index, other) => { [numbers[index], numbers[other]] = [numbers[other], numbers[index]]; };
+    const reshape = (next) => {
         for (const path of [...draftsOf(node).keys()]) if (path.startsWith(`${key}[`)) draftsOf(node).delete(path);
         for (const path of [...leftOf(node)]) if (path.startsWith(`${key}[`)) leftOf(node).delete(path);
         errors.clear();
@@ -496,6 +501,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                     @click=${() => {
                         const next = rows.slice();
                         [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                        swap(index - 1, index);
                         reshape(next);
                     }}></sf-button-icon>
             <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="keyboard_arrow_down"
@@ -504,12 +510,13 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                     @click=${() => {
                         const next = rows.slice();
                         [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                        swap(index, index + 1);
                         reshape(next);
                     }}></sf-button-icon>
             <sf-button-icon size="1/2" appearance="link" scheme="secondary" icon="delete"
                     data-action="row-remove" ?disabled=${drawn.length <= minRows || index >= rows.length}
                     title=${word(node, 'removeRow')} aria-label=${word(node, 'removeRow')}
-                    @click=${() => reshape(rows.filter((_row, at) => at !== index))}></sf-button-icon>
+                    @click=${() => { numbers.splice(index, 1); reshape(rows.filter((_row, at) => at !== index)); }}></sf-button-icon>
         </span>
     `;
 
@@ -526,7 +533,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                     ${columns.map((column) => html`
                         <span class="sf-view-items-cell ${NUMERIC.has(column.propertyType) ? 'sf-view-items-numeric' : ''}" role="cell" data-column=${column.key}>
                             <span class="sf-view-items-cell-label color-on-surface-variant" aria-hidden="true">${column.label || column.key}</span>
-                            ${keyed(draftsOf(node).get(turn) ?? 0, cell(row, index, column))}
+                            ${keyed(numbers[index], cell(row, index, column))}
                         </span>`)}
                     ${editing ? rowActions(index) : nothing}
                 </span>`)}
@@ -547,7 +554,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                     <span class="sf-view-items-foot flex items-cross-center gap-1">
                         <sf-button appearance="outline" size=${ctx.size} icon="add" text=${word(node, 'addRow')}
                                 data-action="row-add" ?disabled=${drawn.length >= maxRows}
-                                @click=${() => reshape([...drawn, {}], false)}></sf-button>
+                                @click=${() => reshape([...drawn, {}])}></sf-button>
                     </span>`
                 : nothing}
         </span>
