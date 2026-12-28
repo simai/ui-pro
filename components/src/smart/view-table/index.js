@@ -1981,10 +1981,16 @@ class SfTable extends TableElement {
             }),
         );
 
+        // The fields ticked and the conditions typed belong to the view they were
+        // set in: another one opens as it was saved.
+        const draft = {...(this.tempSettings?.filter || {})};
+        if (key !== this.getSelectedFilterTemplate(currentFilter)?.key) {
+            for (const part of ["tags", "values", "replaceTags", "replaceValues"]) delete draft[part];
+        }
         this.tempSettings = {
             ...(this.tempSettings || {}),
             filter: {
-                ...(this.tempSettings?.filter || {}),
+                ...draft,
                 selectedTemplateKey: key,
                 templates,
             },
@@ -2172,11 +2178,15 @@ class SfTable extends TableElement {
             delete tags[key];
         });
 
-        // A field taken off the filter takes its condition along: without the
-        // field on screen nobody could see it or remove it.
-        Object.entries(tempFilter.tags || {}).forEach(([key, tag]) => {
-            if (tag?.active === false) delete values[key];
-        });
+        // A field taken off the open view here, by its tick or by «Сбросить»,
+        // takes its condition along: without the field on screen nobody could
+        // see it or remove it. A view chosen in this window and not open yet
+        // keeps its own: the host opens it with all its conditions.
+        if (this.getSelectedFilterTemplate(filter)?.key === this.getSelectedFilterTemplate(baseFilter)?.key) {
+            Object.entries(tempFilter.tags || {}).forEach(([key, tag]) => {
+                if (tag?.active === false) delete values[key];
+            });
+        }
 
         return {
             filter: baseFilter,
@@ -2440,14 +2450,16 @@ class SfTable extends TableElement {
     }
 
     // The fields a saved view was saved with, as the host gave it or the person
-    // saved it: the view itself changes here with every field ticked.
+    // saved it: the view itself changes here with every field ticked. A field it
+    // sets a condition on is its own as well, named or not.
     _keepSavedFilterFields(template) {
         if (!template?.key) return;
         const tags = template.data?.tags || {};
         const fields = template.settings?.filter_fields;
-        (this._savedFilterFields ??= new Map()).set(template.key, Array.isArray(fields)
-            ? fields
-            : Object.keys(tags).filter((key) => tags[key]?.active !== false));
+        (this._savedFilterFields ??= new Map()).set(template.key, [
+            ...(Array.isArray(fields) ? fields : Object.keys(tags).filter((key) => tags[key]?.active !== false)),
+            ...Object.keys(template.data?.values || {}),
+        ]);
     }
 
     // «Сбросить» of the filter window, as in the list with head="list": the
@@ -2459,9 +2471,8 @@ class SfTable extends TableElement {
         this.tempSettings = null;
         if (fieldsTab) {
             const saved = this._savedFilterFields?.get(this.getSelectedFilterTemplate()?.key) ?? [];
-            const fields = this.getFilterFields();
             const tags = {};
-            for (const {key, label, filter, type, dataType} of fields.length ? fields : this.getColumnItems()) {
+            for (const {key, label, filter, type, dataType} of this.filterWindowFields()) {
                 tags[key] = {active: saved.includes(key), label, control: filter?.control || type || dataType || 'text'};
             }
             this.tempSettings = {filter: {tags}};
@@ -4352,13 +4363,17 @@ class SfTable extends TableElement {
         });
     }
 
-    getFilterTagColsData() {
+    // The fields the filter window lists. What it does not list is not taken
+    // off by it.
+    filterWindowFields() {
         const fields = this.getFilterFields().filter(
             (field) => field?.filter?.enabled !== false,
         );
-        const items = fields.length ? fields : this.getColumnItems();
+        return fields.length ? fields : this.getColumnItems();
+    }
 
-        return items.map((field) => {
+    getFilterTagColsData() {
+        return this.filterWindowFields().map((field) => {
             const pending = this.tempSettings?.filter?.tags?.[field.key];
             const current = this.getCurrentFilterTags(
                 this.getPendingFilterState(),
@@ -4968,6 +4983,10 @@ class SfTable extends TableElement {
                                 prevState.filter || {},
                                 tempFilter,
                         );
+                        asked = hasDataChanges && !this.isSameFilterData(
+                                this.getCurrentFilterValues(prevState.filter || {}),
+                                this.getCurrentFilterValues(filter),
+                        );
                         const selectedTemplate =
                                 this.getSelectedFilterTemplate(filter);
                         changedTemplates = tempFilter.templates
@@ -4987,10 +5006,6 @@ class SfTable extends TableElement {
                         selectedKey = selectedTemplate?.key && selectedTemplate.key !== previousKey
                                 ? selectedTemplate.key
                                 : null;
-                        asked = !selectedKey && !this.isSameFilterData(
-                                this.getCurrentFilterValues(prevState.filter || {}),
-                                this.getCurrentFilterValues(filter),
-                        );
                         return {
                             filter,
                             filterDataDirty:
@@ -5006,7 +5021,7 @@ class SfTable extends TableElement {
                         for (const key of deletedKeys) {
                             this.emitTableEvent('template-delete', Object.freeze({key}));
                         }
-                        if (asked) this.emitTableEvent('filter-change', this.filterUpdate());
+                        if (asked && !selectedKey) this.emitTableEvent('filter-change', this.filterUpdate());
                         if (selectedKey) {
                             this._leftTemplateKey = leftKey;
                             this.emitTableEvent('template-select',

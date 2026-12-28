@@ -2851,8 +2851,8 @@
         "from": "1.45.15",
         "to": "1.45.16",
         "changes": [
-          "version 1.45.16 (2026-12-28): a patch. «Сбросить» in «Фильтр» resets the filter and leaves the person's columns alone. Before this version it wiped them: which columns were hidden, their order, widths and pins, in the browser and, where the host keeps them, on the host. It unticks the fields, or ticks those of the open saved view, and «Применить» takes the conditions off, as in the list with head=\"list\"; on the tab of the saved views it drops what was not applied. In the window of one field it takes the condition off and closes. A field unticked in «Фильтр» takes its condition along; the condition went on without a field to show it. After «Сбросить фильтры» in an empty list, or «Очистить» at the fields, a filter set from the window works, and no saved view is taken for the open one; it was lost until a view was chosen or the page loaded anew.",
-          "index.js: resetFilterDraft and resetFilterValue at the two buttons in place of requestColumnSettingsReset; that method stays for a page that calls it. getMergedFilterDraftData drops the value of a field switched off, «Применить» of the filter window says filter-change where a condition went. filter.unnamed holds the conditions while no saved view is chosen. Contract test and browser probe table-filter-reset. Ported from the View set (its sf-view-table 1.46.15)"
+          "version 1.45.16 (2026-12-28): a patch. «Сбросить» in «Фильтр» resets the filter and leaves the person's columns alone. Before this version it wiped them: which columns were hidden, their order, widths and pins, in the browser and, where the host keeps them, on the host. It unticks the fields, or ticks those of the open saved view, and «Применить» takes the conditions off, as in the list with head=\"list\"; on the tab of the saved views it drops what was not applied. In the window of one field it takes the condition off and closes. A field unticked in «Фильтр» takes its condition along; the condition went on without a field to show it. Another saved view chosen in the same window opens with all its own fields and conditions, and a field the window does not list keeps its condition. After «Сбросить фильтры» in an empty list, or «Очистить» at the fields, a filter set from the window works, and no saved view is taken for the open one; it was lost until a view was chosen or the page loaded anew.",
+          "index.js: resetFilterDraft and resetFilterValue at the two buttons in place of requestColumnSettingsReset; that method stays for a page that calls it. getMergedFilterDraftData drops the value of a field switched off in the open view, selectTempFilterTemplate leaves the draft's fields and conditions behind for another view, filterWindowFields lists the window's fields, «Применить» of the filter window says filter-change where a condition went. filter.unnamed holds the conditions while no saved view is chosen. Contract tests table-filter-reset and view-filter-reset, browser probe table-filter-reset. Ported from the View set (its sf-view-table 1.46.15)"
         ]
       }
     ]
@@ -2863,7 +2863,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "2cbab89df3e4d8d0fe7064160a4a5338cb97e43a2eadd147c6d6732d69aec92a"
+        "sha256": "ea619cfee4fe8c17cddeaaeb19575d7c5a94f677351a5a22c02d6c2ef5c4f48a"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

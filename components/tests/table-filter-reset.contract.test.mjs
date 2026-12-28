@@ -149,3 +149,84 @@ test('after the clear the page may name the fields, and a saved view opens with 
   one.selectFilterTemplate('mine');
   assert.deepEqual([values(), plain(one.getActiveFilterFieldKeys())], [{city: 'Каз'}, ['city']]);
 });
+
+const holds = (value) => ({operator: 'contains', value});
+const TWO = () => ({
+  mine: {key: 'mine', label: 'Мои', selected: true, data: {tags: {sum: TAG}, values: {sum: holds('5')}}},
+  late: {key: 'late', label: 'Поздние', data: {tags: {city: TAG, state: TAG}, values: {city: holds('Рим'), state: holds('new')}}},
+});
+
+test('another saved view chosen after «Сбросить», or after a field unticked, opens whole', () => {
+  for (const way of ['Сбросить', 'a field unticked', 'a condition typed']) {
+    const {one, fields, tick, events, values} = table({templates: TWO()});
+    if (way === 'Сбросить') fields('Сбросить');
+    else if (way === 'a field unticked') tick('city', false);
+    else one.patchTempFilterValue('city', holds('Каз'));
+    one._filterTab = 'templates';
+    one.selectTempFilterTemplate('late');
+    assert.equal(one.countPendingFilterConditionChanges(), 0, way);
+    fields('Применить');
+    assert.deepEqual([values(), plain(one.getActiveFilterFieldKeys())], [{city: 'Рим', state: 'new'}, ['city', 'state']], way);
+    assert.equal(one.hasUnsavedFilterDataChanges(), false, way);
+    const said = events();
+    assert.deepEqual(said.map(([name]) => name), ['template-save', 'template-select'], way);
+    const sent = said[0][1].templates.find(({key}) => key === 'late');
+    assert.deepEqual([Object.keys(sent.data.values), sent.settings.filter_fields], [['city', 'state'], ['city', 'state']], way);
+    // The view left is as it was too.
+    one.selectFilterTemplate('mine');
+    assert.deepEqual([values(), plain(one.getActiveFilterFieldKeys())], [{sum: '5'}, ['sum']], way);
+  }
+});
+
+test('the open view pressed again, or pinned, keeps what is ticked in the window', () => {
+  const {one, fields, ticked, values} = table({templates: TWO()});
+  fields('Сбросить'); one.patchTempFilterTagSettings('sum', {active: false});
+  one.selectTempFilterTemplate('mine');
+  one.patchTempFilterTemplateSettings('late', {pinned: true});
+  assert.deepEqual(ticked(), []);
+  fields('Применить');
+  assert.deepEqual(values(), {});
+});
+
+test('a field unticked in the view just chosen, not opened yet, takes no condition: the host opens it whole', () => {
+  const {one, fields, tick, events, values} = table({templates: TWO()});
+  one.selectTempFilterTemplate('late');
+  tick('city', false);
+  fields('Применить');
+  assert.deepEqual(values(), {city: 'Рим', state: 'new'});
+  assert.deepEqual(events().map(([name]) => name).filter((name) => name === 'filter-change'), []);
+  // Open now: unticked here, the field takes it along.
+  tick('state', false); fields('Применить');
+  assert.deepEqual(values(), {city: 'Рим'});
+});
+
+test('«Сбросить» leaves alone the condition of a field the window does not list', () => {
+  for (const [way, tags] of [['with a tag', {org: TAG, city: TAG}], ['without one', {city: TAG}]]) {
+    const {one, fields, tick, events, values} = table({templates: {mine: {key: 'mine', label: 'Мои', selected: true,
+      data: {tags, values: {org: holds('7'), city: holds('Каз'), unknown: holds('1')}}, settings: {filter_fields: ['city']}}}});
+    one.setFilterFields([...FIELDS, {key: 'org', label: 'ORG', filter: {enabled: false}}]);
+    const before = plain(one.getCurrentFilterTags().org ?? null);
+    tick('state'); fields('Применить');
+    fields('Сбросить'); fields('Применить');
+    assert.deepEqual(values(), {org: '7', city: 'Каз', unknown: '1'}, way);
+    assert.deepEqual(plain(one.getCurrentFilterTags().org ?? null), before, way);
+    assert.deepEqual(events(), [], way);
+  }
+});
+
+test('a view with conditions and no list of fields keeps them at «Сбросить»', () => {
+  for (const data of [{values: {city: holds('Каз')}}, {tags: {state: TAG}, values: {city: holds('Каз')}}]) {
+    const {fields, tick, ask, events, values} = table({templates: {mine: {key: 'mine', label: 'Мои', selected: true, data}}});
+    tick('sum'); fields('Применить'); ask('sum', '5'); events();
+    fields('Сбросить'); fields('Применить');
+    assert.deepEqual(values(), {city: 'Каз'});
+    assert.deepEqual(events().map(([name]) => name), ['filter-change']);
+  }
+});
+
+test('a deleted view is not taken for a changed condition', () => {
+  const {one, fields, events} = table({templates: TWO()});
+  one.patchTempFilterTemplateSettings('mine', {deleted: true});
+  fields('Применить');
+  assert.deepEqual(events().map(([name]) => name).filter((name) => name === 'filter-change'), []);
+});
