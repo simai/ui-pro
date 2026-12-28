@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.14",
+  "version": "1.45.15",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -904,6 +904,13 @@
     {
       "name": "cl-menu-context",
       "lazy": true
+    },
+    {
+      "name": "cl-drawer",
+      "lazy": true,
+      "$comment": [
+        "The filter windows of a list on a phone are the bottom sheet, as in the View set (Larena, 2026-12-28)."
+      ]
     },
     {
       "name": "cl-sortable",
@@ -2476,6 +2483,15 @@
           "to": "1.45.14",
           "changes": [
             "version 1.45.14 (2026-12-28): a patch, words only. The reference says what applyQueryResult answers: {outcome: applied}, or {outcome: refused, reason: stale} with nothing changed; it said a boolean, which the method no longer gives. A host that reads the answer as true or false takes a refusal for an applied answer: read outcome"
+          ]
+        },
+        {
+          "from": "1.45.14",
+          "to": "1.45.15",
+          "changes": [
+            "version 1.45.15 (2026-12-28): a patch. A list on a phone opens «Фильтр», and the window of one field, as the Framework's bottom sheet (sf-drawer): a heading, the close, the buttons at the foot, the main one first (C157 (3)); it was a window over the whole screen with no heading, its close under it. A list drawn wide by layout=\"list\" opens the window at its button, as a table does. A table is as it was at every width",
+            "In a table cell the first of several values, when it alone is wider than its cell, ends in an ellipsis; it was cut at both ends. What does not fit folds into «+N» as before, with two layouts of the page and not one for each value folded",
+            "The Loader's rule names cl-drawer, lazy. Ported from the View set (its sf-view-table 1.46.14)"
           ]
         }
       ]

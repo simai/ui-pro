@@ -379,6 +379,16 @@
   :is(sf-view-table, sf-table) :not(.sf-table-list-value) > .sf-table-cell-values > * > * {
     flex: none;
   }
+  /* The first value, alone wider than its cell (fitCellValues), gives way and
+     ends in an ellipsis, as in the phone list: the inner box is let go too, for
+     an sf-tag is its child's box and a badge drawn as markup its text's. Not
+     while the column is measured, where a value is as wide as it is. */
+  :is(sf-view-table, sf-table) table:not(.sf-table-measuring) .sf-table-cell-values[data-sf-first-cut] > :first-child,
+  :is(sf-view-table, sf-table) table:not(.sf-table-measuring) .sf-table-cell-values[data-sf-first-cut] > :first-child > * {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
   /* A folded value leaves the line but not the text: visually hidden, read. */
   :is(sf-view-table, sf-table) .sf-table-cell-values .sf-table-cell-folded {
     position: absolute;
@@ -607,11 +617,11 @@
   .sf-table-context-menu .sf-context-menu-footer .sf-button-text-container {
     white-space: nowrap;
   }
-  .sf-table-context-menu .sf-settings-context-menu-item [data-keep]:not(.sf-button-pinned) {
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item [data-keep]:not(.sf-button-pinned) {
     opacity: 0;
   }
 
-  .sf-table-context-menu .sf-settings-context-menu-item.is-dragging {
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item.is-dragging {
     opacity: 0.8;
     /* A dragged item is lifted to step 3: surface and shadow, or it is flat
        in the dark theme. */
@@ -624,7 +634,7 @@
      preview="silhouette"), an outline of its size with a faint fill, the same
      in every list the admin reorders (owner, 2026-10-13). A placeholder at a
      third of the row's opacity read as a ghost of the row, not as a place. */
-  .sf-table-context-menu .sf-settings-context-menu-item.drag-placeholder,
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item.drag-placeholder,
   :is(sf-view-table, sf-table) .drag-placeholder {
     box-sizing: border-box;
     border: var(--sf-px) dashed var(--sf-primary-outline);
@@ -632,7 +642,7 @@
     background-color: var(--sf-primary-state-select);
     pointer-events: none;
   }
-  .sf-table-context-menu .sf-settings-context-menu-item.drag-placeholder > *,
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item.drag-placeholder > *,
   :is(sf-view-table, sf-table) .drag-placeholder > * {
     visibility: hidden;
   }
@@ -1075,40 +1085,9 @@
   :is(sf-view-table, sf-table) .sf-table-list-tags > * {
     flex: none;
   }
-
-  /* The filter in the list opens as a sheet over the whole screen: a menu hung
-     from a 32px button on a phone leaves no room for its fields. The menu
-     lives in the table's portal, outside sf-view-table, and places itself with
-     inline styles from the button; the sheet's rule overrides them. */
-  .sf-table-context-layer[data-sf-sheet] .sf-table-context-menu {
-    position: fixed !important;
-    inset: 0 !important;
-    transform: none !important;
-    translate: none !important;
-    inline-size: 100% !important;
-    max-inline-size: none !important;
-    block-size: 100% !important;
-    max-block-size: none !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-    overflow-y: auto;
-    /* The sheet is the screen, so it paints the screen; the panel inside paints
-       only as far as its fields reach. Room is left at the top for the way out. */
-    background-color: var(--sf-surface-popup) !important;
-    padding-block-start: calc(var(--sf-text-height-1) + var(--sf-ui-1--space-y-tightness-default) * 2 + var(--sf-a8) * 2) !important;
-    --sf-table-context-menu--max-block-size: 100dvh;
-  }
-
-  /* The sheet's way out: nothing outside it is left to press. */
-  .sf-table-context-layer[data-sf-sheet] .sf-table-sheet-close {
-    position: fixed;
-    inset-block-start: var(--sf-a8);
-    inset-inline-end: var(--sf-a8);
-    z-index: calc(var(--sf-z-index-9) + 1);
-  }
 }
 @layer sf.states {
-  .sf-table-context-menu .sf-settings-context-menu-item:hover [data-keep] {
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item:hover [data-keep] {
     opacity: 1;
   }
 }
@@ -1138,7 +1117,7 @@
     --sf-context-menu-content--padding-bottom: 0px;
     --sf-context-menu-content--padding-top: 0px;
   }
-  .sf-table-context-menu .sf-settings-context-menu-item .sf-icon-button {
+  :is(.sf-table-context-menu, .sf-table-filter-sheet) .sf-settings-context-menu-item .sf-icon-button {
     --sf-icon-button--padding-top: var(--sf-ui-1\/2--space-y-tightness-default);
     --sf-icon-button--padding-bottom: var(--sf-ui-1\/2--space-y-tightness-default);
     --sf-icon-button--padding-inline-start: var(--sf-ui-1\/2--space-y-tightness-default);

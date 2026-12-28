@@ -18,6 +18,7 @@ import {setLoaderDragState} from "../helpers/loaderDragState";
 import BundledPosition from "../../core/js/position.js";
 import {holdOpenSurfaceMark} from "../../core/js/open-surface-mark.js";
 import {layerZIndex} from "../../core/js/layer-stack.js";
+import {menuOpen} from "../../core/js/menu-open.js";
 import BundledPreferences from "../../core/js/preferences.js";
 import {isEditableTarget} from "../../component/kbd/js/shortcut";
 
@@ -3052,28 +3053,46 @@ class SfTable extends TableElement {
             const valueBoxes = items.map((item) => cellValueBox(item));
             lines.push({box, more, items, valueBoxes});
         }
-        for (const {more, valueBoxes} of lines) {
+        for (const {box, more, valueBoxes} of lines) {
+            box.removeAttribute('data-sf-first-cut');
             for (const valueBox of valueBoxes) valueBox.classList.remove('sf-table-cell-folded');
             if (!more) continue;
             more.hidden = true;
             more.removeAttribute('title');
         }
         const overflowing = lines.filter(({box, more}) => more && box.scrollWidth > box.clientWidth + 1);
-        for (const {box, more, items, valueBoxes} of overflowing) {
-            // Room for the counter first, then values leave from the end until
-            // the rest and the counter fit.
+        if (!overflowing.length) return;
+        // The counter first, then every width in one go, then the folding: a
+        // value taken off and the line read again laid the table out once for
+        // each value folded (Larena, 2026-12-28). The counter stands at its
+        // longest while it is read, so it only gets shorter.
+        for (const {more, items} of overflowing) {
             more.hidden = false;
             more.textContent = `+${items.length}`;
-            const folded = [];
-            for (let at = items.length - 1; at > 0 && box.scrollWidth > box.clientWidth + 1; at -= 1) {
-                valueBoxes[at].classList.add('sf-table-cell-folded');
-                folded.unshift(items[at]);
-                more.textContent = `+${folded.length}`;
+        }
+        const measured = overflowing.map((line) => ({
+            ...line,
+            room: line.box.clientWidth + 1,
+            gap: Number.parseFloat(getComputedStyle(line.box).columnGap) || 0,
+            counter: line.more.getBoundingClientRect().width,
+            widths: line.valueBoxes.map((valueBox) => valueBox.getBoundingClientRect().width),
+        }));
+        for (const {box, more, items, valueBoxes, room, gap, counter, widths} of measured) {
+            let shown = 0;
+            for (let used = counter; shown < items.length - 1 && used + gap + widths[shown] <= room; shown += 1) used += gap + widths[shown];
+            // The first value always stands. One wider than its cell ends in an
+            // ellipsis: it was cut at both ends, its text being centred.
+            if (!shown) {
+                shown = 1;
+                box.setAttribute('data-sf-first-cut', '');
             }
+            const folded = items.slice(shown);
+            for (const valueBox of valueBoxes.slice(shown)) valueBox.classList.add('sf-table-cell-folded');
             if (!folded.length) {
                 more.hidden = true;
                 continue;
             }
+            more.textContent = `+${folded.length}`;
             more.title = folded.map((item) => item.textContent.trim()).filter(Boolean).join(', ');
         }
     }
@@ -4693,7 +4712,7 @@ class SfTable extends TableElement {
     }
 
 
-    renderFilterSettingsContextMenu(data) {
+    renderFilterSettingsContextMenu(data, {sheet = false} = {}) {
         const {
             x,
             y,
@@ -4831,6 +4850,126 @@ class SfTable extends TableElement {
         const colsData = this.getFilterTagColsData()
         const columnGroups = this.splitItemsByColumns(colsData, menuColumnCount);
         let contextItems = `${this.text('templatesTabText')}|${this.text('fieldsTabText')}`;
+        // At the start of a sheet's foot, as wide as their words, the main one
+        // first (C157 (3)); in the anchored window they share its width.
+        const wide = sheet ? nothing : 'flex-1';
+        // The sheet's panel scrolls, not a box inside it.
+        const scrolls = sheet ? '' : 'overflow-auto flex-1';
+        const content = !fieldsTab ? html`
+                <div
+                        class="sf-context-menu-columns flex flex-col gap-1/4 ${scrolls}"
+                        data-filter-template-list
+                >
+                    ${this.renderSortableGroups(
+                        sortTemplates.filter((_, at) => sortedTemplates[at].pinned),
+                        sortTemplates.filter((_, at) => !sortedTemplates[at].pinned),
+                        {name: 'filter-templates', label: this.text('templatesTabText'),
+                         onIntent: (event) => this.onFilterTemplateIntent(event)},
+                    )}
+                </div>` : html`
+                <div class="sf-context-menu-columns flex gap-1 ${scrolls}">
+                    ${columnGroups.map(
+                            (group) => html`
+                                <div class="flex flex-col gap-1 flex-1">
+                                    ${group}
+                                </div>
+                            `,
+                    )}
+                </div>`;
+        const reset = html`
+            <sf-button slot="footer" size=${this.size} @click="${() => {
+                // Reset means the defaults, not "forget what I just
+                // typed here": the draft goes, and the host is asked
+                // to clear the person's own layer — order, widths,
+                // visibility and pinning — because the defaults are
+                // the host's to decide, not this component's.
+                this.tempSettings = null;
+                this.requestComponentUpdate('table');
+                this.requestColumnSettingsReset();
+            }
+            }" appearance="outline" scheme="on-surface" root-class=${wide}
+                       text="${this.text('resetText')}"></sf-button>`;
+        const apply = html`
+            <sf-button slot="footer" size=${this.size} @click="${() => {
+                const tempFilter = this.tempSettings?.filter;
+
+                if (tempFilter) {
+                    let changedTemplates = [];
+                    let deletedKeys = [];
+                    let selectedKey = null;
+                    let leftKey = null;
+                    this.set((prevState) => {
+                        const hasDataChanges =
+                                this.hasPendingFilterDataChanges(
+                                        prevState.filter || {},
+                                );
+                        const filter = this.mergeFilterState(
+                                prevState.filter || {},
+                                tempFilter,
+                        );
+                        const selectedTemplate =
+                                this.getSelectedFilterTemplate(filter);
+                        changedTemplates = tempFilter.templates
+                                ? this.getChangedFilterTemplates(
+                                        prevState.filter || {},
+                                        filter,
+                                        ['order', 'pinned', 'deleted', 'selected', 'default'],
+                                )
+                                : [];
+                        deletedKeys = filter.templates
+                                .filter((template) => template.deleted && template.key)
+                                .map((template) => template.key);
+                        filter.templates = filter.templates.filter(el => !el.deleted)
+                        const previousKey =
+                                this.getSelectedFilterTemplate(prevState.filter || {})?.key || null;
+                        leftKey = previousKey;
+                        selectedKey = selectedTemplate?.key && selectedTemplate.key !== previousKey
+                                ? selectedTemplate.key
+                                : null;
+                        return {
+                            filter,
+                            filterDataDirty:
+                                    prevState.filterDataDirty ||
+                                    hasDataChanges,
+                            saveInputValue:
+                                    selectedTemplate?.label || "",
+                        };
+                    }, () => {
+                        if (changedTemplates.length) {
+                            this.dispatchFilterTemplatesSave(changedTemplates);
+                        }
+                        for (const key of deletedKeys) {
+                            this.emitTableEvent('template-delete', Object.freeze({key}));
+                        }
+                        if (selectedKey) {
+                            this._leftTemplateKey = leftKey;
+                            this.emitTableEvent('template-select',
+                                    Object.freeze({key: selectedKey}));
+                        }
+                    });
+                }
+
+                this.tempSettings = null;
+                this.closeContextMenu();
+            }}" root-class=${wide}
+                       aria-label=${pendingConditions
+                           ? `${this.text("filterApplyText", "filter-apply-text")}: ${pendingConditions}`
+                           : this.text("filterApplyText", "filter-apply-text")}
+                       text=${pendingConditions
+                           ? `${this.text("filterApplyText", "filter-apply-text")} (${pendingConditions})`
+                           : this.text("filterApplyText", "filter-apply-text")}></sf-button>`;
+        if (sheet) {
+            return this.renderFilterSheet(this.text('filterText', 'filter-text'), html`
+                ${tabbed ? html`<sf-tabs type="underline" size=${this.size} fit="always"
+                        items=${contextItems}
+                        active-index=${fieldsTab ? '1' : '0'}
+                        @sf-tabs-change=${(event) => {
+                            event.stopPropagation();
+                            this._filterTab = Number(event.detail?.current) === 1 ? 'fields' : 'templates';
+                            this.requestComponentUpdate('filter-tab');
+                        }}></sf-tabs>` : nothing}
+                ${content}`, html`${apply}${reset}`);
+        }
         return html`
             <sf-menu-context
                     size=${this.controlSize ?? nothing}
@@ -4865,113 +5004,15 @@ class SfTable extends TableElement {
                      bottom, and the window keeps its width -- it grew under
                      the pointer when «Применить (2)» got longer. -->
                 <div class="sf-table-context-body flex flex-col flex-1" slot="content">
-                    ${!fieldsTab ? html`
-                            <div
-                                    class="sf-context-menu-columns flex flex-col gap-1/4 overflow-auto flex-1"
-                                    data-filter-template-list
-                            >
-                                ${this.renderSortableGroups(
-                                    sortTemplates.filter((_, at) => sortedTemplates[at].pinned),
-                                    sortTemplates.filter((_, at) => !sortedTemplates[at].pinned),
-                                    {name: 'filter-templates', label: this.text('templatesTabText'),
-                                     onIntent: (event) => this.onFilterTemplateIntent(event)},
-                                )}
-                            </div>` : html`
-                            <div class="sf-context-menu-columns flex flex-1 gap-1 overflow-auto">
-                                ${columnGroups.map(
-                                        (group) => html`
-                                            <div class="flex flex-col gap-1 flex-1">
-                                                ${group}
-                                            </div>
-                                        `,
-                                )}
-                            </div>`}
+                    ${content}
                 </div>
-                        <sf-button slot="footer" size=${this.size} @click="${() => {
-                            // Reset means the defaults, not "forget what I just
-                            // typed here": the draft goes, and the host is asked
-                            // to clear the person's own layer — order, widths,
-                            // visibility and pinning — because the defaults are
-                            // the host's to decide, not this component's.
-                            this.tempSettings = null;
-                            this.requestComponentUpdate('table');
-                            this.requestColumnSettingsReset();
-                        }
-                        }" appearance="outline" scheme="on-surface" root-class="flex-1"
-                                   text="${this.text('resetText')}"></sf-button>
-                        <sf-button slot="footer" size=${this.size} @click="${() => {
-                            const tempFilter = this.tempSettings?.filter;
-
-                            if (tempFilter) {
-                                let changedTemplates = [];
-                                let deletedKeys = [];
-                                let selectedKey = null;
-                                let leftKey = null;
-                                this.set((prevState) => {
-                                    const hasDataChanges =
-                                            this.hasPendingFilterDataChanges(
-                                                    prevState.filter || {},
-                                            );
-                                    const filter = this.mergeFilterState(
-                                            prevState.filter || {},
-                                            tempFilter,
-                                    );
-                                    const selectedTemplate =
-                                            this.getSelectedFilterTemplate(filter);
-                                    changedTemplates = tempFilter.templates
-                                            ? this.getChangedFilterTemplates(
-                                                    prevState.filter || {},
-                                                    filter,
-                                                    ['order', 'pinned', 'deleted', 'selected', 'default'],
-                                            )
-                                            : [];
-                                    deletedKeys = filter.templates
-                                            .filter((template) => template.deleted && template.key)
-                                            .map((template) => template.key);
-                                    filter.templates = filter.templates.filter(el => !el.deleted)
-                                    const previousKey =
-                                            this.getSelectedFilterTemplate(prevState.filter || {})?.key || null;
-                                    leftKey = previousKey;
-                                    selectedKey = selectedTemplate?.key && selectedTemplate.key !== previousKey
-                                            ? selectedTemplate.key
-                                            : null;
-                                    return {
-                                        filter,
-                                        filterDataDirty:
-                                                prevState.filterDataDirty ||
-                                                hasDataChanges,
-                                        saveInputValue:
-                                                selectedTemplate?.label || "",
-                                    };
-                                }, () => {
-                                    if (changedTemplates.length) {
-                                        this.dispatchFilterTemplatesSave(changedTemplates);
-                                    }
-                                    for (const key of deletedKeys) {
-                                        this.emitTableEvent('template-delete', Object.freeze({key}));
-                                    }
-                                    if (selectedKey) {
-                                        this._leftTemplateKey = leftKey;
-                                        this.emitTableEvent('template-select',
-                                                Object.freeze({key: selectedKey}));
-                                    }
-                                });
-                            }
-
-                            this.tempSettings = null;
-                            this.closeContextMenu();
-                        }}" root-class="flex-1"
-                                   aria-label=${pendingConditions
-                                       ? `${this.text("filterApplyText", "filter-apply-text")}: ${pendingConditions}`
-                                       : this.text("filterApplyText", "filter-apply-text")}
-                                   text=${pendingConditions
-                                       ? `${this.text("filterApplyText", "filter-apply-text")} (${pendingConditions})`
-                                       : this.text("filterApplyText", "filter-apply-text")}></sf-button>
+                ${reset}
+                ${apply}
             </sf-menu-context>
         `;
     }
 
-    renderTagsSettingsContextMenu(data) {
+    renderTagsSettingsContextMenu(data, {sheet = false} = {}) {
         const {
             x,
             y,
@@ -4985,6 +5026,43 @@ class SfTable extends TableElement {
                 control: this.getCurrentFilterTags()?.[fieldKey]?.control || 'text',
             },
         };
+        const reset = html`
+            <sf-button slot=${sheet ? "footer" : nothing} size=${this.size} @click="${() => {
+                this.tempSettings = null;
+                this.requestComponentUpdate('table')
+            }
+            }" appearance="outline" scheme="on-surface" root-class=${sheet ? nothing : "flex-1"}
+                       text="${this.text('resetText')}"></sf-button>`;
+        const apply = html`
+            <sf-button slot=${sheet ? "footer" : nothing} size=${this.size} @click="${() => {
+                const tempFilter = this.tempSettings?.filter;
+
+                if (tempFilter) {
+                    this.set((prevState) => {
+                        const hasDataChanges =
+                                this.hasPendingFilterDataChanges(
+                                        prevState.filter || {},
+                                );
+
+                        return {
+                            filter: this.mergeFilterState(
+                                    prevState.filter || {},
+                                    tempFilter,
+                            ),
+                            filterDataDirty:
+                                    prevState.filterDataDirty ||
+                                    hasDataChanges,
+                        };
+                    }, () => {
+                        const detail = this.filterUpdate();
+                        this.emitTableEvent('filter-change', detail);
+                    });
+                }
+
+                this.tempSettings = null;
+                this.closeContextMenu();
+            }}" root-class=${sheet ? nothing : "flex-1"} text="${this.text('applyText')}"></sf-button>`;
+        if (sheet) return this.renderFilterSheet(field.label || String(fieldKey ?? ''), this.renderFilterControl(field), html`${apply}${reset}`);
         return html`
             <sf-menu-context
                     size=${this.controlSize ?? nothing}
@@ -5008,40 +5086,8 @@ class SfTable extends TableElement {
                         </div>
                     </div>
                     <div class="sf-table-context-bottom sf-context-menu-footer">
-                        <sf-button size=${this.size} @click="${() => {
-                            this.tempSettings = null;
-                            this.requestComponentUpdate('table')
-                        }
-                        }" appearance="outline" scheme="on-surface" root-class="flex-1"
-                                   text="${this.text('resetText')}"></sf-button>
-                        <sf-button size=${this.size} @click="${() => {
-                            const tempFilter = this.tempSettings?.filter;
-
-                            if (tempFilter) {
-                                this.set((prevState) => {
-                                    const hasDataChanges =
-                                            this.hasPendingFilterDataChanges(
-                                                    prevState.filter || {},
-                                            );
-
-                                    return {
-                                        filter: this.mergeFilterState(
-                                                prevState.filter || {},
-                                                tempFilter,
-                                        ),
-                                        filterDataDirty:
-                                                prevState.filterDataDirty ||
-                                                hasDataChanges,
-                                    };
-                                }, () => {
-                                    const detail = this.filterUpdate();
-                                    this.emitTableEvent('filter-change', detail);
-                                });
-                            }
-
-                            this.tempSettings = null;
-                            this.closeContextMenu();
-                        }}" root-class="flex-1" text="${this.text('applyText')}"></sf-button>
+                        ${reset}
+                        ${apply}
                     </div>
                 </div>
             </sf-menu-context>
@@ -5319,6 +5365,34 @@ class SfTable extends TableElement {
         `;
     }
 
+    // The same actions from the filter's sheet, as the View set opens them.
+    async openTemplateActionsMenu(anchor, template = {}) {
+        const temp = this.getFilterTemplateByKey(template.key, this.tempSettings?.filter || null);
+        const isDeleted = (temp || template).deleted;
+        const isDefaultTemplate = (temp || template).default === true;
+        const choice = await menuOpen({
+            anchor,
+            label: this.getContextMenuLabel({type: 'filter-template-actions', template}),
+            ...(this.controlSize ? {size: this.controlSize} : {}),
+            entries: [
+                {id: 'rename', text: this.text('renameText'), icon: 'edit'},
+                {id: 'default', text: isDefaultTemplate ? this.text('defaultTemplateText') : this.text('makeDefaultLabel'),
+                    icon: isDefaultTemplate ? 'remove' : 'check'},
+                {id: 'delete', text: isDeleted ? this.text('restoreText') : this.text('deleteActionText'),
+                    icon: isDeleted ? 'restore_from_trash' : 'delete', danger: !isDeleted},
+            ],
+        });
+        const id = choice?.id;
+        if (id === 'rename') {
+            this.set((prevState) => ({filter: {...(prevState.filter || {}), rename: template.key}}));
+        } else if (id === 'default') {
+            this.changeTempFilterTemplateSettings(template.key, {default: !isDefaultTemplate});
+        } else if (id === 'delete') {
+            this.patchTempFilterTemplateSettings(template.key, {deleted: !isDeleted});
+        }
+        return choice;
+    }
+
     renderContextSubmenu(data) {
         switch (data?.type) {
             case 'filter-template-actions':
@@ -5343,6 +5417,11 @@ class SfTable extends TableElement {
             return nothing;
         }
 
+        // A list drawn wide (layout="list" on a computer) has the room for the
+        // window under its button, as the table has.
+        if (this.isList && this.isNarrow && ["filter-settings", "tag-settings"].includes(data.menu)) return this.drawFilterSheet(data);
+        this._filterSheet = null;
+
         // On the layer stack before it is drawn: the windows take their
         // z-index from their place in it.
         this.bindContextEvent();
@@ -5350,18 +5429,11 @@ class SfTable extends TableElement {
             html`
                 <div
                         class="sf-table-context-layer"
-                        data-sf-sheet=${this.isList && ["filter-settings", "tag-settings"].includes(data.menu) ? "" : nothing}
                         ${ref(this.refs.contextMenu)}
                         @click=${(event) => this.handleContextLayerClick(event)}
                 >
                     ${this.renderMainContextMenu(data)}
                     ${data.submenu?.open ? this.renderContextSubmenu(data.submenu) : nothing}
-                    ${this.isList && ["filter-settings", "tag-settings"].includes(data.menu) ? html`
-                        <div class="sf-table-sheet-close">
-                            <sf-button-icon size=${this.size} appearance="ghost" scheme="on-surface"
-                                            icon="close" aria-label=${this.text('closeText')}
-                                            @click=${() => this.closeContextMenu()}></sf-button-icon>
-                        </div>` : nothing}
                 </div>
             `,
             this.getPortalContainer(),
@@ -5374,6 +5446,62 @@ class SfTable extends TableElement {
             this.redrawWhenComponentsUpgrade(this.getPortalContainer());
         });
         return nothing;
+    }
+
+    // The list's filter windows are the Framework's bottom sheet, as in
+    // the View set (sf-view-table 1.46.14 there): a heading, the close, the fields, the
+    // buttons at its foot. The anchored window was stretched over the screen
+    // instead, with no heading, and its close lay under it (z-index 91 against
+    // the layer stack's 9000; Larena, 2026-12-28). The sheet is a layer of its
+    // own: the press outside, Escape, the swipe and the focus are sf-drawer's.
+    renderFilterSheet(heading, content, buttons) {
+        return html`
+            <sf-drawer
+                    data-sf-role="filter-sheet"
+                    placement="bottom"
+                    heading=${heading}
+                    @sf-drawer-closed=${(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        // What was not applied is dropped, as by a press outside.
+                        this.tempSettings = null;
+                        this.closeContextMenu();
+                    }}
+            >
+                <div class="sf-table-filter-sheet flex flex-col gap-1">${content}</div>
+                ${buttons}
+            </sf-drawer>
+        `;
+    }
+
+    drawFilterSheet(data) {
+        // A table that became a list with its window open: that one's layer goes.
+        this.unbindContextEvent();
+        this.unbindContextViewport();
+        this.stopContextMenuPositions();
+        this.hidePortal();
+        const portal = this.getPortalContainer();
+        render(data.menu === "tag-settings"
+            ? this.renderTagsSettingsContextMenu(data, {sheet: true})
+            : this.renderFilterSettingsContextMenu(data, {sheet: true}), portal);
+        // The sheet takes its content into a portal of its own as it is defined.
+        this._filterSheetBody = portal.querySelector(".sf-table-filter-sheet") ?? this._filterSheetBody;
+        const body = this._filterSheetBody;
+        requestAnimationFrame(() => this.redrawWhenComponentsUpgrade(body));
+        const sheet = portal.querySelector("sf-drawer");
+        if (sheet && sheet !== this._filterSheet) {
+            this._filterSheet = sheet;
+            this.openFilterSheet(sheet);
+        }
+        return nothing;
+    }
+
+    // Opened once it is drawn, so it slides in and takes the focus as every
+    // sheet does. Closed meanwhile, it is not in the page any more.
+    async openFilterSheet(sheet) {
+        globalThis.SF?.Loader?.ensure?.(["sf-drawer"]);
+        await customElements.whenDefined("sf-drawer");
+        await sheet.whenRendered?.();
+        if (sheet.isConnected) sheet.open?.();
     }
 
     getActionItems() {
@@ -6723,6 +6851,12 @@ class SfTable extends TableElement {
         // consumer saw it open far from its button, over the admin menu. The
         // native control on the event path is the thing with a box.
         const boxed = this.resolveBoxedAnchor(event, anchorTarget);
+        // The sheet is a layer over the table's portal, where this submenu is
+        // drawn: from the sheet the Framework's one menu opens, over it.
+        if (this._filterSheet) {
+            this.openTemplateActionsMenu(boxed, opts.template || {});
+            return;
+        }
         const rect = boxed.getBoundingClientRect();
         const anchorKey =
             opts.anchorKey ||
@@ -7613,6 +7747,7 @@ class SfTable extends TableElement {
         this.stopContextMenuPositions();
         render(null, this.getPortalContainer());
         this.hidePortal();
+        this._filterSheet = null;
         if (this.refs.contextMenu) {
             this.refs.contextMenu.value = null;
         }
