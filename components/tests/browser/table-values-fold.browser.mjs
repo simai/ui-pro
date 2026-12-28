@@ -6,8 +6,14 @@
 // Badges in a cell fold into «+N» only where the next one does not fit whole,
 // at 1440 and 390, as a table at both. Each cell is asked against the widths
 // its values have unfolded:
-// - the last column, wide: its three badges all stand; with a long third one
-//   that is wider than the room left, that one alone is folded and named;
+// - the last column, wide at 1440: its three badges all stand; with a long third
+//   one that is wider than the room left, that one alone is folded and named;
+// - the middle column, whose three badges take less than the widest a column
+//   grows by itself (320 px, 304 inside): it is as wide as they are, all stand;
+// - no room to spare (390, and a window of 900): Pro does not fit its columns to
+//   the room, it scrolls. The middle column stays as wide and whole, and the last
+//   one is at that widest, its badges folded: until 1.45.21 it held what the
+//   narrow column had given up, and showed them all;
 // - a column 9rem wide by the host: folded, the rest named by «+N»;
 // - that column widened by hand (by its edge at 1440) shows them all, and
 //   narrowed again folds;
@@ -28,6 +34,7 @@ const BODY = `<main><sf-view id="v" aria-label="Страницы сайта" pre
   var three=function(third){return [{value:'published',text:'ru · Опубликовано'},{value:'draft',text:'en · Черновик'},{value:'closed',text:third}]};
   var ROWS=[1,2,3].map(function(i){return {id:'p'+i,revision:'1',actions:['view'],title:'Страница '+i,kinds:three('Закрыто'),small:i===2?[{value:'closed',text:'Закрыто пространством «Карьера и вакансии компании»'}].concat(three('Закрыто').slice(1)):three('Закрыто'),
     publication:three(i===3?'Только участники · закрыто пространством «Отдел сопровождения и внедрения порталов» до конца следующего квартала':'Закрыто')}});
+  ROWS.forEach(function(row){row.kinds=[{value:'published',text:'Открыто'},{value:'draft',text:'Черновик'},{value:'closed',text:'Закрыто'}]});
   var port={version:'1.18.0',capabilities:['row-actions'],describe:function(){return {fields:COLS}},
     raise:function(intent,p){return Promise.resolve(intent==='query.change'?{answer:'applied',sequence:p.sequence,data:{columns:COLS,records:ROWS,total:3,echo:{sort:[],per_page:20}}}:{answer:'applied'})}};
   customElements.whenDefined('sf-view').then(function(){document.getElementById('v').setHostPort(port)});
@@ -79,10 +86,15 @@ await probe({ok: 'TABLE_VALUES_FOLD_OK', body: BODY, scenes: [{width: 1440, them
 
   const first = await look();
   honest(first, 'at first');
-  want(one(first, 'publication').shown === 3, 'the last column folds badges that fit', one(first, 'publication'));
+  // No room to spare: every column at its own width, the last at the widest it grows to.
+  const tight = (now, what) => {
+    want(Math.abs(now.columns.publication - 320) <= 1 && one(now, 'publication').shown < 3, `${what}: the last column is not at the widest it grows to, folding the rest`, {columns: now.columns, cell: one(now, 'publication')});
+  };
+  if (phone) tight(first, 'at first');
+  else want(one(first, 'publication').shown === 3, 'the last column folds badges that fit', one(first, 'publication'));
   want(one(first, 'publication', 'p3').shown < 3, 'the long badge is not folded: the scene does not try it', one(first, 'publication', 'p3'));
   want(one(first, 'kinds').shown === 3, 'a column at its content folds', one(first, 'kinds'));
-  want(one(first, 'small').shown < 3, 'the narrow column does not fold', one(first, 'small'));
+  want(Math.abs(first.columns.small - 144) <= 1 && one(first, 'small').shown < 3, 'the narrow column is not at its 9rem, folding', {columns: first.columns, cell: one(first, 'small')});
 
   // A window made narrow and wide again (a phone turned on its side).
   const [narrow, height] = phone ? [844, 390] : [900, 900];
@@ -90,7 +102,9 @@ await probe({ok: 'TABLE_VALUES_FOLD_OK', body: BODY, scenes: [{width: 1440, them
   await settle();
   const small = await look();
   honest(small, 'the other window');
-  if (!phone) want(one(small, 'kinds').shown < 3, 'the narrow window folds nothing in the middle column: the scene does not try it', one(small, 'kinds'));
+  want(small.columns.kinds === first.columns.kinds && one(small, 'kinds').shown === 3, 'the other window: the middle column is not as wide and whole as it was', {before: first.columns, after: small.columns, cell: one(small, 'kinds')});
+  want(Math.abs(small.columns.small - 144) <= 1, 'the other window: the narrow column is not at its 9rem', small.columns);
+  if (!phone) tight(small, 'the narrow window');
   for (let turn = 0; turn < 2; turn += 1) { await page.evaluate(() => document.getElementById('t').requestComponentUpdate('probe')); await settle(); }
   const still = await look();
   want(JSON.stringify(still.columns) === JSON.stringify(small.columns), 'drawn again, the columns have other widths', {before: small.columns, after: still.columns});
