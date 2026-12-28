@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.16",
+  "version": "1.42.17",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1872,6 +1872,13 @@
         "changes": [
           "version 1.42.16 (2026-12-29): a patch. In the arranging, the name and the hint typed for a field, and the name typed for a view, are written for the record and the field they were typed over: with a record of another collection in the card by then, or another field in the same place, the last change such a control says as it goes is dropped. It was written into the arrangement of the other collection, or renamed its view"
         ]
+      },
+      {
+        "from": "1.42.16",
+        "to": "1.42.17",
+        "changes": [
+          "version 1.42.17 (2026-12-29): a patch. A field is drawn by its key and not by its place: with a field above it gone by a condition, or another section shown, a date half typed for one field stood under the name of another. The rows of an items field likewise, after a row is moved or taken out. A field that stays keeps its control and the focus"
+        ]
       }
     ]
   },
@@ -1885,7 +1892,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "d0edd2e030c2a1f33e758c56b078b7a38e30e390c4d028514be6177515729801"
+        "sha256": "08b82ef7188f8ebeb09aa6dc331c9c2ab4136ca30d7f02f35f79ee3552a75407"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1933,7 +1940,7 @@
       },
       {
         "path": "src/smart/view-properties/js/set-fields.js",
-        "sha256": "cbb94ea84f11cc9abcf2857d307f4a29a59a35204735366a922653e573eab9af"
+        "sha256": "6d10afc7c46591de5cffc39f927b1a119f12daca4690562676612cb2f6583be0"
       },
       {
         "path": "src/smart/view-properties/rule.js",

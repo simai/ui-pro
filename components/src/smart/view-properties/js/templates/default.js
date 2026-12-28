@@ -1,5 +1,6 @@
 import {html, nothing} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
+import {repeat} from 'lit/directives/repeat.js';
 import "./default.css";
 import {renderViewField, renderEditField} from '../../../field-renderers/index.js';
 import {renderFieldValue} from '../field-value.js';
@@ -560,7 +561,13 @@ function renderGroup(context, section, group) {
     const rows = waiting > 0
         ? html`${Array.from({length: waiting}, (_, at) => html`<div class="sf-skeleton sf-skeleton--animation-pulse" aria-hidden="true">
             <div class="sf-skeleton-text sf-skeleton-text--size-1 ${SKELETON_WIDTHS[at % SKELETON_WIDTHS.length]}"></div></div>`)}`
-        : html`${fields.map((field) => renderField(context, field, editing, String(section.key ?? ''), groupKey))}`;
+        // A field is drawn by its key, not by its place: with one above it gone (a
+        // condition), or another section shown, a control kept at the place held a
+        // half-typed date under the name of another. The others keep theirs, and
+        // the focus. Arranged, nothing is typed, and the sortable moves the rows.
+        : configuring
+            ? html`${fields.map((field) => renderField(context, field, editing, String(section.key ?? ''), groupKey))}`
+            : html`${repeat(fields, (field, at) => String(field.key ?? at), (field) => renderField(context, field, editing, String(section.key ?? ''), groupKey))}`;
 
     return html`
         <section class="sf-property-view-group bg-surface-page flex flex-col gap-2 ${editing ? 'sf-property-view-group--editing' : ''}"

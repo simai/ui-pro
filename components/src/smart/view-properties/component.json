@@ -2,7 +2,7 @@
   "$comment": "sf-property-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/property-view; every x-todo decided in x-decisions.",
   "id": "smart.view-properties",
   "tag": "sf-view-properties",
-  "version": "1.42.16",
+  "version": "1.42.17",
   "kind": "leaf",
   "family": "record",
   "implements": [
@@ -1992,6 +1992,13 @@
           "to": "1.42.16",
           "changes": [
             "version 1.42.16 (2026-12-29): a patch. In the arranging, the name and the hint typed for a field, and the name typed for a view, are written for the record and the field they were typed over: with a record of another collection in the card by then, or another field in the same place, the last change such a control says as it goes is dropped. It was written into the arrangement of the other collection, or renamed its view"
+          ]
+        },
+        {
+          "from": "1.42.16",
+          "to": "1.42.17",
+          "changes": [
+            "version 1.42.17 (2026-12-29): a patch. A field is drawn by its key and not by its place: with a field above it gone by a condition, or another section shown, a date half typed for one field stood under the name of another. The rows of an items field likewise, after a row is moved or taken out. A field that stays keeps its control and the focus"
           ]
         }
       ]

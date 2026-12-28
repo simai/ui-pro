@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as decimals from '../src/smart/view-properties/js/decimal.js';
+import * as money from '../src/smart/view-properties/js/money.js';
+import * as requisites from '../src/smart/view-properties/js/requisites.js';
+import * as rows from '../src/smart/view-properties/js/rows.js';
+import {fromSource, handlers} from './fixtures/class-harness.mjs';
+
+// What is half typed is held by the control alone, so a control kept for its place and
+// given to another field, or to another row, shows it there (sf-view-properties 1.42.17).
+// Each control here is the list of keys it is drawn under.
+const keyed = (key, one) => ({strings: ['', ''], values: [one], key});
+const repeat = (items, keyOf, draw) => items.map((one, at) => keyed(keyOf(one, at), draw(one, at)));
+function controls(one, under = [], found = []) {
+  if (Array.isArray(one)) one.forEach((each, at) => controls(each, [...under, each?.key === undefined ? `at ${at}` : `key ${each.key}`], found));
+  else if (one?.control) found.push([one.control, under.join('/')]);
+  else if (one?.strings) one.values.forEach((each) => controls(each, each?.key === undefined || Array.isArray(each) ? under : [...under, `key ${each.key}`], found));
+  return found;
+}
+
+test('a field keeps its control when the one above it goes, and gives it to no other', () => {
+  const renderGroup = fromSource('src/smart/view-properties/js/templates/default.js', 'renderGroup',
+    {keyed, repeat, renderFieldValue: (_context, field) => ({control: field.key}), renderEntryName: () => '', fieldError: () => ''});
+  const entriesKey = {};
+  const draw = (keys, configuring = false) => Object.fromEntries(controls(renderGroup({component: {}, entriesKey, configuring, openAll: true, visible: (list) => list ?? [], errors: new Map(), entryError: () => null,
+    fieldChoices: () => [], groupAt: () => 0, groupCount: 1, canChangeVisibility: () => true, layerDenied: () => '', word: (key) => key},
+  {key: 's'}, {key: 'g', fields: keys.map((key) => ({key}))})));
+  const before = draw(['reason', 'from', 'till']);
+  const after = draw(['from', 'till']);
+  assert.equal(after.from, before.from);
+  assert.equal(after.till, before.till);
+  assert.notEqual(after.from, before.reason, 'the place of the field that went');
+  assert.notEqual(draw(['paid']).paid, before.reason, 'another section');
+});
+
+test('a row taken out or moved leaves no control to the next one; a row added touches none', () => {
+  const renderSetField = fromSource('src/smart/view-properties/js/set-fields.js', 'renderSetField',
+    {keyed, ...decimals, ...money, ...requisites, ...rows, pageLocale: () => 'en', pageText: (_table, key) => key, renderViewField: () => null, renderEditField: (field) => ({control: field.key})});
+  const node = {entriesKey: {}, requestComponentUpdate() {}};
+  const field = {key: 'plan', propertyType: 'items', columns: [{key: 'day', type: 'date'}], value: [{day: '2026-01-01'}, {day: '2026-01-02'}, {day: '2026-01-03'}]};
+  const draw = () => renderSetField(field, field.value, true, {setFieldValue: (_field, value) => { field.value = value; }, setFieldError() {}}, {node, size: '1'});
+  const under = () => Object.fromEntries(controls(draw()));
+  const press = (action, at = 0) => handlers(draw(), 'click', '')[at];
+  const first = under();
+  const clicks = handlers(draw(), 'click', '');
+  assert.equal(clicks.length, 10, 'three for a row, and the row added');
+  press('add', 9)();
+  assert.equal(field.value?.length ?? 0, 4);
+  assert.equal(under()['plan[1].day'], first['plan[1].day'], 'a row added');
+  press('remove', 2)();
+  const removed = under();
+  assert.notEqual(removed['plan[1].day'], first['plan[1].day'], 'a row taken out');
+  press('down', 1)();
+  assert.notEqual(under()['plan[1].day'], removed['plan[1].day'], 'a row moved');
+});

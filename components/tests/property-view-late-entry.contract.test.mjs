@@ -174,7 +174,7 @@ test('the next record draws controls of its own, the same record keeps them', as
 
 test('every kind of field the set draws, half typed: nothing of it in the next record', async () => {
   const source = `${folder}/set-fields.js`;
-  const set = fromSource(source, 'renderSetField', {...decimal, ...money, ...requisites, ...rows, renderEditField: () => null, pageLocale: () => 'ru'});
+  const set = fromSource(source, 'renderSetField', {...decimal, ...money, ...requisites, ...rows, renderEditField: () => null, pageLocale: () => 'ru', keyed: (_key, one) => one});
   const FIELDS = [{key: 'sum', propertyType: 'money'}, {key: 'part', propertyType: 'percent'},
     {key: 'lines', propertyType: 'items', minRows: 1, columns: [{key: 'price', label: 'Price', propertyType: 'number', max: '5'}]},
     {key: 'firm', propertyType: 'ru.requisites', parts: ['inn', 'kpp']},
