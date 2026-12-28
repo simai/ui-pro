@@ -50,7 +50,7 @@ function port(name, {capabilities = CAPS, act = () => ({answer: 'applied'})} = {
   }};
   return one;
 }
-async function start({attributes = {}, act} = {}) {
+async function start({attributes = {}, act, capabilities} = {}) {
   const view = new DataView();
   view.dispatchEvent = () => true;
   for (const [name, value] of Object.entries(attributes)) view.setAttribute(name, value);
@@ -62,7 +62,7 @@ async function start({attributes = {}, act} = {}) {
   table.getSelectedRecordIds = () => one.marked;
   table.clearSelection = () => { one.marked = []; };
   table._leaveList = () => { one.left += 1; };
-  one.a = port('A', {act});
+  one.a = port('A', {act, ...(capabilities ? {capabilities} : {})});
   view.setHostPort(one.a.port);
   await settle();
   one.left = 0;
@@ -156,6 +156,25 @@ for (const [how, turn] of Object.entries(WAYS)) {
     assert.deepEqual([b.asked, one.marked], [[], []]);
     await one.view.setCell({id: '5', key: 'title', value: 'typed for the new 5'});
     assert.deepEqual(b.asked, [['record.set', {record_id: '5', key: 'title', value: 'typed for the new 5', revision: 'B'}]]);
+  });
+}
+
+for (const [how, turn] of Object.entries(WAYS)) {
+  test(`${how}: a change of the columns waiting for the save before it stays with its list`, async () => {
+    let first;
+    const one = await start({capabilities: [...CAPS, 'personal-column-settings'], act: (intent) => (intent === 'settings.save_personal' ? new Promise((next) => { first ??= next; }) : {answer: 'applied'})});
+    one.view.columnSettings = {layers: {personal: {revision: '3', columns: {}}}, target: {kind: 'personal', revision: '3'}};
+    one.view._columnLayer = {};
+    one.view.saveColumnSettings({title: {width: 100}});
+    one.view.saveColumnSettings({title: {width: 200}});
+    await settle();
+    assert.equal(one.a.asked.length, 1);
+    const b = port('B', {capabilities: [...CAPS, 'personal-column-settings']});
+    await turn(one, b);
+    await settle();
+    first({answer: 'applied'});
+    await settle();
+    assert.deepEqual(b.asked, []);
   });
 }
 

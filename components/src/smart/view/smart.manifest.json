@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.1",
+  "version": "1.49.2",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1733,6 +1733,13 @@
           "version 1.49.1 (2026-12-28): a patch, wrong records. When the list under the view becomes another one (another port-owner, port-record, port-group or collection, or for a list that names none of them another host object), its records may have the same numbers. The marks go, the confirm and the move windows close, nothing asked of the old rows is sent to the new host, and until it answers an action on a row left on screen is answered unavailable, list-loading. The same list read anew, or given a new host object under the same name, keeps its marks and windows",
           "A page that gives a new host object for the same list names the list with collection or port-group, or its marks go with the old object. As the View set does since its sf-view 1.57.1 to 1.57.3"
         ]
+      },
+      {
+        "from": "1.49.1",
+        "to": "1.49.2",
+        "changes": [
+          "version 1.49.2 (2026-12-28): a patch. A change of the columns still waiting for the save before it belongs to the list it was made for: another list given by setHostPort closes it, as another port-group did, and the person is told; before, it went to the new host with the old list's columns. A new host object for the same list keeps the change and saves it. As the View set does since its sf-view 1.57.4"
+        ]
       }
     ]
   },
@@ -1742,7 +1749,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "ca7704a129a1ba385a71d7719b536896f441aac9fef89347e6159b9fab068c8a"
+        "sha256": "1c077cf92e6438c48e24dde9ce2a381499b7c403200a0a633326fbab3d993448"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
