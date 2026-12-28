@@ -399,7 +399,8 @@ record: what was entered is dropped and the host is asked once, however many of
 named for the first time reads nothing. Until the answer comes the record before
 stays drawn and is only read: its fields, «Сохранить», «Удалить», the star, «⋯»
 and the choice of a view do nothing, for the card names the other record already.
-A read that failed leaves it so until one succeeds. The question of «Удалить»
+A read that failed leaves it so until one succeeds. A view the page itself
+chooses meanwhile with `selectViewProfile`, and the host refuses, has the record read again (since 1.42.15). The question of «Удалить»
 closes with the record it was asked about. Closing the card and opening it in full work throughout.
 Off the page nothing is read; the change is taken when the card is put back.
 

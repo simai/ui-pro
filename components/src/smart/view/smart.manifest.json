@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.48.4",
+  "version": "1.49.0",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -172,7 +172,8 @@
           "1.16.0",
           "1.17.0",
           "1.18.0",
-          "1.19.0"
+          "1.19.0",
+          "1.20.0"
         ]
       }
     }
@@ -1716,6 +1717,14 @@
         "changes": [
           "version 1.48.4 (2026-12-28): a patch. A host that does not keep a person's columns (no personal-column-settings) is no longer asked to save them, and nothing is said: the change holds on screen. «Сбросить» in the filter window asks for the columns to go too, and ended in an error about columns nobody had touched. As the View set does since its round 18 (V1). sf-view-answer is not raised for it. A host that keeps them is asked as before, and a save for everyone is refused aloud as before"
         ]
+      },
+      {
+        "from": "1.48.4",
+        "to": "1.49.0",
+        "changes": [
+          "version 1.49.0 (2026-12-28): a minor, wrong records. «Для всех (N)» under a search went to the host with the filters alone, and after its conflict acted on records the search hides. It is now offered and sent under a search only to a host that declares simai.dataview-port 1.20.0 (a draft of ui-view contracts/ports, registered nowhere), with search in bulk.apply_under_filter. A host of an earlier edition is offered it without a search, as before; under one it is not offered, and a call is answered unavailable, search-not-read, with nothing sent",
+          "The number of another query is counted again before it is confirmed, and a conflict of a query left does not put its number here. As the View set does since its sf-view 1.57.0"
+        ]
       }
     ]
   },
@@ -1725,7 +1734,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "b2707579beaa591f41e7b48c796efe44ebb7ff9278db78c2792caf58df8a2dcc"
+        "sha256": "0c9b66be9f8012087bf69cb305c0fd36164925e988ceae4c69348ca0e3946969"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1733,7 +1742,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "f14104e46ed17feccced22cf828bc409e67496a689f965a2d987e617f0297a01"
+        "sha256": "f942d7f637a5bb6292b25a6d71daf115423186a2d30863467a754dffab07edb1"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

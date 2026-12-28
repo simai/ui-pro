@@ -242,3 +242,19 @@ test('a view chosen, made, renamed or deleted in the arranging bar over the reco
     assert.deepEqual(one.sent.map(({intent, record_id: id}) => [intent, id]), [[event === 'select' ? 'view.profile' : `view.${event}`, 'r2']], `${event}: here, it does`);
   }
 });
+
+test('a view the page chose while a record was on its way, refused by the host: the record is read again', async () => {
+  for (const refusal of [{answer: 'refused', message: 'Not this view.'}, {answer: 'unavailable'}]) {
+    const one = card('auto');
+    one.setAttribute('record-id', 'r2');
+    await settle();
+    one.selectViewProfile('b');
+    await settle();
+    await one.reads[0].land();
+    assert.equal(one.recordOnItsWay, true, 'the answer of the read gave way to the choice');
+    await one.waiting[0](refusal);
+    assert.deepEqual(asked(one), [['r2', 'orders'], ['r2', 'orders']], refusal.answer);
+    await one.reads[1].land();
+    assert.deepEqual([one.recordOnItsWay, one.record.record_id], [false, 'r2'], refusal.answer);
+  }
+});

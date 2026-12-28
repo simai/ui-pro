@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.14",
+  "version": "1.42.15",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1858,6 +1858,13 @@
         "changes": [
           "One record's data is not saved into another: a card given another record-id while it is off the page starts it clean when it is put back; another collection with the same record-id is another record, read once when both change together; until the record asked for is here the one before is drawn inert, and its fields, Save, Delete, star, menu and view choices do nothing; the question of Delete closes with the record it was asked about."
         ]
+      },
+      {
+        "from": "1.42.14",
+        "to": "1.42.15",
+        "changes": [
+          "version 1.42.15 (2026-12-28): a patch. A view the page chooses with selectViewProfile while a record is on its way, and the host refuses, no longer leaves the card without the record: its answer had given way to the choice, so the record is read again. As the View set does since its 1.47.15"
+        ]
       }
     ]
   },
@@ -1867,7 +1874,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "2987247a9c5f85043ea974820dd6c264a47afc3d2c2b99306679c30175ba3d32"
+        "sha256": "8a69ad11b604e7ca3458ac75632a99e9f45c2737d8877c055c6d217e033e44d1"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1931,7 +1938,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "a1aea5ea00fe4d6486d34fe0e7e30dd7da47dab8ad6db611da4c51c50f3791fe"
+        "sha256": "926dbe19e9b805f845d1e3346b6a338a16325f024885402b3328756b33cac806"
       }
     ],
     "generated_runtime": []

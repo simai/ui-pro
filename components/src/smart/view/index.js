@@ -108,7 +108,7 @@ function projectColumn(column) {
     return projected;
 }
 
-const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0"];
+const SUPPORTED_PORT_VERSIONS = ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0"];
 
 // Creating a record and saving personal column settings became capabilities in
 // port 1.10.0. A host that declares an earlier version was offered both without
@@ -1143,18 +1143,27 @@ class SfDataView extends DataViewElement {
         return this;
     }
 
+    // An action under the filter carries the search since port 1.20.0. A host of an
+    // earlier edition would act on the filters alone, on records the search hides.
+    get searchHidesForAll() {
+        return String(this.query?.search ?? "") !== "" && !portAtLeast(this.hostPort?.version, "1.20.0");
+    }
+
     // «Для всех (N)»: the page row offers the filter-wide action when the host
     // can act on all (bulk-under-filter), on the view's own page row and on a
     // page's that does not say otherwise (stand 24 P2: the box never showed,
     // since nothing set show-action-for-all). A page that writes the
     // attribute decides; what the view wrote it takes back when the host
     // stops offering it.
+    // Under a search only a host that reads the search is asked (searchHidesForAll).
     _applyForAll() {
         const pagination = this.pagination;
         if (!pagination?.setAttribute) return;
+        const hidden = this.searchHidesForAll;
+        if (hidden && pagination.actionForAll) pagination.setState?.({actionForAll: false});
         const mine = pagination.getAttribute("data-sf-view-for-all") !== null;
         if (!mine && pagination.getAttribute("show-action-for-all") !== null) return;
-        if (this.hostOffers("bulk-under-filter")) {
+        if (!hidden && this.hostOffers("bulk-under-filter")) {
             if (!mine) {
                 pagination.setAttribute("show-action-for-all", "true");
                 pagination.setAttribute("data-sf-view-for-all", "");
@@ -1616,6 +1625,7 @@ class SfDataView extends DataViewElement {
                 page: echo.page ?? 1, per_page: echo.per_page ?? 25,
             };
         }
+        if (Number.isSafeInteger(data.total)) this._totalOf = this._countKey();
         // The search box says what the list is searched for, whoever set it: a
         // changeQuery({search}) from page code filtered the rows and left the
         // box empty (docs trial 5). Written silently -- it is not a new search.
@@ -1696,10 +1706,11 @@ class SfDataView extends DataViewElement {
         chosen(parts.apply, "disabled", !action);
         chosen(parts["for-all"], "label", forAllLabel);
         chosen(parts["for-all"], "checked", Boolean(pagination.actionForAll));
-        parts["for-all"].hidden = !pagination.showActionForAll;
+        const offered = pagination.showActionForAll && !this.searchHidesForAll;
+        parts["for-all"].hidden = !offered;
         // Its separator goes with it, or the band ends on a rule before the
         // close button.
-        parts["for-all-separator"].hidden = !pagination.showActionForAll;
+        parts["for-all-separator"].hidden = !offered;
         chosen(parts.clear, "title", pagination.clearSelectionLabel);
         chosen(parts.clear, "aria-label", pagination.clearSelectionLabel);
 
@@ -2754,7 +2765,14 @@ class SfDataView extends DataViewElement {
         // records than the person agreed to when the estimate was low). The
         // answer is the conflict a moved count gives: current_total is the
         // number to confirm.
-        if (!this.totalExact) {
+        // So is a number of another query: the list of the one on screen is not here yet.
+        if (this.searchHidesForAll) {
+            const answer = {answer: "unavailable", reason: "search-not-read"};
+            this._showAnswer("bulk.apply_under_filter", answer);
+            return Promise.resolve(answer);
+        }
+        const asked = this._countKey();
+        if (!this.totalExact || (this._totalOf ?? asked) !== asked) {
             return this.count("action-for-all").then((answer) => {
                 if (!(this.totalExact && answer?.answer === "applied")) return answer;
                 this._renderBulkBand();
@@ -2769,9 +2787,10 @@ class SfDataView extends DataViewElement {
         // person confirms what is there now, not what was.
         return this._raise("bulk.apply_under_filter", {
             action_id: actionId, filters: copy(this.query.filters), confirmed_total: confirmedTotal,
+            ...(portAtLeast(this.hostPort?.version, "1.20.0") ? {search: this.query.search ?? ""} : {}),
         }).then((answer) => {
             const current = answer?.current_total ?? answer?.data?.total;
-            if (answer?.answer === "conflict" && Number.isSafeInteger(current) && current >= 0) {
+            if (answer?.answer === "conflict" && asked === this._countKey() && Number.isSafeInteger(current) && current >= 0) {
                 this.total = current;
                 this.totalExact = true;
                 this.pagination?.setState?.({total: current, countKnown: true, totalExact: true});
@@ -2808,6 +2827,7 @@ class SfDataView extends DataViewElement {
         this.countKnown = true;
         this.totalExact = answer.data.total_exact !== false;
         this.countedQuery = requested;
+        this._totalOf = requested;
         this.pagination?.setState?.({counting: false, countKnown: true, totalExact: this.totalExact, total});
         if (reason === "last-page") this.pagination?.lastPage?.();
         return answer;

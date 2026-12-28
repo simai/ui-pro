@@ -3993,6 +3993,9 @@ class SfPropertyView extends PropertyViewElement {
         if (answer.answer !== "applied") {
             this._setState("error", answer.message || (answer.answer === "unavailable"
                 ? pageText(PROPERTY_VIEW_TEXT, "stateLoadFailed", this) : this.viewDeniedText));
+            // Chosen by the page while a record was on its way: its answer was
+            // dropped for this one, so the record is read again.
+            if (this.recordOnItsWay) await this.load("requested");
             return answer;
         }
         // The view alone came, and the record is still on its way: it is read now.

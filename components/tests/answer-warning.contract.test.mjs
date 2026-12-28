@@ -94,7 +94,7 @@ test('the lists above hold every intent the two components raise', () => {
 });
 
 test('every earlier edition of the list port: the same payloads as 1.19.0, and an applied message is not shown', async () => {
-  assert.deepEqual(VERSIONS, Array.from({length: 20}, (_, minor) => `1.${minor}.0`));
+  assert.deepEqual(VERSIONS, Array.from({length: 21}, (_, minor) => `1.${minor}.0`));
   const act = async (version) => {
     said.length = 0;
     const {view, sent} = await viewOf(() => ({answer: 'applied', message: TODO}), version);
@@ -104,7 +104,7 @@ test('every earlier edition of the list port: the same payloads as 1.19.0, and a
   };
   const now = await act('1.19.0');
   assert.ok(now.length > WRITES.length);
-  for (const version of VERSIONS.slice(0, -1)) assert.deepEqual(await act(version), now, version);
+  for (const version of VERSIONS.slice(0, VERSIONS.indexOf('1.19.0'))) assert.deepEqual(await act(version), now, version);
 });
 
 test('every earlier edition of the card port: an applied message is not shown', async () => {
@@ -170,7 +170,7 @@ test('this copy has no saved filters: filter.default is never raised', () => {
 });
 
 test('both editions are in the code, component.json and the manifest; the declared contracts stay', () => {
-  for (const [folder, versions, declared, version] of [['view', VERSIONS, '1.15.0', '1.48.3'], ['view-properties', CARD_VERSIONS, '1.18.0', '1.42.14']]) {
+  for (const [folder, versions, declared, version] of [['view', VERSIONS, '1.15.0', '1.49.0'], ['view-properties', CARD_VERSIONS, '1.18.0', '1.42.15']]) {
     const component = json(`src/smart/${folder}/component.json`);
     const manifest = json(`src/smart/${folder}/smart.manifest.json`);
     assert.deepEqual(component['x-port'].supports, versions, folder);
