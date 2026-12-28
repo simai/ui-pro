@@ -3038,6 +3038,7 @@ class SfTable extends TableElement {
         for (const cell of table.querySelectorAll('thead th[data-key]')) {
             if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, Math.ceil(cell.getBoundingClientRect().width));
         }
+        const given = new Map((this.getColumns?.() ?? []).map((column) => [String(column?.key), this.givenWidth(column)]));
         table.classList.add('sf-table-measuring');
         // Measured before the table's own stylesheet has come, the measuring
         // class does nothing, the fixed layout squeezes every column to a
@@ -3058,8 +3059,11 @@ class SfTable extends TableElement {
         } finally {
             table.classList.remove('sf-table-measuring');
         }
-        // The content's own width: every data column at its content width (as
-        // contentWidth caps it) and the system columns at their fixed ones. The
+        // The columns' own width together, each at the one it is drawn at
+        // (columnStyle): the person's or the declared one, else its content's (as
+        // contentWidth caps it), and the system columns at their fixed ones. A
+        // column narrower than its content, counted at its content's, kept the
+        // table wider than its columns, and the list scrolled for nothing. The
         // table is never narrower (contentInlineSize): the column that takes
         // the spare room keeps its content width where there is none, in a
         // box of any width -- a first paint printed at one width and drawn at
@@ -3067,7 +3071,8 @@ class SfTable extends TableElement {
         let content = 0;
         for (const cell of table.querySelectorAll('thead th[data-key]')) {
             const key = cell.dataset.key;
-            content += SYSTEM_COLUMN_KEYS.has(key) ? (systemWidths.get(cell) ?? 0) : Math.min(measured.get(key) ?? 0, cap);
+            content += SYSTEM_COLUMN_KEYS.has(key) ? (systemWidths.get(cell) ?? 0)
+                : given.get(key) ?? Math.min(measured.get(key) ?? 0, cap);
         }
         const contentChanged = content !== (this._contentInlineSize ?? 0);
         this._contentInlineSize = content;
@@ -3272,6 +3277,13 @@ class SfTable extends TableElement {
         table.classList.toggle('w-max', !this.hasContentWidths);
         if (this.hasContentWidths && this._contentInlineSize) table.style.setProperty('--sf-table--content-inline-size', `${this._contentInlineSize}px`);
         else table.style.removeProperty('--sf-table--content-inline-size');
+    }
+
+    // The width the person gave the column, else the declared one, in pixels
+    // (px, rem, em); null where there is none, or in units not counted here.
+    givenWidth(column) {
+        const own = column?.colWidth ?? column?.width ?? column?.size;
+        return this.parseColumnSize(own, null) ?? this.resolveCssLength(own, null);
     }
 
     contentWidth(column) {

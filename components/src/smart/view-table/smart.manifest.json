@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.20",
+  "version": "1.45.21",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2882,6 +2882,13 @@
         "changes": [
           "version 1.45.20 (2026-12-29): a patch. The cross of a filter field and «Очистить» take themselves away with what they clear, and the focus on them fell to the page. It is handed to the same field's button where the field stays, else to «Фильтр»; a focus elsewhere is left. As the View set does since its sf-view 1.57.7"
         ]
+      },
+      {
+        "from": "1.45.20",
+        "to": "1.45.21",
+        "changes": [
+          "version 1.45.21 (2026-12-29): a patch. The least width of the table counts a column at the width it is drawn at: the person's, else the declared one (px, rem, em), else its content's within the cap. A column made narrower than its content kept the table as wide as before: the list scrolled sideways for nothing, and the columns shared the surplus. A wider one took its room from the column of the spare room. As the View set does since its sf-view-table 1.46.20, without its fitting of the columns to the room"
+        ]
       }
     ]
   },
@@ -2891,7 +2898,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "aea743d3afca6f58e893d593e3ed247822c041ea0f118bac4208020c5ba3bfa5"
+        "sha256": "17846118cc7f8866929267e60eab6467f78a14824f93d58254e7e250a58e1322"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
