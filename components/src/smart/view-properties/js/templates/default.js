@@ -382,7 +382,11 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                         : nothing}
             </div>
             ${editing || context.configuring || field.readonly === true || !context.mayEdit || context.openAll
-                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap">${renderFieldValue(context, field, editing, {disabled})}</div>`
+                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap">${editing
+                            // Another record's field is another control: one kept would hold the
+                            // text typed for the record before and give it as the new one's.
+                            ? keyed(context.entriesKey, renderFieldValue(context, field, editing, {disabled}))
+                            : renderFieldValue(context, field, editing, {disabled})}</div>`
                     : html`
                         <button
                                 type="button"
@@ -973,6 +977,8 @@ function renderSwitchAsk(context) {
 }
 
 function renderActions(context, {panel = false} = {}) {
+    // No edited group on screen to ask in: never nowhere.
+    if (context.switchAtFoot) return html`${renderReasonField(context)}${renderSwitchAsk(context)}`;
     // A surface placed to show the object has no footer of its own (owner,
     // 2026-10-14): a reader sees values, not controls that would refuse.
     if (context.mode === 'view') return nothing;

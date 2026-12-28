@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.11",
+  "version": "1.42.12",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1837,6 +1837,13 @@
         "changes": [
           "version 1.42.11 (2026-12-28): a patch, a group whose card the page turns to a create while its save waits for a file goes out as group.save, as it was pressed; it went as record.create, a second record. The reason typed goes with it, and what was entered elsewhere in the form stays. The View set's rule (its sf-view-properties 1.47.11)"
         ]
+      },
+      {
+        "from": "1.42.11",
+        "to": "1.42.12",
+        "changes": [
+          "version 1.42.12 (2026-12-28): a patch, a field writes for the record and the edit it was drawn for, whenever its value comes: a field gives its value once more as it leaves the page, and with the card on another record by then the value stood there as an unsaved entry, or a file was uploaded for it. The next record draws controls of its own, and what was half typed in a money, rows or requisites field goes with its record. A view chosen in «⋯», or the arranging, over entries with no edit opens; with the edited group not on screen (a view without it, the phone's list of sections) the question is drawn: that section's screen comes back, or the foot asks. A question over an entry taken back while the save is on its way opens what was asked for once the save applies"
+        ]
       }
     ]
   },
@@ -1846,11 +1853,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "d646e2fcee887b5c3546d9ba51b8268d1e94157604e87e6d492cb5d39e4df213"
+        "sha256": "ab47bbdbb4e52371c268e41b21fa3f9d1d36dfb9ce76732ee8bc2e5e6097e83f"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "0c9a89a90c6771d5a6822f60f3ce4d5520e4b8d573ce9a9000601d7851c6453b"
+        "sha256": "99fc5395e37f2eb6cef892f89b2f1924b2b1a1d03e91bba2814d656613965ae1"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1874,7 +1881,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-value.js",
-        "sha256": "aa04dbf2f3f8a979966af613c82e2bcffa13020371a5884f88728f50c1145b8e"
+        "sha256": "76ab23330813ee3eb046318910a10d381ac3c3f36d203ccc1a786fac592eae4a"
       },
       {
         "path": "src/smart/view-properties/js/requisites.js",
@@ -1898,7 +1905,7 @@
       },
       {
         "path": "src/smart/view-properties/js/set-fields.js",
-        "sha256": "5186f15be38ea810912463a6c1e4dc265708df87765c923bb57f58ba85b4f580"
+        "sha256": "cbb94ea84f11cc9abcf2857d307f4a29a59a35204735366a922653e573eab9af"
       },
       {
         "path": "src/smart/view-properties/rule.js",
@@ -1910,7 +1917,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "c8f390d214f37af7fe349e80ac24069b3bd343ea99c7a248ce3a3e70db6d75c2"
+        "sha256": "18772e07153487d1dfabef5a5c0153111c812727f781cbf33c290a150f668f4b"
       }
     ],
     "generated_runtime": []

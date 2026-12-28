@@ -143,17 +143,23 @@ const OFFERED_CURRENCIES = ['RUB', 'USD', 'EUR', 'CNY', 'KZT', 'BYN', 'AED', 'TR
 // canonical («12.5»); drawn back as such it would move the caret under the
 // person typing «12,50». So the typed text is kept per control and shown while
 // it still reads as the value, and dropped when the control is left.
+// Kept for one edit of one record where the node says which (entriesKey): what
+// was half typed for one record stood in the next one. A handler keeps the maps
+// it was drawn with.
+const heldBy = (node) => node?.entriesKey ?? node;
 const DRAFTS = new WeakMap();
 const draftsOf = (node) => {
-    if (!DRAFTS.has(node)) DRAFTS.set(node, new Map());
-    return DRAFTS.get(node);
+    const held = heldBy(node);
+    if (!DRAFTS.has(held)) DRAFTS.set(held, new Map());
+    return DRAFTS.get(held);
 };
 // The controls a person has left: a message stands under a control only then,
 // as a masked string's does.
 const LEFT = new WeakMap();
 const leftOf = (node) => {
-    if (!LEFT.has(node)) LEFT.set(node, new Set());
-    return LEFT.get(node);
+    const held = heldBy(node);
+    if (!LEFT.has(held)) LEFT.set(held, new Set());
+    return LEFT.get(held);
 };
 const redraw = (node) => node?.requestComponentUpdate?.('changed');
 
@@ -197,10 +203,12 @@ function decimalInput(node, {path, value, size, label, required, textEnd, placeh
     const locale = pageLocale(node);
     const text = shownText(node, path, value, locale);
     const error = check(text);
-    const shown = error && leftOf(node).has(path) ? error : '';
+    const drafts = draftsOf(node);
+    const left = leftOf(node);
+    const shown = error && left.has(path) ? error : '';
     const typed = (event) => {
         const raw = event.target?.value ?? '';
-        draftsOf(node).set(path, raw);
+        drafts.set(path, raw);
         const read = readDecimal(raw);
         write(read.ok ? read.value : raw, check(raw));
     };
@@ -221,8 +229,8 @@ function decimalInput(node, {path, value, size, label, required, textEnd, placeh
                 @input=${typed}
                 @change=${typed}
                 @focusout=${() => {
-                    draftsOf(node).delete(path);
-                    leftOf(node).add(path);
+                    drafts.delete(path);
+                    left.add(path);
                     redraw(node);
                 }}
         ></sf-input>
@@ -266,7 +274,8 @@ function renderMoneyEdit(field, value, host, ctx) {
     // A currency chosen before an amount is typed waits here: a value is an
     // amount and its currency, never a currency alone.
     const currencyPath = `${path}#currency`;
-    const currency = parts.currency || draftsOf(node).get(currencyPath) || null;
+    const drafts = draftsOf(node);
+    const currency = parts.currency || drafts.get(currencyPath) || null;
     const minor = currency ? currencyOf(currency, locale).minor : null;
     const check = (text) => {
         const error = decimalError(node, text, {maxFraction: minor, min: field.min ?? null, max: field.max ?? null});
@@ -304,7 +313,7 @@ function renderMoneyEdit(field, value, host, ctx) {
                     }))}
                     @change=${(event) => {
                         const code = event.detail?.value || null;
-                        draftsOf(node).set(currencyPath, code);
+                        drafts.set(currencyPath, code);
                         const typed = parts.amount;
                         if (typed !== null && typed !== '') {
                             const nextMinor = code ? currencyOf(code, locale).minor : null;
@@ -543,8 +552,9 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
 
 const CELL_ERRORS = new WeakMap();
 function cellErrorsOf(node, key) {
-    if (!CELL_ERRORS.has(node)) CELL_ERRORS.set(node, new Map());
-    const all = CELL_ERRORS.get(node);
+    const held = heldBy(node);
+    if (!CELL_ERRORS.has(held)) CELL_ERRORS.set(held, new Map());
+    const all = CELL_ERRORS.get(held);
     if (!all.has(key)) all.set(key, new Map());
     return all.get(key);
 }
@@ -598,6 +608,7 @@ function renderRequisitesEdit(field, value, host, ctx) {
     const key = String(field.key ?? '');
     const parts = requisiteParts(field);
     const held = objectOf(value);
+    const leave = leftOf(node);
     const errors = requisiteErrors(held, parts);
     const write = (part, text) => {
         const cleaned = part === 'kpp' ? text.replace(/\s/gu, '').toUpperCase() : text.replace(/\D/gu, '');
@@ -612,7 +623,7 @@ function renderRequisitesEdit(field, value, host, ctx) {
         <span class="sf-view-fields-compound grid gap-1 w-full min-w-0" data-compound=${key}>
             ${parts.map((part) => {
                 const path = `${key}.${part}`;
-                const left = leftOf(node).has(path);
+                const left = leave.has(path);
                 const blank = Object.keys(held).length === 0 && field.required !== true;
                 const message = left && !blank && errors[part] ? word(node, errors[part]) : '';
                 return html`
@@ -630,7 +641,7 @@ function renderRequisitesEdit(field, value, host, ctx) {
                                 aria-label=${`${field.label || key}: ${word(node, part)}`}
                                 @input=${(event) => write(part, String(event.target?.value ?? ''))}
                                 @change=${(event) => write(part, String(event.target?.value ?? ''))}
-                                @focusout=${() => { leftOf(node).add(path); redraw(node); }}
+                                @focusout=${() => { leave.add(path); redraw(node); }}
                         ></sf-input>
                     </span>`;
             })}

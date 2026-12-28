@@ -11,7 +11,10 @@ import {renderSetField} from './set-fields.js';
 // `context` is what the caller's template reads:
 //   component      changeField(field, value), reportFieldError(field, message),
 //                  openReference(field, value); with the uploads and the
-//                  picker methods when canUploadFiles / canPickRecords
+//                  picker methods when canUploadFiles / canPickRecords;
+//                  drawnFor() where the component turns from one record to
+//                  another: what a field drawn for the one before still sends
+//                  as it leaves the page is not the next one's
 //   changed        a Map of the values typed and not saved yet, by key
 //   size           '1' or '1/2', the renderers' size
 //   viewHost       the host the view renderers read (formatFieldValue)
@@ -19,25 +22,27 @@ import {renderSetField} from './set-fields.js';
 //   canUploadFiles, canPickRecords   whether the host offers those
 export function renderFieldValue(context, field, editing, {disabled = false} = {}) {
     const key = String(field.key ?? '');
+    const still = context.component.drawnFor?.() ?? (() => true);
+    const own = (send) => (...given) => (still() ? send(...given) : null);
     const editHost = {
-        setFieldValue: (target, value) => context.component.changeField(target, value),
+        setFieldValue: own((target, value) => context.component.changeField(target, value)),
         // A control that knows its entry is not a value yet says so here (port
         // 1.16.0: a masked string that does not fill its mask); the view holds
         // both saves until it is completed or cleared.
-        setFieldError: (target, message) => context.component.reportFieldError(target, message),
+        setFieldError: own((target, message) => context.component.reportFieldError(target, message)),
         ...(context.canUploadFiles
             ? {
                 getFieldUploads: (target) => context.component.getFieldUploads(target),
-                startFieldUpload: (target, items) => context.component.startFieldUpload(target, items),
-                retryFieldUpload: (target, index) => context.component.retryFieldUpload(target, index),
+                startFieldUpload: own((target, items) => context.component.startFieldUpload(target, items)),
+                retryFieldUpload: own((target, index) => context.component.retryFieldUpload(target, index)),
             }
             : {}),
         ...(context.canPickRecords
             ? {
                 getFieldOptionsPage: (target) => context.component.getFieldOptionsPage(target),
                 getFieldOptionSearch: (target) => context.component.getFieldOptionSearch(target),
-                setFieldOptionSearch: (target, text) => context.component.setFieldOptionSearch(target, text),
-                loadFieldOptions: (target, request) => context.component.loadFieldOptions(target, request),
+                setFieldOptionSearch: own((target, text) => context.component.setFieldOptionSearch(target, text)),
+                loadFieldOptions: own((target, request) => context.component.loadFieldOptions(target, request)),
             }
             : {}),
     };
@@ -45,12 +50,12 @@ export function renderFieldValue(context, field, editing, {disabled = false} = {
     // (js/set-fields.js, Larena addendum of 2026-11-03): drawn from Framework
     // controls, with the edit host above, before the Framework renderers are
     // asked for a type they do not draw.
-    const own = renderSetField(field, context.changed.has(key) && editing ? context.changed.get(key) : field.value, editing, editHost,
+    const drawn = renderSetField(field, context.changed.has(key) && editing ? context.changed.get(key) : field.value, editing, editHost,
         {node: context.component, size: context.size, viewHost: context.viewHost, disabled});
-    if (own !== null) {
-        return own === nothing
+    if (drawn !== null) {
+        return drawn === nothing
             ? html`<span class="sf-property-view-empty color-on-surface-variant">${context.emptyText}</span>`
-            : own;
+            : drawn;
     }
 
     // A datetime and a time of day are the renderer set's: sf-input-date in
