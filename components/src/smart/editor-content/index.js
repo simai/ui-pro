@@ -234,12 +234,36 @@ class SfContentEditor extends ContentEditorElement {
         if (given && this.sent && JSON.stringify(given) === this.sent) return;
         const next = given && typeof given === "object" && given.root ? structuredClone(given) : this.emptyDocument();
         this.finishSession();
+        // The same page put in order by the host, or another one: its id tells.
+        const same = String(next.id ?? "") !== "" && next.id === this.doc.id;
+        this.leaveBlocks(next, same);
         this.doc = next;
         this.newId = idMaker(this.doc.root);
         this.undoStack = [];
         this.redoStack = [];
         this.picked = [];
+        this.lateAddress = null;
         this.drawAll();
+        // What the address field said as it was taken off (onInner), of this page.
+        const late = this.lateAddress;
+        this.lateAddress = null;
+        if (same && late) this.setSource(...late);
+    }
+
+    // A file on its way and an address field open belong to a block of their page:
+    // blocks are numbered alike in every one, and the answer for one page wrote the
+    // picture into the next. Kept only where the block is still there, and the same.
+    leaveBlocks(next, same) {
+        const stays = (id) => {
+            const type = locate(this.doc.root, id)?.node?.type;
+            return same && Boolean(type) && locate(next.root, id)?.node?.type === type;
+        };
+        for (const [id, upload] of [...this.uploads]) {
+            if (stays(id)) continue;
+            if (upload.href) URL.revokeObjectURL(upload.href);
+            this.uploads.delete(id);
+        }
+        for (const id of [...this.linking]) if (!stays(id)) this.linking.delete(id);
     }
 
     /** Tells the host: the Document changed. The editor keeps no store of its own. */
@@ -2315,11 +2339,15 @@ class SfContentEditor extends ContentEditorElement {
         event.stopPropagation();
         const address = event.type === "change" ? event.target.closest?.("[data-sf-zone-src]") : null;
         if (address) {
-            // A field typed in says its last change as it is taken off the page
-            // (Chrome). Of the Document before it is dropped: blocks are numbered
-            // alike in every one, so the next page took the address as its own.
-            if (this.drawnDoc !== this.doc) return;
             const value = String(event.detail?.value ?? address.value ?? event.target.value ?? "").trim();
+            // A field typed in says its last change as it is taken off the page
+            // (Chrome). Of the Document before it is not written now: blocks are
+            // numbered alike in every one, so the next page took the address as its
+            // own. adopt() writes it where the page is the same one.
+            if (this.drawnDoc !== this.doc) {
+                if (value) this.lateAddress = [address.dataset.sfZoneSrc, value];
+                return;
+            }
             if (value) this.setSource(address.dataset.sfZoneSrc, value);
             return;
         }

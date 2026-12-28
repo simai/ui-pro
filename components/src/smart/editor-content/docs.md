@@ -31,7 +31,9 @@ editor.addEventListener('change', (event) => save(event.detail.document));
 Документ — Composition Document с профилем `structured-content` (ui-source
 `docs/developer/composition-content-types.md`). Новый объект в `document`
 начинает правку заново; документ, который редактор сам отправил в `change` и
-хост вернул, узнаётся, и курсор остаётся на месте.
+хост вернул, узнаётся, и курсор остаётся на месте. Тот же ли это документ,
+решает его `id`: файл, выбранный в одном документе, в другой не попадает, и
+`answer-file` отвечает `refused unknown`.
 
 `kinds` — какие виды блоков предлагают меню «/» и «+», по id: `paragraph`,
 `heading-2`, `heading-3`, `list`, `ordered-list`, `quote`, `alert`, `details`,
