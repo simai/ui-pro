@@ -57,7 +57,7 @@ function renderConfigureBar(context) {
                         && (!profile.shared || context.canDeleteViewProfile(profile.id)),
                 }))}
                 .rights=${{create: {personal: writable.includes('personal'), shared: writable.includes('shared')}}}
-                @sf-profile-picker-select=${(event) => context.component.selectViewProfile(event.detail.id)}
+                @sf-profile-picker-select=${(event) => context.component._chooseView(event.detail.id)}
                 @sf-profile-picker-create=${(event) => context.component.createViewProfile(event.detail.label, {shared: event.detail.shared})}
                 @sf-profile-picker-rename=${(event) => context.component.renameViewProfile(event.detail.id, event.detail.label)}
                 @sf-profile-picker-delete=${(event) => context.component.deleteViewProfile(event.detail.id)}

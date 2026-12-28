@@ -23,6 +23,9 @@
 // - leaving: a card open all at once, an edit and a create, is arranged and left by
 //   «Готово» and by «Отмена», with nothing typed and with an entry dropped by the
 //   question: every group is open again;
+// - viewing: another view of the card chosen in «⋯» over an entry asks the same question;
+//   Esc stays, «Отмена» drops the entry and opens the view, «Сохранить» saves first
+//   (sf-view-properties 1.42.7; not run in the browser yet);
 // - link (390): a link in the phone list asks the host for its record.
 // Light and dark, three loads, the console clean.
 import {resolve, join, extname, sep} from 'node:path';
@@ -58,7 +61,7 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', theme: false
 <script src="/distr/core/js/core.js"></script>
 <style>html,body{background:var(--sf-surface-page);margin:0}body{padding:16px}</style>
 </head><body><main id="root">
-${(scene === 'card' || /^(?:switching|arranging|leaving)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
+${(scene === 'card' || /^(?:switching|arranging|leaving|viewing)/u.test(scene)) ? `<sf-view-properties id="c" record-id="r1" collection="pages" mode="${scene === 'leaving-create' ? 'create' : ['card', 'arranging-all', 'leaving-edit'].includes(scene) ? 'edit' : 'auto'}"></sf-view-properties>`
   : `<sf-view id="v" aria-label="Сайты" collection="sites">
   <sf-view-table id="t" slot="content" aria-label="Сайты"></sf-view-table>
 </sf-view>`}</main>
@@ -80,11 +83,12 @@ ${(scene === 'card' || /^(?:switching|arranging|leaving)/u.test(scene)) ? `<sf-v
       if(intent==='view.open')return Promise.resolve(window.__open.answer==='applied'?{answer:'applied',data:{echo:copy(VIEWS[p.key].query)}}:window.__open);
       if(intent==='view.save'){VIEWS[p.key]=Object.assign({},VIEWS[p.key],p,{revision:p.revision+'+'})}
       return Promise.resolve({answer:'applied'})}};
-  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:{editable:['personal'],layers:{}},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
+  var record=function(id){return {record_id:id,revision:id,actions:['record.edit'],view:${scene === 'viewing' ? "{profiles:[{id:'full',label:'Полный'},{id:'short',label:'Краткий'}],profile:window.__profile||'full',editable:[],layers:{}}" : "{editable:['personal'],layers:{}}"},sections:[{key:'m',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,
     fields:[{key:'name',label:'Имя',propertyType:'string',value:'Запись '+id}]},{key:'h',label:'Адрес',columns:1,fields:[{key:'city',label:'Город',propertyType:'string',value:''}]}]}]}};
   var card={version:'1.25.0',capabilities:${/^(?:arranging|leaving)/u.test(scene) ? "['view-settings']" : '[]'},raise:function(intent,p){p=copy(p||{});
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record(p.record_id)});
     window.__sent.push([intent,p]);
+    if(intent==='view.profile'){window.__profile=p.profile;return Promise.resolve({answer:'applied',record:record(p.record_id)})}
     return new Promise(function(done){window.__save=done})}};
   window.__record=record;
   if(document.getElementById('c'))customElements.whenDefined('sf-view-properties').then(function(){document.getElementById('c').setHostPort(card)});
@@ -306,6 +310,41 @@ const WALKS = {
     }
     if (await page.evaluate(() => window.__sent.length)) fail('nothing is written', await page.evaluate(() => window.__sent));
   },
+  async viewing(page, fail) {
+    const input = page.locator('#c [data-field="name"] input').first();
+    const edit = page.locator('#c [data-group="g"] button[data-action="edit"]');
+    const plate = page.locator('#c [data-switching]');
+    const view = () => page.evaluate(() => document.getElementById('c').viewProfile);
+    const sent = () => page.evaluate(() => window.__sent.map(([intent]) => intent).join());
+    const choose = async (text) => {
+      await input.or(edit).first().waitFor({timeout: 20000});
+      if (!await input.count()) await edit.click();
+      await input.waitFor();
+      await input.fill(text);
+      await page.locator('#c [data-action="menu"]').first().click();
+      // The submenu of the views: its row is the first of the menu.
+      await page.getByRole('menuitem').first().click();
+      await page.getByRole('menuitemradio', {name: 'Краткий'}).click();
+      await plate.waitFor();
+      if (!(await plate.innerText()).includes('Сохранить изменения?')) fail('another view asks', await plate.innerText());
+      if (await view() !== 'full') fail('the view is not changed yet', await view());
+    };
+    await choose('Первое');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    if (await plate.count() || await input.inputValue() !== 'Первое' || await sent()) fail('Esc stays with the entry', await sent());
+    await choose('Второе');
+    await plate.locator('button[data-action="switch-save"]').click();
+    await page.waitForFunction(() => window.__save);
+    if (await sent() !== 'group.save') fail('the save goes first', await sent());
+    await page.evaluate(() => { const done = window.__save; window.__save = null; done({answer: 'applied', record: window.__record('r1')}); });
+    await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
+    await page.reload();
+    await choose('Третье');
+    await plate.locator('button[data-action="switch-cancel"]').click();
+    await page.waitForFunction(() => document.getElementById('c').viewProfile === 'short');
+    if (await sent() !== 'view.profile') fail('«Отмена» writes nothing and opens the view', await sent());
+  },
   async link(page, fail) {
     const link = page.locator('#t a[href="/files/2"]').filter({visible: true}).first();
     await link.waitFor({timeout: 20000});
@@ -317,7 +356,7 @@ const WALKS = {
     if (sent.length !== 1) fail('the press asks the host for the record, once', sent);
   },
 };
-const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['link', [390]]];
+const SCENES = [['views', [1440, 768]], ['refused', [1440, 768]], ['card', [1440, 768, 390]], ['switching', [1440, 768, 390]], ['arranging', [1440, 768, 390]], ['arranging-all', [1440, 768, 390]], ['leaving-edit', [1440, 768, 390]], ['leaving-create', [1440, 768, 390]], ['viewing', [1440, 768, 390]], ['link', [390]]];
 try {
   for (const [name, widths] of SCENES) for (const width of widths) for (const theme of ['light', 'dark']) for (let load = 1; load <= 3; load += 1) {
     const scene = `${name} ${width} ${theme} load ${load}`;

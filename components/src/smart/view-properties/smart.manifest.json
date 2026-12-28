@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.6",
+  "version": "1.42.7",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1800,6 +1800,14 @@
           "version 1.42.6 (2026-12-28): a patch, a card open all at once (mode=\"edit\", mode=\"create\") asks «Сохранить изменения?» once, in the place of «Сохранить». Since 1.42.2 the question stood under every group as well",
           "Arranged, that card has the arranging's own «Готово» and «Отмена» at the foot and shows its fields as any card does; after either it is open all at once again. Before there was no way out of the arranging, only «Сохранить» and «Отменить» of the record"
         ]
+      },
+      {
+        "from": "1.42.6",
+        "to": "1.42.7",
+        "changes": [
+          "version 1.42.7 (2026-12-28): a patch, another view of the card chosen in «⋯» over unsaved entries asks «Сохранить изменения?», with the answers of the arranging; the answer to it ended the edit, and the entries were gone without a word. A save on its way is waited for, and a save not made keeps the view and the entries; before, the card let go of that save. What is entered before the view comes stays. The View set's rule (its sf-view-properties 1.47.7)",
+          "selectViewProfile(id) called by a page is as it was: it asks nothing, ends the edit and drops what was entered"
+        ]
       }
     ]
   },
@@ -1809,11 +1817,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "5ef3837a277c4844325f92eb5c78f686857d802f079498d4ee01c09a75ab585d"
+        "sha256": "29237a917dd8aa1e83d1c60be055693824d58fe756c7927fd939f59a7a52f063"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "91592ddaabab4395d70da920861a6c4a3a1fadb5b1e65a809e04a4750db7069b"
+        "sha256": "cd67b08d8040e86a68eb0c1c512e617632c0bba80545a8f68974b1d9cd9ea626"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1873,7 +1881,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "fe021b53523afd6629d8080c223e9cba1b053640c2b01d81eb6b23329f60c37e"
+        "sha256": "e731f842ba2099d8a138e637541fc3329a7db11b005ef945cf716e4e698f59ab"
       }
     ],
     "generated_runtime": []

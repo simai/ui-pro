@@ -1445,7 +1445,7 @@ class SfPropertyView extends PropertyViewElement {
             if (!control?.matches?.("a[href]")) control?.click?.();
             return true;
         }
-        if (value.startsWith("view-profile:")) return this.selectViewProfile(value.slice("view-profile:".length));
+        if (value.startsWith("view-profile:")) return this._chooseView(value.slice("view-profile:".length));
         return this.chooseMenuItem(value);
     }
 
@@ -2898,8 +2898,8 @@ class SfPropertyView extends PropertyViewElement {
         }
     }
 
-    // Asks before `target` ({section, group}, or {configure: true} for the
-    // arranging of the card) opens over unsaved entries; false when there are
+    // Asks before `target` ({section, group}, {configure: true} for the
+    // arranging of the card, {view} for another view of it) opens over unsaved entries; false when there are
     // none, and it opens at once.
     _askOver(target) {
         this._commitFocusedEntry();
@@ -2961,7 +2961,7 @@ class SfPropertyView extends PropertyViewElement {
             return null;
         }
         this.requestComponentUpdate("switch");
-        if (ask.configure) this._focusAfterRender('[data-action="menu"]');
+        if (ask.configure || ask.view) this._focusAfterRender('[data-action="menu"]');
         else this._focusSwitch(`[data-group="${CSS.escape(ask.group)}"] [data-action='edit']`);
         return null;
     }
@@ -2987,8 +2987,12 @@ class SfPropertyView extends PropertyViewElement {
         else this._openAsked(target);
     }
 
-    _openAsked({section, group, configure}) {
+    _openAsked({section, group, configure, view}) {
         if (configure) return void this.startConfiguringView();
+        if (view) {
+            this._focusAfterRender('[data-action="menu"]');
+            return void this._readView(view, {asked: true});
+        }
         this._showSection(section);
         this.editGroup(section, group);
     }
@@ -3689,7 +3693,29 @@ class SfPropertyView extends PropertyViewElement {
     // record. What a person chose is the host's to remember: a choice kept
     // here would live in one browser and vanish in the next, which looks
     // broken rather than absent.
-    async selectViewProfile(id) {
+    selectViewProfile(id) {
+        return this._readView(id);
+    }
+
+    // Another view chosen by the person: what is unsaved is asked about first,
+    // as before arranging, and a save on its way is waited for (since 1.42.7).
+    // Arranged, the card has nothing unsaved but a file that came meanwhile.
+    _chooseView(id) {
+        const view = String(id ?? "");
+        if (view === this.viewProfile || !this.viewProfiles.some((profile) => profile.id === view)) return null;
+        if (!this.configuring) {
+            if (this._askOver({view})) return null;
+            if (this._saving) {
+                this._openOnAnswer({view});
+                return null;
+            }
+        }
+        this.switchAsk = null;
+        this._switchAfterSave = null;
+        return this._readView(view, {asked: true});
+    }
+
+    async _readView(id, {asked = false} = {}) {
         const wanted = String(id ?? "");
         if (!wanted || wanted === this.viewProfile) return null;
         if (!this.viewProfiles.some((profile) => profile.id === wanted)) return null;
@@ -3708,10 +3734,14 @@ class SfPropertyView extends PropertyViewElement {
         this.record = answer.record ?? this.record;
         this._takeSections(answer.record);
         this.view = answer.record?.view ?? this.view;
-        this._releaseSave();
-        this.editing = null;
-        this.changed.clear();
-        this._clearInputs();
+        // What was entered since the person was asked stays, with its edit.
+        if (asked) this._commitTyping();
+        if (!(asked && this._stillEdited && this.unsavedFields)) {
+            this._releaseSave();
+            this.editing = null;
+            this.changed.clear();
+            this._clearInputs();
+        }
         this._setState("ready");
         if (this.configuring) this.setViewTarget(this._layerOfProfile());
         this.requestComponentUpdate("profile");

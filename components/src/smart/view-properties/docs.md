@@ -365,6 +365,11 @@ Arranged, such a card has the same «Готово» and «Отмена» of the 
 as any other and shows its fields without controls; after either every group is open
 again (since 1.42.6).
 
+Another view chosen by the person, in the submenu of «⋯», asks the same question over
+unsaved entries and waits for a save on its way (since 1.42.7); they were dropped without a
+word. `selectViewProfile(id)` called by a page asks nothing, as before: it ends the edit and
+drops what was entered.
+
 ## A save that was not made (since 1.42.2)
 
 It is said beside «Сохранить»: the host's `message`, or the card's own words when

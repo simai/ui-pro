@@ -470,6 +470,110 @@ test('a surface open all at once is arranged as any card is: the bar of the arra
   }
 });
 
+// Another view chosen in «⋯» (1.42.7): the answer ended the edit, and what was entered went without a word.
+const VIEWS = ['a', 'b', 'c'].map((id) => ({id, label: id}));
+const viewed = (id) => ({answer: 'applied', record: {...record(), view: {profiles: VIEWS, profile: id}}});
+const viewing = (mode) => {
+  const one = card();
+  one.setAttribute('mode', mode);
+  if (mode !== 'auto') one.editing = null;
+  one.view = {profiles: VIEWS, profile: 'a'};
+  one.setAttribute = (name, value) => { const before = one.getAttribute(name); one.attributes.set(name, String(value)); one.attributeChangedCallback(name, before, String(value)); };
+  return one;
+};
+const choose = (one, id) => one._chooseStandardEntry(`view-profile:${id}`);
+const intents = (one) => one.sent.map(({intent, profile}) => (intent === 'view.profile' ? `view ${profile}` : intent));
+const entered = (one) => Object.fromEntries(one.changed);
+const WRITE = {auto: 'group.save', edit: 'record.save', create: 'record.create'};
+for (const mode of MODES) {
+  const made = {...applied({name: 'A'}), ...(mode === 'create' ? {record_id: 'n1'} : {})};
+  made.record.view = {profiles: VIEWS, profile: 'a'};
+
+  test(`${mode}: another view chosen over unsaved entries asks first`, async () => {
+    for (const answer of ['cancel', 'discard', 'save']) {
+      const one = viewing(mode);
+      type(one, 'name', 'A');
+      choose(one, 'b');
+      assert.deepEqual([one.switchQuestion, entered(one), intents(one)], ['Сохранить изменения?', {name: 'A'}, []], 'asked, kept, nothing sent');
+      one.answerSwitch(answer);
+      await tick();
+      if (answer === 'cancel') {
+        assert.deepEqual([one.switchAsk, entered(one), intents(one), one.viewProfile], [null, {name: 'A'}, [], 'a']);
+        continue;
+      }
+      if (answer === 'save') {
+        assert.deepEqual(intents(one), [WRITE[mode]], 'the save is waited for');
+        one.waiting[0](made);
+        await tick();
+      }
+      assert.deepEqual(intents(one), [...(answer === 'save' ? [WRITE[mode]] : []), 'view b'], answer);
+      one.waiting.at(-1)(viewed('b'));
+      await tick();
+      assert.deepEqual([one.viewProfile, one.changed.size], ['b', 0], answer);
+    }
+  });
+
+  test(`${mode}: a save that does not apply keeps the view and the entries, chosen before it or while it is on its way`, async () => {
+    for (const end of [{answer: 'refused', message: 'No'}, {answer: 'conflict', message: 'Moved'}, {answer: 'unavailable'}, null, ...(mode === 'create' ? [] : [CONFIRM])]) for (const before of [true, false]) {
+      const one = viewing(mode);
+      type(one, 'name', 'A');
+      if (before) { choose(one, 'b'); one.answerSwitch('save'); } else { one.saveGroup(); choose(one, 'b'); assert.equal(one.switchAsk ?? null, null, 'not asked'); }
+      await tick();
+      one.waiting[0](end ?? Promise.reject(new TypeError('Failed to fetch')));
+      await tick();
+      assert.deepEqual([entered(one), intents(one), one.viewProfile], [{name: 'A'}, [WRITE[mode]], 'a']);
+      assert.ok(one.conflict || one.confirmation, 'and said');
+    }
+  });
+
+  test(`${mode}: over a save on its way the last view chosen opens once it applies`, async () => {
+    const one = viewing(mode);
+    type(one, 'name', 'A');
+    one.saveGroup();
+    for (const id of ['b', 'b', 'c']) choose(one, id);
+    assert.deepEqual([one.switchAsk ?? null, intents(one)], [null, [WRITE[mode]]]);
+    one.waiting[0](made);
+    await tick();
+    assert.deepEqual([intents(one).slice(1), one.changed.size], [['view c'], 0]);
+  });
+
+  test(`${mode}: nothing entered, another view at once; what is entered before it comes stays`, async () => {
+    for (const answer of [viewed('b'), {answer: 'refused', message: 'No'}]) {
+      const one = viewing(mode);
+      choose(one, 'a');
+      choose(one, 'none');
+      assert.deepEqual(intents(one), [], 'the same view, a view that is not there');
+      choose(one, 'b');
+      assert.deepEqual([one.switchAsk ?? null, intents(one)], [null, ['view b']]);
+      type(one, 'name', 'later');
+      one.waiting[0](answer);
+      await tick();
+      assert.deepEqual([one.viewProfile, entered(one), Boolean(one.editing || one.openAll)], [answer.answer === 'applied' ? 'b' : 'a', {name: 'later'}, true]);
+    }
+  });
+
+  test(`${mode}: a view chosen while the card is arranged asks nothing, a file that came meanwhile stays`, async () => {
+    const one = viewing(mode);
+    one.hostPort.capabilities = ['view-settings'];
+    one.view.editable = ['personal'];
+    assert.equal(one.startConfiguringView(), true);
+    if (one.openAll) type(one, 'name', 'late');
+    choose(one, 'b');
+    one.waiting[0](viewed('b'));
+    await tick();
+    assert.deepEqual([one.switchAsk ?? null, one.viewProfile, entered(one)], [null, 'b', one.openAll ? {name: 'late'} : {}]);
+  });
+}
+
+test('the view changed by the page asks nothing and ends the edit, as it did', async () => {
+  const one = viewing('auto');
+  type(one, 'name', 'A');
+  one.selectViewProfile('b');
+  one.waiting[0](viewed('b'));
+  await tick();
+  assert.deepEqual([one.switchAsk ?? null, one.viewProfile, one.changed.size, one.editing], [null, 'b', 0, null]);
+});
+
 test('the question has the two answers, and the bar at the foot leaves its Save out', () => {
   const template = 'src/smart/view-properties/js/templates/default.js';
   const asked = [];
