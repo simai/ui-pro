@@ -3227,7 +3227,7 @@ class SfPropertyView extends PropertyViewElement {
     // Whether what was asked about is still there: the group's edit, or the
     // entries of a surface open all at once.
     get _stillEdited() {
-        return this.openAll ? this.unsavedFields > 0 : Boolean(this.editing);
+        return this.openAll ? this.unsavedFields > 0 || this._refusedSince : Boolean(this.editing);
     }
 
     // «Сохранить изменения?» -- no block's name (owner decision C462).
@@ -3419,22 +3419,25 @@ class SfPropertyView extends PropertyViewElement {
             const field = this.changed.has(key) ? null : this._fieldAt(key);
             if (field && Object.hasOwn(field, "value")) left.set(key, field.value ?? null);
         }
-        // A text its field refused meanwhile keeps the edit open with it.
-        const since = [...this.goneWords].filter(([, words]) => !this._sentWords?.has(words)).map(([key]) => key);
-        for (const key of [...this.askedErrors.keys(), ...since]) {
-            if (!left.has(key)) left.set(key, this.changed.get(key) ?? this._fieldAt(key)?.value ?? null);
-        }
         return left;
     }
 
-    // The save applied: only the later entries stay, with what is wrong in them.
+    // What fields refused since the save was sent, as mistakes held and as words of a text
+    // that is gone: it keeps the edit open and is no change. With the value read before the
+    // answer it became one, and the next save wrote that value over what the host had stored.
+    get _refusedSince() {
+        return [...this.askedErrors.keys(), ...this.goneWords.keys()].some((key) => this._fieldAt(key));
+    }
+
+    // The save applied: only the later entries stay, with what is wrong in them, and what
+    // fields refused meanwhile, with no value (_refusedSince).
     _keepEntries(left) {
         this.changed = new Map(left);
         for (const key of [...this.inputErrors.keys()]) {
-            if (left.has(key)) continue;
+            if (left.has(key) || this.askedErrors.has(key)) continue;
             this._forgetEntry(key);
         }
-        for (const [key, words] of [...this.goneWords]) if (!left.has(key) || this._sentWords?.has(words)) this.goneWords.delete(key);
+        for (const [key, words] of [...this.goneWords]) if (this._sentWords?.has(words)) this.goneWords.delete(key);
         this.errors.clear();
         this.conflict = null;
     }
@@ -3531,13 +3534,14 @@ class SfPropertyView extends PropertyViewElement {
             // Something was entered meanwhile: the edit stays open with it.
             // A question over what was entered and taken back meanwhile is over
             // too: what was asked for opens.
-            const over = !left.size && !this._filesComing.length;
+            const over = !left.size && !this._filesComing.length && !this._refusedSince;
             const ask = over ? this.switchAsk : null;
             if (over) {
                 this.editing = null;
                 this.switchAsk = null;
                 this._nextEntries();
             }
+            this._forgetGoneEntries();
             this._setState("ready");
             this.announceSaved(answer);
             if (ask) this._openAsked(ask);
@@ -3651,9 +3655,15 @@ class SfPropertyView extends PropertyViewElement {
                     // unsaved edit of the new record, with every field open.
                     const asked = this._switchAfterSave;
                     const {_saving, _sentEntries, _releases, uploads, goneWords, optionPages, optionSearches, _recordMoved} = this;
-                    this.setAttribute("mode", left.size || this._filesComing.length ? "edit" : "auto");
+                    const {inputErrors, controlErrors, askedErrors: {held}} = this;
+                    const [errors, own, controls] = [new Map(inputErrors), new Set(controlErrors), new Map(held)];
+                    this.setAttribute("mode", left.size || this._filesComing.length || this._refusedSince ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
                     this._keepEntries(left);
+                    // The mistakes in them went with the number of the record as well.
+                    errors.forEach((message, key) => inputErrors.set(key, message));
+                    own.forEach((key) => controlErrors.add(key));
+                    controls.forEach((control, key) => held.set(key, control));
                     // What was asked for over the new record's entries still opens.
                     this._switchAfterSave = asked;
                     // The id is the card's own doing: nobody left this save, and
@@ -3671,6 +3681,7 @@ class SfPropertyView extends PropertyViewElement {
                     } else {
                         await this.load("created");
                     }
+                    this._forgetGoneEntries();
                 }
                 return answer;
             }

@@ -158,3 +158,81 @@ test('they stand while a new date is being typed and go as the field is left wit
   bound[0][1].handleEvent();
   assert.deepEqual(gone, ['one']);
 });
+
+// Another name saved; while the save is on its way a date is refused, and its section left.
+// The answer brings the record as the host has it now (sf-view-properties 1.42.29).
+const ANSWERS = {'the same day': '2026-10-14', 'another day': '2026-12-29', 'no value for it': undefined, 'without sections': null};
+async function under(edit, {back = true, day = '2026-12-29', then = () => {}} = {}) {
+  const card = open({wide: true}, edit);
+  const {one} = card;
+  if (edit === 'create') card.field.value = null;
+  one._takeSections = function take(record) { if (record?.sections) this.sections = record.sections; };
+  one.load = async () => {};
+  // A record-id written turns the card to another record, as in the page.
+  one.setAttribute = (name, value) => { const was = one.getAttribute(name); one.attributes.set(name, String(value)); one.attributeChangedCallback(name, was, String(value)); };
+  let answer;
+  one.answer = () => new Promise((done) => { answer = done; });
+  card.type(card.kind, 'typed');
+  const saving = card.save();
+  await later();
+  card.control().text = '01.01.2020';
+  one.selectSection('s2');
+  await card.render();
+  if (back) { one.selectSection('s1'); await card.render(); }
+  then(card);
+  const sections = structuredClone(one.sections);
+  if (day === undefined) delete sections[0].groups[0].fields[1].value;
+  else sections[0].groups[0].fields[1].value = day;
+  answer({answer: 'applied', record_id: 'r1', revision: '2', record: {record_id: 'r1', revision: '2', actions: ['record.edit'], ...(day === null ? {} : {sections})}});
+  await saving;
+  await card.render();
+  const held = card.now();
+  const unsaved = one.unsavedFields;
+  if (!back) { one.selectSection('s1'); await card.render(); }
+  card.sent.length = 0;
+  one.answer = null;
+  return {...card, held, unsaved};
+}
+
+for (const edit of EDITS) for (const back of [true, false]) for (const [name, day] of Object.entries(ANSWERS)) {
+  test(`refused while a save is on its way, ${edit}, ${back ? 'come back' : 'away at the answer'}, ${name}: the words stay and are no change`, async () => {
+    const {one, now, save, sent, held, unsaved, type, kind} = await under(edit, {back, day});
+    assert.deepEqual(held, back ? [null, false, SAID] : [SAID, true, null], 'at the answer');
+    // A mistake out of sight is what a person would lose by closing, as at any other time.
+    assert.equal(unsaved, back ? 0 : 1);
+    assert.deepEqual([[...one.changed], now(), one.unsavedFields, one._laterFields()], [[], [null, false, SAID], 0, 0]);
+    assert.ok(edit === 'group' ? one.editing : one.getAttribute('mode') === 'edit', 'the edit stays open');
+    if (day) assert.equal(one._fieldAt('one').value, day);
+    await save();
+    assert.deepEqual(sent, [], 'nothing to send');
+    type(kind, 'again');
+    await save();
+    assert.deepEqual(sent, [{kind: 'again'}], 'the date is not in the next save');
+    assert.equal(now()[2], null);
+  });
+}
+
+test('a real change made while the save is on its way goes with the next one, the refused date does not', async () => {
+  for (const edit of EDITS) for (const back of [true, false]) {
+    const {one, save, sent, now} = await under(edit, {back, then: ({type, kind}) => type(kind, 'later')});
+    assert.deepEqual([[...one.changed], now()[2]], [[['kind', 'later']], SAID], edit);
+    await save();
+    assert.deepEqual(sent, [{kind: 'later'}], edit);
+  }
+});
+
+test('a wrong value typed while the save is on its way is a change still, with its mistake', async () => {
+  for (const edit of EDITS) {
+    const {one, sent, save} = await under(edit, {then: (card) => { card.one.reportFieldError(card.kind, 'not whole'); card.type(card.kind, '+7 9'); }});
+    assert.deepEqual([one.changed.get('kind'), one.templateContext().errors.get('kind'), (await save())?.reason, sent], ['+7 9', 'not whole', 'input_invalid', []], edit);
+  }
+});
+
+test('the field gone from the answered record leaves nothing that holds a save', async () => {
+  const {one, save, type, kind, sent} = await under('group', {back: false, day: null, then: ({one: card}) => { const take = card._takeSections; card._takeSections = function gone() { take.call(this, {sections: [{key: 's1', groups: [{key: 'a', fields: [{key: 'kind', label: 'Kind', value: ''}]}]}, {key: 's2', groups: []}]}); }; }});
+  assert.equal(one.editing, null);
+  one.editing = {section: 's1', group: 'a'};
+  type(kind, 'again');
+  await save();
+  assert.deepEqual(sent, [{kind: 'again'}]);
+});

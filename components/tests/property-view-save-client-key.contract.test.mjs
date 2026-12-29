@@ -165,5 +165,5 @@ test('the manifest and the component accept 1.24.0', () => {
 
 test('after a create the mode goes before record-id, so the read that follows is not a create', () => {
   const saveAll = view.slice(view.indexOf('    async _saveAll('), view.indexOf('    _askedToConfirm('));
-  assert.match(saveAll, /this\.setAttribute\("mode", left\.size \|\| this\._filesComing\.length \? "edit" : "auto"\);\n\s+this\.setAttribute\("record-id", String\(id\)\);/u);
+  assert.match(saveAll, /this\.setAttribute\("mode", left\.size \|\| this\._filesComing\.length \|\| this\._refusedSince \? "edit" : "auto"\);\n\s+this\.setAttribute\("record-id", String\(id\)\);/u);
 });

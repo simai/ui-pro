@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.28",
+  "version": "1.42.29",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1956,6 +1956,13 @@
         "changes": [
           "The words of a date text that is gone stand in the field's own line until the field is left with another value."
         ]
+      },
+      {
+        "from": "1.42.28",
+        "to": "1.42.29",
+        "changes": [
+          "What a field refused while a save is on its way keeps the edit open and is no change: the next save does not send the value read before the answer."
+        ]
       }
     ]
   },
@@ -1965,7 +1972,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "b2c50dab221ad4940b08e6f2eb2ccc387e4143c0baf455e975370653276f2eb8"
+        "sha256": "16013c2daac9318d49e8542786389839e7a70b1976349b20a95a19246c0184d4"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
