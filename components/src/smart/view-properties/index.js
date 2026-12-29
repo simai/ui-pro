@@ -1717,14 +1717,7 @@ class SfPropertyView extends PropertyViewElement {
             ? globalThis.matchMedia(WIDE_MEDIA_QUERY)
             : null;
         this.wide = this.wideMedia ? this.wideMedia.matches : true;
-        this._onWideChange = (event) => {
-            this.wide = event.matches;
-            // Leaving the phone arrangement leaves its navigation behind: a section
-            // screen is a phone idea, and keeping the state would show a desktop a
-            // single section with a back arrow and no way to see the others.
-            if (this.wide) this.phoneSection = null;
-            this.requestComponentUpdate("viewport");
-        };
+        this._onWideChange = (event) => this._widthChanged(event.matches);
         this.wideMedia?.addEventListener?.("change", this._onWideChange);
         // The window's width decides whether the sections are a column or tabs
         // (sectionsLayout): drawn again only when that changes.
@@ -1978,7 +1971,7 @@ class SfPropertyView extends PropertyViewElement {
             // C393: the star is the Framework's toggle where sf-button-icon has the look.
             starLook: this.starLook(),
             sectionsWidth: SECTIONS_WIDTH,
-            conflict: this.conflict,
+            conflict: this.conflict || this._heldElsewhere(),
             confirmation: this.confirmation,
             switchAsk: this.switchAsk,
             switchQuestion: this.switchQuestion,
@@ -2692,8 +2685,20 @@ class SfPropertyView extends PropertyViewElement {
         return true;
     }
 
+    _widthChanged(wide) {
+        // The phone's list of the sections may take the place of the fields.
+        this._leaveFields();
+        this.wide = wide;
+        // Leaving the phone arrangement leaves its navigation behind: a section
+        // screen is a phone idea, and keeping the state would show a desktop a
+        // single section with a back arrow and no way to see the others.
+        if (this.wide) this.phoneSection = null;
+        this.requestComponentUpdate("viewport");
+    }
+
     closePhoneSection() {
         if (this.phoneSection === null) return false;
+        this._leaveFields();
         this.phoneSection = null;
         if (!this.openAll) this.switchAsk = null;
         this.requestComponentUpdate("phone-section");
@@ -2882,7 +2887,22 @@ class SfPropertyView extends PropertyViewElement {
     // place. A field not drawn now keeps what it said while it was. Ported from
     // the View set's sf-view-properties 1.43.0.
     _askFields() {
-        this.askedErrors.askAll(this._editedFields());
+        this.askedErrors.askAll(this._askedFields());
+    }
+
+    // The fields edited, and one a mistake is held for that is only out of sight (a
+    // rare one hidden again): not one its condition hides, which is not sent.
+    _askedFields() {
+        const hidden = this.askedErrors.held.size ? this._hiddenByCondition() : null;
+        const held = hidden ? [...this.askedErrors.keys()].filter((key) => !hidden.has(key)).map((key) => this._fieldAt(key)).filter(Boolean) : [];
+        return [...this._editedFields(), ...held];
+    }
+
+    // Fields go off the page: what one refuses is in its control alone, so it is asked
+    // while it is there, and its mistake holds the save.
+    _leaveFields() {
+        this._askFields();
+        this._forgetGoneEntries();
     }
 
     // What a field refused is held in its control. The control gone and the field
@@ -2892,7 +2912,7 @@ class SfPropertyView extends PropertyViewElement {
     _forgetGoneEntries() {
         if (![...this.askedErrors.keys()].length) return;
         this.whenRendered(() => {
-            const edited = new Set(this._editedFields().map((field) => String(field.key ?? "")));
+            const edited = new Set(this._askedFields().map((field) => String(field.key ?? "")));
             for (const [key, control] of [...this.askedErrors.held]) {
                 if (control.isConnected) continue;
                 // A field of several controls may refuse in another of them.
@@ -2949,6 +2969,13 @@ class SfPropertyView extends PropertyViewElement {
         return {answer: "refused", reason: "input_invalid", errors: Object.fromEntries(this.inputErrors)};
     }
 
+    // Save is dim over a mistake, so no press says whose it is: the one mistake of a
+    // field in a section not open is named beside it for as long as it holds the save.
+    _heldElsewhere() {
+        const [only] = this.inputErrors.size === 1 ? this.inputErrors : [];
+        return only ? this._saidElsewhere(only) : null;
+    }
+
     // «Field: error» of a field in a section not open now, null for one drawn.
     _saidElsewhere([key, message]) {
         return this._fieldsOnScreen().here.some((field) => String(field.key ?? "") === key)
@@ -2960,8 +2987,11 @@ class SfPropertyView extends PropertyViewElement {
     _fieldsOnScreen() {
         const here = [];
         const elsewhere = [];
-        for (const section of this.visible(this.sections)) {
-            const open = String(section.key) === String(this.selectedSection);
+        const sections = this.visible(this.sections);
+        // The phone's list of the sections draws no field of any.
+        const list = !this.wide && sections.length > 1 && this.phoneSection === null;
+        for (const section of sections) {
+            const open = !list && String(section.key) === String(this.selectedSection);
             for (const group of this.visible(section.groups)) (open ? here : elsewhere).push(...this.visible(group.fields));
         }
         return {here, elsewhere};
@@ -4067,6 +4097,7 @@ class SfPropertyView extends PropertyViewElement {
     // owns the collection, and showing it changes no value and writes no layer.
     // It was an attribute only, so nobody short of the host could ever see one.
     toggleShowRare() {
+        this._leaveFields();
         this.toggleAttribute("show-rare", !this.showRare);
         this.requestComponentUpdate("show-rare");
         return this.showRare;

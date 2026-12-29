@@ -18,9 +18,8 @@
 // Save is dim here while a mistake holds it (the View set's can be pressed and names the
 // field), so each time it is pressed all the same, as a finger does, and nothing may be
 // sent; in «mask» the same press sends the whole phone, or it proves nothing.
-// EXPECTED RED at 390 in «section», by a unit over 1.42.21: the way back to the list of the
-// sections (closePhoneSection) does not ask the fields what they refuse, so the half-typed
-// date goes unsaid, Save stays open and sends the record without it.
+// In «section» the field is named beside Save, at 390 too, where the way there is the list
+// of the sections (1.42.22).
 // sf-input-date keeps a text it refuses since 1.19.0; over an older one every scene fails
 // at «the text is kept» and says nothing about the card.
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -192,6 +191,7 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
   const paid = await input('paid').inputValue();
   want(paid !== HALF && /05/u.test(paid), 'the date of another section does not show its own value', paid);
   await holds('the section of the half-typed date is shut');
+  want(/Начало: /u.test(await page.locator('#c').innerText()), 'nothing names the field that holds Save');
   await section('Сроки');
   want(await input('from').inputValue() === from, 'back in the section the field does not show the value it holds', {is: await input('from').inputValue(), held: from});
   want(await page.evaluate(() => document.getElementById('c').inputErrors.size) === 0, 'the mistake of a text that is gone stands under the field');
