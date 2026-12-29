@@ -15,6 +15,12 @@
 //   turn (a known limit), with no mistake under it, and Save is open again;
 // - mask: a phone half typed is kept over the same turn, for it is written as typed: Save is
 //   shut, and the field says why (1.42.21), until it is whole.
+// Save is dim here while a mistake holds it (the View set's can be pressed and names the
+// field), so each time it is pressed all the same, as a finger does, and nothing may be
+// sent; in «mask» the same press sends the whole phone, or it proves nothing.
+// EXPECTED RED at 390 in «section», by a unit over 1.42.21: the way back to the list of the
+// sections (closePhoneSection) does not ask the fields what they refuse, so the half-typed
+// date goes unsaid, Save stays open and sends the record without it.
 // sf-input-date keeps a text it refuses since 1.19.0; over an older one every scene fails
 // at «the text is kept» and says nothing about the card.
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -76,6 +82,25 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
 
   const save = seen('[data-action="save"]').first();
   const shut = () => save.evaluate((node) => node.hasAttribute('disabled') || Boolean(node.querySelector('button')?.disabled));
+  const sent = () => page.evaluate(() => window.sent);
+  // By the point, for a press through the locator waits until the button is on.
+  const pressSave = async () => {
+    const at = await save.evaluate((node) => {
+      const button = node.querySelector('button') ?? node;
+      button.scrollIntoView({block: 'nearest'});
+      const box = button.getBoundingClientRect();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      return {x, y, hit: node.contains(document.elementFromPoint(x, y))};
+    });
+    want(at.hit, 'Save is not under the press (else the scene says nothing)', at);
+    if (phone) await page.touchscreen.tap(at.x, at.y); else await page.mouse.click(at.x, at.y);
+    await settle();
+  };
+  const holds = async (what) => {
+    want(await shut(), `${what}: Save is open`);
+    await pressSave();
+    want((await sent()).length === 0, `${what}: Save sent the record`, await sent());
+  };
 
   if (act === 'condition') {
     const [planned, till] = [await input('planned').inputValue(), await input('till').inputValue()];
@@ -117,7 +142,7 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     for (const [row, name, marks] of [[0, null, 'true,false,false'], [0, 'row-down', 'false,true,false'], [0, 'row-remove', 'true,false']]) {
       if (name) await act_(row, name); else await settle();
       want(await wrong() === marks, `${name ?? 'typed'}: the wrong share is not marked in its row`, await wrong());
-      want(await shut(), `${name ?? 'typed'}: Save is open over a wrong share`);
+      await holds(`${name ?? 'typed'}, a wrong share`);
     }
     await act_(0, 'row-remove');
     want(!await shut(), 'the wrong row is taken out and Save stays shut');
@@ -139,16 +164,21 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     await settle();
     const typed = await input('phone').inputValue();
     want(/912/u.test(typed) && await shut() && says(await reason()), 'left half typed, the phone holds Save and says why (else the scene says nothing)', [typed, await shut(), await reason()]);
+    await holds('left half typed');
     await section('Прочее');
+    await holds('the section of the phone is shut');
     await section('Сроки');
     want(await input('phone').inputValue() === typed, 'back in the section the phone is not as it was left', await input('phone').inputValue());
     want(await shut() && says(await reason()), 'Save is shut and the field does not say why', [await shut(), await reason()]);
+    await holds('back in the section');
     await press(input('phone'));
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('9120000000');
     await input('kind').focus();
     await settle();
     want(!await shut() && !(await reason()).marked, 'the phone is whole and still holds Save', [await input('phone').inputValue(), await shut(), await reason()]);
+    await pressSave();
+    want((await sent()).join() === 'record.save', 'the same press does not send the whole phone (else the presses before say nothing)', await sent());
     return;
   }
 
@@ -161,10 +191,10 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
   await section('Прочее');
   const paid = await input('paid').inputValue();
   want(paid !== HALF && /05/u.test(paid), 'the date of another section does not show its own value', paid);
-  if (await save.count()) want(await shut(), 'Save is open while the text waits');
+  await holds('the section of the half-typed date is shut');
   await section('Сроки');
   want(await input('from').inputValue() === from, 'back in the section the field does not show the value it holds', {is: await input('from').inputValue(), held: from});
   want(await page.evaluate(() => document.getElementById('c').inputErrors.size) === 0, 'the mistake of a text that is gone stands under the field');
   want(!await shut(), 'Save stays shut by a text that is gone');
-  want((await page.evaluate(() => window.sent)).length === 0, 'something was sent', await page.evaluate(() => window.sent));
+  want((await sent()).length === 0, 'something was sent', await sent());
 }});
