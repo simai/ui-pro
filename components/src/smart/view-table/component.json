@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.27",
+  "version": "1.45.28",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -2578,6 +2578,13 @@
           "to": "1.45.27",
           "changes": [
             "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
+          ]
+        },
+        {
+          "from": "1.45.27",
+          "to": "1.45.28",
+          "changes": [
+            "A column is counted at the width it is drawn at: the last one at the floor of 160 px where the room is short, and a wider content is not squeezed to it; a column of several values by all of them, folded or not; the system columns without their share of a wide box. The list scrolls sideways by what its columns lack and no more, and a column narrowed gets its width back."
           ]
         }
       ]

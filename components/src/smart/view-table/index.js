@@ -2814,13 +2814,8 @@ class SfTable extends TableElement {
         const columns = this.getColumns?.() ?? [];
         const floored = columns.filter((column) => this.columnTakesFloor(column));
         if (!floored.length) return false;
-        const host = this.querySelector(".sf-table") ?? this;
-        const raw = globalThis.getComputedStyle?.(host)
-            ?.getPropertyValue("--sf-table--column-min-inline-size")?.trim();
-        if (!raw) return false;
-        const root = Number.parseFloat(globalThis.getComputedStyle?.(document.documentElement)?.fontSize) || 16;
-        const floor = raw.endsWith("rem") ? Number.parseFloat(raw) * root : Number.parseFloat(raw);
-        if (!Number.isFinite(floor) || floor <= 0) return false;
+        const floor = this.readColumnFloor();
+        if (!floor) return false;
         // What the columns that are not floored already take, measured rather
         // than assumed: the select box, the gear, the actions.
         // The actions column counts at its declared width, never more: measured,
@@ -2832,6 +2827,17 @@ class SfTable extends TableElement {
                 ? Math.min(cell.getBoundingClientRect().width, floor)
                 : cell.getBoundingClientRect().width), 0);
         return width - taken < floored.length * floor;
+    }
+
+    // The floor of a data column in pixels, 0 where none is declared.
+    readColumnFloor() {
+        const host = this.querySelector(".sf-table") ?? this;
+        const raw = globalThis.getComputedStyle?.(host)
+            ?.getPropertyValue("--sf-table--column-min-inline-size")?.trim();
+        if (!raw) return 0;
+        const root = Number.parseFloat(globalThis.getComputedStyle?.(document.documentElement)?.fontSize) || 16;
+        const floor = raw.endsWith("rem") ? Number.parseFloat(raw) * root : Number.parseFloat(raw);
+        return Number.isFinite(floor) && floor > 0 ? floor : 0;
     }
 
     // The actions column as wide as its buttons: each a size-1 icon button, the
@@ -3035,11 +3041,19 @@ class SfTable extends TableElement {
         // stand 25). The box scrolls, so the measuring does not change it.
         const cap = this.columnWidthCap();
         const box = table.parentElement?.clientWidth ?? 0;
-        const systemWidths = new Map();
-        for (const cell of table.querySelectorAll('thead th[data-key]')) {
-            if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, Math.ceil(cell.getBoundingClientRect().width));
-        }
         const given = new Map((this.getColumns?.() ?? []).map((column) => [String(column?.key), this.givenWidth(column)]));
+        const heads = [...table.querySelectorAll('thead th[data-key]')];
+        // Where every column has a width, all of them share what is left of the box,
+        // the system ones too: they are counted without their share.
+        const sized = heads.find((cell) => !SYSTEM_COLUMN_KEYS.has(cell.dataset.key) && given.get(cell.dataset.key) > 0);
+        const share = sized ? Math.max(1, sized.getBoundingClientRect().width / given.get(sized.dataset.key)) : 1;
+        const systemWidths = new Map();
+        for (const cell of heads) {
+            if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, Math.ceil(cell.getBoundingClientRect().width / share - 0.05));
+        }
+        // The column nobody sized, the last one, stops at the floor where the room is short.
+        const last = this.spareRoomColumnKey();
+        const floor = last !== null && this.columnsAreCramped ? this.readColumnFloor() : 0;
         table.classList.add('sf-table-measuring');
         // Measured before the table's own stylesheet has come, the measuring
         // class does nothing, the fixed layout squeezes every column to a
@@ -3073,7 +3087,7 @@ class SfTable extends TableElement {
         for (const cell of table.querySelectorAll('thead th[data-key]')) {
             const key = cell.dataset.key;
             content += SYSTEM_COLUMN_KEYS.has(key) ? (systemWidths.get(cell) ?? 0)
-                : given.get(key) ?? Math.min(measured.get(key) ?? 0, cap);
+                : given.get(key) ?? Math.max(key === last ? floor : 0, Math.min(measured.get(key) ?? 0, cap));
         }
         const contentChanged = content !== (this._contentInlineSize ?? 0);
         this._contentInlineSize = content;

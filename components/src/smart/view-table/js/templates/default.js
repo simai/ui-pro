@@ -510,7 +510,10 @@ export function columnStyle(component, column) {
     const width = toColumnSize(column.colWidth ?? column.width ?? column.size)
             || (column.key === 'actions' ? (component?.actionsColumnWidth || 'var(--sf-table--actions-column-width, var(--sf-f0))') : '')
             || component?.contentWidth?.(column)
-            || (component?.columnsAreCramped
+            // Once the content is measured the floor is in the table's least width, for
+            // the one column without a width (measureContentWidths). Written here it
+            // was a width: a wider content was squeezed to it.
+            || (!component?.hasContentWidths && component?.columnsAreCramped
                     && component?.columnTakesFloor?.(column)
                 ? 'var(--sf-table--column-min-inline-size)'
                 : '');

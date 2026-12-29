@@ -389,8 +389,10 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  /* A folded value leaves the line but not the text: visually hidden, read. */
-  :is(sf-view-table, sf-table) .sf-table-cell-values .sf-table-cell-folded {
+  /* A folded value leaves the line but not the text: visually hidden, read. Not
+     while the column is measured: its content is all its values, folded or not.
+     Counted without them, a column narrowed once never got its width back. */
+  :is(sf-view-table, sf-table) table:not(.sf-table-measuring) .sf-table-cell-values .sf-table-cell-folded {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -403,6 +405,7 @@
     font-size: var(--sf-text-size-1\/2);
     white-space: nowrap;
   }
+  :is(sf-view-table, sf-table) table.sf-table-measuring .sf-table-cell-more,
   :is(sf-view-table, sf-table) .sf-table-cell-more[hidden] {
     display: none;
   }

@@ -14,11 +14,11 @@ const SYSTEM = 48;
 // The table laid out by the rules of a fixed layout: as wide as its box, its least
 // width or its columns together, whichever is most; a column without a width takes
 // what is left, and where every column has one they all share it.
-function stand(t, {content, columns = {}, box = 600, cap = 320}) {
+function stand(t, {content, columns = {}, box = 600, cap = 320, floor = 0}) {
   class Table {}
   const was = {};
   const put = {HTMLTableElement: Table, document: {documentElement: {hasAttribute: () => false}}, CSS: {escape: String},
-    getComputedStyle: () => ({tableLayout: 'auto', fontSize: '16px', getPropertyValue: () => ''})};
+    getComputedStyle: () => ({tableLayout: 'auto', fontSize: '16px', getPropertyValue: (name) => (floor && name === '--sf-table--column-min-inline-size' ? `${floor}px` : '')})};
   for (const [name, value] of Object.entries(put)) { was[name] = globalThis[name]; globalThis[name] = value; }
   t.after(() => { for (const [name, value] of Object.entries(was)) if (value === undefined) delete globalThis[name]; else globalThis[name] = value; });
 
@@ -28,6 +28,8 @@ function stand(t, {content, columns = {}, box = 600, cap = 320}) {
   one.getTableData = () => ({columns: keys.map((key) => ({key, ...columns[key]})), rows: [{id: 1}]});
   one.getSystemColumns = () => [{key: 'settings', system: true, width: SYSTEM}];
   Object.assign(one, {columnWidthCap: () => cap, remeasureWhenDrawn() {}});
+  one.refs.scroll.value = {clientWidth: box};
+  one.querySelectorAll = (selector) => (selector === 'thead th' ? shown().map(cell) : []);
   const [cols, vars] = [new Map(), new Map()];
   let measuring = false;
   const shown = () => ['settings', ...keys];
@@ -106,4 +108,35 @@ test('no width of its own, or one that cannot be counted: the content within the
   for (const width of ['30%', 'auto', '', null]) {
     assert.equal(stand(t, {content: CONTENT, columns: {tags: {width}}, box: 400}).draw().least, SYSTEM + 600, String(width));
   }
+});
+
+test('every column kept in a wide box: the columns share what is left, and the least width counts none of it', (t) => {
+  const own = stand(t, {content: CONTENT, box: 936}).draw({title: '200px', tags: '120px', code: '100px'});
+  assert.deepEqual([own.whole, own.at.settings, own.least], [936, 2 * SYSTEM, 468]);
+});
+
+test('the last column stops at the floor where the room is short, and is counted at it', (t) => {
+  // 160 px a column: 48 + 200 + 300 + max(160, content) in a box too narrow for three floors.
+  const floor = (code, box, kept) => {
+    const {draw} = stand(t, {content: {...CONTENT, code}, box, floor: 160});
+    const own = draw(kept);
+    return [own.at.code, own.least, own.whole];
+  };
+  assert.deepEqual(floor(100, 400), [160, 708, 708], 'a short content');
+  assert.deepEqual(floor(240, 400), [240, 788, 788], 'a wider one is not squeezed to it');
+  assert.deepEqual(floor(100, 600), [100, 648, 648], 'room for three floors: at its content');
+  assert.deepEqual(floor(100, 1000), [452, 648, 1000], 'room to spare: it takes it');
+});
+
+test('a last column the person made narrower stands at the width given, under the floor too', (t) => {
+  for (const [box, floor] of [[400, 160], [600, 160], [400, 0]]) {
+    const own = stand(t, {content: CONTENT, box, floor}).draw({code: '80px'});
+    assert.deepEqual([own.at.code, own.least], [80, 628], `${box}`);
+  }
+});
+
+test('the floor is no width of a column once the content is measured', () => {
+  const last = {columnsAreCramped: true, columnTakesFloor: () => true, contentWidth: () => ''};
+  assert.equal(columnStyle({...last, hasContentWidths: true}, {key: 'updated'}), '');
+  assert.equal(columnStyle({...last, hasContentWidths: false}, {key: 'updated'}), 'width: var(--sf-table--column-min-inline-size)', 'not measured yet: as before');
 });

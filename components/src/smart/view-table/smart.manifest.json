@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.27",
+  "version": "1.45.28",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2931,6 +2931,13 @@
         "changes": [
           "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
         ]
+      },
+      {
+        "from": "1.45.27",
+        "to": "1.45.28",
+        "changes": [
+          "A column is counted at the width it is drawn at: the last one at the floor of 160 px where the room is short, and a wider content is not squeezed to it; a column of several values by all of them, folded or not; the system columns without their share of a wide box. The list scrolls sideways by what its columns lack and no more, and a column narrowed gets its width back."
+        ]
       }
     ]
   },
@@ -2940,15 +2947,15 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "996deec76ce49b892abf900629027e38dcd956de13d5377d2a4a20773d02c946"
+        "sha256": "d802a54add4b2b377651f78837b5ca58a2e34e624e11e8d143f9a415246938e1"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "474d2d9f9a9a9134014e972bc5499c79562575471ccf2515b8cb28eaff57f5b0"
+        "sha256": "f6214e5e26dfcacd32efd97fdf8313a0718c9d80e4a45228e5119d9a11aeedeb"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",
-        "sha256": "ebd55cbe6c07873921b927d7d6780c3dfd9f23e845d839a7b6a177cfb5d694d8"
+        "sha256": "1e3b4b3de58139ba626aff7722b923010f4357cf76b68fad999738d7e9354c88"
       },
       {
         "path": "src/smart/helpers/option-badge.js",

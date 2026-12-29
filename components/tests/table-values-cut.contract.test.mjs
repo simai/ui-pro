@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {tableClass} from './fixtures/class-harness.mjs';
 
@@ -53,4 +54,14 @@ test('the page is laid out twice, whatever the number of cells and values', () =
   const row = [60, 60, 60, 60, 60, 60];
   assert.equal(cells([row], 140).page.layouts, 2);
   assert.equal(cells(Array.from({length: 50}, () => row), 140).page.layouts, 2);
+});
+
+test('a column is measured by all its values, the folded ones too, and without the counter', () => {
+  const css = readFileSync(new URL('../src/smart/view-table/js/templates/default.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map(([, names, body]) => [names.split(/,\s*\n/u).map((one) => one.trim()), body]);
+  const hides = rules.filter(([names]) => names.some((one) => one.endsWith('.sf-table-cell-folded')));
+  assert.equal(hides.length, 1);
+  assert.ok(hides[0][0].every((one) => one.includes('table:not(.sf-table-measuring) ')), hides[0][0].join());
+  const counter = rules.filter(([names]) => names.some((one) => one.includes('table.sf-table-measuring .sf-table-cell-more')));
+  assert.match(counter[0]?.[1] ?? '', /display: none/u);
 });
