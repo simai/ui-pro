@@ -353,6 +353,11 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
     // field is drawn anew (js/field-error.js); it still counts among the errors
     // beside Save, and still holds the save.
     const error = context.controlErrors?.has(key) ? null : context.errors.get(key);
+    // What the field said of a text that is gone stands under the value it shows, which is
+    // right: in the card's own line, with no mark at the control and no word beside Save.
+    const gone = editing && !context.errors.has(key) ? context.goneWords?.get(key)?.words : null;
+    // Before the control keeps the event to itself.
+    const touched = {capture: true, handleEvent: () => context.component._forgetWords(key)};
 
     const arrangementError = context.configuring ? context.entryError('field', key) : null;
 
@@ -391,7 +396,7 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                         : nothing}
             </div>
             ${editing || context.configuring || field.readonly === true || !context.mayEdit || context.openAll
-                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap">${editing
+                    ? html`<div class="sf-property-view-field-value min-w-0 flex items-cross-center gap-2 flex-wrap" @input=${touched} @change=${touched}>${editing
                             // Another record's field is another control: one kept would hold the
                             // text typed for the record before and give it as the new one's.
                             ? keyed(context.entriesKey, renderFieldValue(context, field, editing, {disabled}))
@@ -420,7 +425,7 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                             <i class="sf-icon sf-icon--size-1/2 sf-property-view-pen" aria-hidden="true">edit</i>
                         </button>`}
             ${context.configuring ? renderFieldActions(context, field, key) : nothing}
-            ${fieldError(editing ? context.errors.get(key) : null, {own: Boolean(context.controlErrors?.has(key)), box: boxId(context.component, key)})}
+            ${fieldError(gone || (editing ? context.errors.get(key) : null), {own: Boolean(context.controlErrors?.has(key)), box: boxId(context.component, key), ...(gone ? {line: true} : {})})}
             ${(!editing && error) || arrangementError
                     ? html`<div class="sf-property-view-field-error color-error" role="alert">${(!editing && error) || arrangementError}</div>`
                     : nothing}

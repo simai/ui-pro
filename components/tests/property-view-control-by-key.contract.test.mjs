@@ -59,7 +59,9 @@ test('a row taken out or moved leaves no control to the next one; a row added to
   assert.equal(new Set(Object.values(moved)).size, 3);
 });
 
-// sf-view-properties 1.42.18: a refused text goes with the control it was typed in.
+// sf-view-properties 1.42.18: a refused text goes with the control it was typed in, and so
+// does the hold on Save. What it said stays under the field since 1.42.27: a typed date was
+// lost without a word (tests/property-view-gone-words).
 test('the mistake of a half-typed date goes with its control, and holds the save while its section is shut', () => {
   const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
   const Card = cardClass({SaveKeys, document: page, CSS: {escape: String}, versionAtLeast: () => true, fieldRefusal: () => null,
@@ -85,6 +87,7 @@ test('the mistake of a half-typed date goes with its control, and holds the save
   turned.one.selectSection('s1');
   turned.draw();
   assert.deepEqual(turned.held(), [], 'drawn anew with the value it holds');
+  assert.equal(turned.one.goneWords.get('from').words, 'no such date');
   const hidden = make();
   hidden.one.changeField({key: 'kind', value: ''}, 'x');
   hidden.control.isConnected = false;

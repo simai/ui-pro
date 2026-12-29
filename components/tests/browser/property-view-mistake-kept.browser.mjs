@@ -10,8 +10,9 @@
 //   back, and through another section), and the rare fields hidden and shown again: the field
 //   has its text, its mark and its words, and Save is shut;
 // - date: a day before the first one is held by its control alone and is not written, so back
-//   in its section the field shows the day the record has, and no mistake under it (a known
-//   limit, as with a half-typed date). Asked of sf-input-date 1.19.0 and later: an older one
+//   in its section the field shows the day the record has. The words it had said stand under
+//   it, with no mark at the day, which is right, and Save is open; typed into, the field
+//   loses them (sf-view-properties 1.42.27). Asked of sf-input-date 1.19.0 and later: an older one
 //   puts such a day back at once, and the scene says no more than that nothing is sent.
 // Every way is gone twice: as it is, and with the fields drawing themselves 1.5 s late. From
 // the way back until then the state is read at every frame and Save is pressed: at no moment
@@ -22,6 +23,7 @@
 // scene: "Save was open on the way back". Or in a copy of a right build: in the bundle of
 // view-properties turn the one «.isRendered===!1» (or «!1===….isRendered») into a comparison
 // with null. The "email" scenes are green there too: its renderer reports the mistake itself.
+// The "date" scenes must be red on 47160d32 and before it: "the words of the typed day are gone".
 import {probe} from '../fixtures/probe-stand.mjs';
 
 const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collection="orders" sections-as="tabs" mode="edit" record-id="r1" show-rare></sf-view-properties></main>
@@ -154,7 +156,8 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
       await back();
       await settle(late + 600);
       const kept = await at();
-      want(kept.text === stored && !kept.words, `${what}: the day the record has is not shown, or has a mistake under it`, kept);
+      want(kept.text === stored && !kept.marked, `${what}: the day the record has is not shown, or is marked as wrong`, kept);
+      want(none ? !kept.words : kept.inSight && kept.words === typed.words, `${what}: the words of the typed day are gone`, [typed.words, kept]);
       want(!await shut(), `${what}: Save stays shut by a day that is gone`);
     }
     want((await sent()).length === 0, `${what}: something was sent`, await sent());
@@ -164,6 +167,13 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     await input('kind').focus();
     await settle(LATE + 600);
     want(!await shut() && !says(await at()), 'the value is right and Save stays shut, or the mark stays', [await shut(), await at()]);
+  }
+  if (kind === 'date') {
+    await type(input(kind), stored);
+    await input('kind').focus();
+    await settle();
+    const touched = await at();
+    want(touched.text === stored && !touched.words && !touched.marked, 'the field was typed into and its words stay', touched);
   }
   await pressSave();
   await settle();

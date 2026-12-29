@@ -51,12 +51,15 @@ export function fieldRefusal(root, {changed = true} = {}) {
  *                    what it said while it was
  *   fieldOf(key)     the field as it stands now; isOff(field)  not to be asked
  *   isChanged(key)   whether the person changed its value;  update()  redraw
+ *   gone(key, words) a text the field refused went with its control: what it said
  */
 export class FieldAsking {
     constructor(surface) {
         this.surface = surface;
         this.held = new Map();
         this.heard = new WeakSet();
+        // The controls that refused a text: it is in no value, and goes with the control.
+        this.texts = new WeakSet();
     }
 
     has(key) { return this.held.has(key); }
@@ -69,7 +72,7 @@ export class FieldAsking {
 
     askAll(fields) {
         const keys = new Set(fields.map((field) => String(field.key ?? "")));
-        for (const key of [...this.held.keys()]) if (!keys.has(key)) this.hold(key, null);
+        for (const key of [...this.held.keys()]) if (!keys.has(key)) this.drop(key);
         for (const field of fields) this.ask(field);
     }
 
@@ -93,7 +96,17 @@ export class FieldAsking {
             else if (changed === "given") before.whenRendered?.(again, {next: true});
             if (fresh && !(changed === "typed" && fresh.validity)) return;
         }
-        this.hold(key, field.readonly === true || isOff(field) ? null : fieldRefusal(root, {changed: isChanged(key)}));
+        const refusal = field.readonly === true || isOff(field) ? null : fieldRefusal(root, {changed: isChanged(key)});
+        if (!refusal && !changed && before?.isConnected === false) this.drop(key);
+        else this.hold(key, refusal);
+    }
+
+    // The mistake goes with the control it was made in. Of a value it is over; of a text
+    // the field refused its words are left, or what was typed is lost in silence.
+    drop(key) {
+        const words = this.texts.has(this.held.get(key)) ? this.surface.errors.get(key) : null;
+        this.hold(key, null);
+        if (words) this.surface.gone?.(key, words);
     }
 
     hold(key, refusal) {
@@ -103,6 +116,8 @@ export class FieldAsking {
             const {control, message} = refusal;
             errors.set(key, message);
             this.held.set(key, control);
+            if (String(control.sfFormValue?.() ?? "") === "") this.texts.add(control);
+            else this.texts.delete(control);
             if (!this.heard.has(control)) {
                 this.heard.add(control);
                 // Corrected to the value it held, a field sends no change.

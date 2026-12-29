@@ -2,7 +2,7 @@
   "$comment": "sf-property-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/property-view; every x-todo decided in x-decisions.",
   "id": "smart.view-properties",
   "tag": "sf-view-properties",
-  "version": "1.42.26",
+  "version": "1.42.27",
   "kind": "leaf",
   "family": "record",
   "implements": [
@@ -2062,6 +2062,13 @@
           "to": "1.42.26",
           "changes": [
             "A held mistake goes when its value is put right by typing before the control has drawn itself, or by the page while the field is off screen."
+          ]
+        },
+        {
+          "from": "1.42.26",
+          "to": "1.42.27",
+          "changes": [
+            "What a date field said of a typed text stays under it when the text is gone with its control, until the field is touched, saved or cancelled."
           ]
         }
       ]

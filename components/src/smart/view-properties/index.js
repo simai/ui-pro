@@ -358,6 +358,9 @@ class SfPropertyView extends PropertyViewElement {
         // yet (inputErrors). The view's own, so a host's refusal does not
         // replace them; a save waits until they are put right.
         this.inputErrors = new Map();
+        // What a field said of a text that is gone with its control (another section and
+        // back): its words stay under the value shown and hold nothing (_forgetWords).
+        this.goneWords = new Map();
         // The keys of inputErrors a field control reported itself (port 1.16.0:
         // a masked string that does not fill its mask, through the renderer
         // set's setFieldError). The control draws that message under itself, so
@@ -1965,6 +1968,7 @@ class SfPropertyView extends PropertyViewElement {
             // is wrong beside it and each message under its field.
             inputsInvalid: held.size > 0,
             controlErrors: this.controlErrors,
+            goneWords: this.goneWords,
             canPickRecords: this.canPickRecords,
             canUploadFiles: this.canUploadFiles,
             // The base captures the host's slot content in connectedCallback,
@@ -2837,6 +2841,7 @@ class SfPropertyView extends PropertyViewElement {
         const entered = (this.changed.has(key) ? JSON.stringify(this.changed.get(key)) : undefined) !== held;
         if (entered) this.saveKeys.forget();
         this.errors.delete(key);
+        this.goneWords.delete(key);
         // An image taken out or replaced: its file on the way is of no use.
         const uploads = this.uploads.get(key);
         if (uploads?.some((item) => item.replaces && !this._chosenHere(key, item))) {
@@ -2869,6 +2874,11 @@ class SfPropertyView extends PropertyViewElement {
         }
     }
 
+    // The person touched the field: what it said of the text before is over.
+    _forgetWords(key) {
+        if (this.goneWords.delete(key)) this.requestComponentUpdate("errors");
+    }
+
     _forgetEntry(key) {
         this.inputErrors.delete(key);
         this.controlErrors.delete(key);
@@ -2882,6 +2892,7 @@ class SfPropertyView extends PropertyViewElement {
             this.uploads = new Map();
             this._fileSettled();
         }
+        this.goneWords = new Map();
         this.inputErrors.clear();
         this.controlErrors.clear();
         this.askedErrors.clear();
@@ -2947,7 +2958,7 @@ class SfPropertyView extends PropertyViewElement {
             for (const [key, control] of [...this.askedErrors.held]) {
                 if (control.isConnected) continue;
                 // A field of several controls may refuse in another of them.
-                if (!edited.has(key)) this.askedErrors.hold(key, null);
+                if (!edited.has(key)) this.askedErrors.drop(key);
                 else if (this._fieldRoot(key)) this.askedErrors.ask(this._fieldAt(key));
             }
         }, {next: true});
@@ -2959,6 +2970,12 @@ class SfPropertyView extends PropertyViewElement {
             rootOf: (key) => this._fieldRoot(key), fieldOf: (key) => this._fieldAt(key),
             isOff: (field) => this.fieldDisabled(field), isChanged: (key) => this.changed.has(key),
             update: () => this.requestComponentUpdate("errors"),
+            gone: (key, words) => {
+                this.goneWords.set(key, {words});
+                // Beside Save it said what held the save.
+                if (this.conflict === `${this._fieldAt(key)?.label ?? key}: ${words}`) this.conflict = null;
+                this.requestComponentUpdate("errors");
+            },
         });
     }
 
@@ -3403,7 +3420,8 @@ class SfPropertyView extends PropertyViewElement {
             if (field && Object.hasOwn(field, "value")) left.set(key, field.value ?? null);
         }
         // A text its field refused meanwhile keeps the edit open with it.
-        for (const key of this.askedErrors.keys()) {
+        const since = [...this.goneWords].filter(([, words]) => !this._sentWords?.has(words)).map(([key]) => key);
+        for (const key of [...this.askedErrors.keys(), ...since]) {
             if (!left.has(key)) left.set(key, this.changed.get(key) ?? this._fieldAt(key)?.value ?? null);
         }
         return left;
@@ -3416,6 +3434,7 @@ class SfPropertyView extends PropertyViewElement {
             if (left.has(key)) continue;
             this._forgetEntry(key);
         }
+        for (const [key, words] of [...this.goneWords]) if (!left.has(key) || this._sentWords?.has(words)) this.goneWords.delete(key);
         this.errors.clear();
         this.conflict = null;
     }
@@ -3493,6 +3512,7 @@ class SfPropertyView extends PropertyViewElement {
         const {payload, clientKey} = this._withClientKey("group.save", request);
         const target = this.editing;
         const sent = this._sentEntries = new Map(this.changed);
+        this._sentWords = new Set(this.goneWords.values());
         const answer = await this._raiseSave("group.save", payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
@@ -3604,6 +3624,7 @@ class SfPropertyView extends PropertyViewElement {
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
         const sent = this._sentEntries = new Map(this.changed);
+        this._sentWords = new Set(this.goneWords.values());
         const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
@@ -3629,7 +3650,7 @@ class SfPropertyView extends PropertyViewElement {
                     // What was entered while the create was on its way is an
                     // unsaved edit of the new record, with every field open.
                     const asked = this._switchAfterSave;
-                    const {_saving, _sentEntries, _releases, uploads, optionPages, optionSearches, _recordMoved} = this;
+                    const {_saving, _sentEntries, _releases, uploads, goneWords, optionPages, optionSearches, _recordMoved} = this;
                     this.setAttribute("mode", left.size || this._filesComing.length ? "edit" : "auto");
                     this.setAttribute("record-id", String(id));
                     this._keepEntries(left);
@@ -3637,7 +3658,7 @@ class SfPropertyView extends PropertyViewElement {
                     this._switchAfterSave = asked;
                     // The id is the card's own doing: nobody left this save, and
                     // the question that waits for it is still about it.
-                    Object.assign(this, {_saving, _sentEntries, _releases, uploads, optionPages, optionSearches, _recordMoved});
+                    Object.assign(this, {_saving, _sentEntries, _releases, uploads, goneWords, optionPages, optionSearches, _recordMoved});
                     if (this.getAttribute("mode") === "edit") this._entriesOpen = true;
                     else this._openEntries();
                     if (answer.record) {
