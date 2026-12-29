@@ -87,3 +87,13 @@ test('an address typed as the host gives the same page put in order is kept', ()
   one.give({...page('first'), root: {...page('first').root, data: {title: 'In order'}}});
   assert.deepEqual([one.doc.root.data.title, sent()], ['In order', [['first', 'https://first.test/a.png']]]);
 });
+
+test('an address typed for a block that is a paragraph by now is written nowhere', () => {
+  const {one, sent} = editor();
+  one.give(page('first'));
+  one.focusIn('https://first.test/a.png');
+  const next = page('first');
+  next.root.slots.default[0] = {id: 'n1', type: 'content.paragraph', data: {text: 'Text'}};
+  one.give(next);
+  assert.deepEqual([one.doc.root.slots.default[0].data, sent()], [{text: 'Text'}, []]);
+});

@@ -236,7 +236,7 @@ class SfContentEditor extends ContentEditorElement {
         this.finishSession();
         // The same page put in order by the host, or another one: its id tells.
         const same = String(next.id ?? "") !== "" && next.id === this.doc.id;
-        this.leaveBlocks(next, same);
+        const stays = this.leaveBlocks(next, same);
         this.doc = next;
         this.newId = idMaker(this.doc.root);
         this.undoStack = [];
@@ -247,15 +247,16 @@ class SfContentEditor extends ContentEditorElement {
         // What the address field said as it was taken off (onInner), of this page.
         const late = this.lateAddress;
         this.lateAddress = null;
-        if (same && late) this.setSource(...late);
+        if (late && stays(late[0])) this.setSource(...late);
     }
 
     // A file on its way and an address field open belong to a block of their page:
     // blocks are numbered alike in every one, and the answer for one page wrote the
     // picture into the next. Kept only where the block is still there, and the same.
     leaveBlocks(next, same) {
+        const before = this.doc;
         const stays = (id) => {
-            const type = locate(this.doc.root, id)?.node?.type;
+            const type = locate(before.root, id)?.node?.type;
             return same && Boolean(type) && locate(next.root, id)?.node?.type === type;
         };
         for (const [id, upload] of [...this.uploads]) {
@@ -264,6 +265,7 @@ class SfContentEditor extends ContentEditorElement {
             this.uploads.delete(id);
         }
         for (const id of [...this.linking]) if (!stays(id)) this.linking.delete(id);
+        return stays;
     }
 
     /** Tells the host: the Document changed. The editor keeps no store of its own. */

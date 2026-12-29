@@ -51,7 +51,7 @@
     {
       "tag": "sf-content-editor",
       "package": "pro",
-      "version": "1.5.7",
+      "version": "1.5.8",
       "loaded_by": "loader",
       "rule": "cl-editor-content",
       "id": "smart.editor-content",
@@ -73,7 +73,7 @@
     {
       "tag": "sf-editor-content",
       "package": "pro",
-      "version": "1.5.7",
+      "version": "1.5.8",
       "loaded_by": "loader",
       "rule": "cl-editor-content",
       "id": "smart.editor-content"

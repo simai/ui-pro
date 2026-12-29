@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor-content",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "title": "Content editor",
   "summary": "The content mode of the SIMAI page editor: a page typed as one flow over a Composition Document (structured-content). Enter and Backspace split and join blocks, Markdown at a line's start and / change a block's kind, the gutter's + and grip (in the margin, outside the text) add, move and open a block's menu, each menu at what opened it, a selection gets the inline bar, Esc chooses blocks, a paste becomes blocks through html@1, a table goes by Tab. A chosen block shows its quick choices over it and gives the rest to the host's panel (or a popover). A picture is dropped, pasted or picked on the page and kept by the host. The element saves nothing: it sends the new Document in change. Retired in favour of sf-editor, the one block editor (owner decision 2026-11-03, component sets item 13): kept unchanged until 2027-01-01, then removed from the package.",
   "kind": "smart",
@@ -545,7 +545,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor-content/index.js",
-        "sha256": "eb3fd1cd530b78fa308e2fac238e2e5bbdb4c31e3d3bbd2444e8c3d5c93cb8c3"
+        "sha256": "30272e7512b803ab0694b4e2fbd0ab1ee87c7490ff6e9b060f3d6b8e301e353c"
       },
       {
         "path": "src/smart/editor-content/js/model.js",
@@ -577,11 +577,11 @@
       },
       {
         "path": "src/smart/editor-content/docs.md",
-        "sha256": "995dea500188a7b5d698f6791f8cdf861e5b92c98f7497edefbe5ebe7cc376d9"
+        "sha256": "0fe7a496c7a13457d4da5a53052b62e5b0208ff6e7130938a4dee52044ba4f3f"
       },
       {
         "path": "src/smart/editor-content/component.json",
-        "sha256": "c2655b2d18cf31b6d8b4e441c14b25ee77daf2f6f7eff91ad2ccd405223685ef"
+        "sha256": "a1f8f6e97b50141c1432eeb54418c8a4a73bbd09de4e3a50e020009545c8a408"
       },
       {
         "path": "src/smart/editor-content/lang/en.json",
