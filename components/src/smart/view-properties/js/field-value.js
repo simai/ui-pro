@@ -50,7 +50,9 @@ export function renderFieldValue(context, field, editing, {disabled = false} = {
     // (js/set-fields.js, Larena addendum of 2026-11-03): drawn from Framework
     // controls, with the edit host above, before the Framework renderers are
     // asked for a type they do not draw.
-    const drawn = renderSetField(field, context.changed.has(key) && editing ? context.changed.get(key) : field.value, editing, editHost,
+    const value = !editing ? field.value : context.changed.has(key) ? context.changed.get(key)
+        : context.component.standingValue ? context.component.standingValue(field) : field.value;
+    const drawn = renderSetField(field, value, editing, editHost,
         {node: context.component, size: context.size, viewHost: context.viewHost, disabled});
     if (drawn !== null) {
         return drawn === nothing
@@ -66,7 +68,7 @@ export function renderFieldValue(context, field, editing, {disabled = false} = {
     const content = editing
         ? renderEditField(
             field,
-            context.changed.has(key) ? context.changed.get(key) : field.value,
+            value,
             editHost,
             // A field its condition turns off is drawn disabled where the set
             // draws disabled apart from read-only (a choice as buttons).

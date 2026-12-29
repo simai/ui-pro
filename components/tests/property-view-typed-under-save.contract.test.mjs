@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
+import {FieldAsking} from '../src/smart/view-properties/js/field-validity.js';
+import {cardClass, fromSource} from './fixtures/class-harness.mjs';
+
+// What is typed while a save is on its way (2026-12-29): the answer brings another value
+// of the field, and the text its control refused, or that is half typed, stays in it.
+// After the View set's sf-view-properties 1.47.32, 1.47.34 and 1.47.36; Pro has no form edit.
+const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
+globalThis.document = page;
+const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: () => ({visible: true, enabled: true}),
+  CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
+const draw = fromSource('src/smart/view-properties/js/field-value.js', 'renderFieldValue', {renderSetField: () => null,
+  renderEditField: (field, value, host) => ({field, value, host})});
+const settle = async () => { for (let turn = 0; turn < 10; turn += 1) await new Promise((next) => { setTimeout(next, 0); }); };
+const OLD = '2026-10-14';
+const NEW = '2026-11-05';
+const record = (id, day) => ({record_id: id, revision: `${id}-${day}`, actions: ['record.edit'],
+  sections: [{key: 's', groups: [{key: 'g', fields: [{key: 'name', value: 'A name'}, {key: 'day', value: day}, {key: 'due', value: day}]}]}]});
+
+// As sf-input-date takes it: a refused text is the control's own and sends nothing, a value
+// drawn anew takes its place, a text of the value it holds is said to nobody.
+class Day {
+  constructor(card, key) { Object.assign(this, {card, key, localName: 'sf-input-date', isConnected: true, willValidate: true, text: null, heard: []}); }
+  addEventListener(type, call) { if (type === 'change') this.heard.push(call); }
+  removeEventListener() {}
+  hasAttribute() { return false; }
+  setAttribute() {}
+  querySelectorAll() { return []; }
+  contains(node) { return node === this; }
+  drawn() {
+    const at = this.card._fieldAt(this.key);
+    if (!at) return;
+    const one = draw({component: this.card, changed: this.card.changed}, at, true);
+    this.field = one.field;
+    this.host = one.host;
+    if ((one.value ?? '') !== this.value) { this.value = one.value ?? ''; this.text = null; }
+  }
+  get validity() { return {valid: this.text === null, badInput: this.text !== null}; }
+  get validationMessage() { return this.text === null ? '' : `not a date: ${this.text}`; }
+  sfFormValue() { return this.text === null ? this.value : null; }
+  get shown() { return this.text ?? this.value; }
+  type(text) {
+    if (/^\d{4}-\d\d-\d\d$/u.test(text) || text === '') {
+      const told = text !== this.value;
+      this.text = null;
+      this.value = text;
+      if (told) this.host.setFieldValue(this.field, text || null);
+    } else this.text = text;
+    for (const call of this.heard) call({target: this});
+  }
+}
+
+function card(mode) {
+  const one = new Card();
+  one.contains = () => true;
+  one.whenRendered = (call) => call?.();
+  one.dispatchEvent = () => true;
+  one.setAttribute = (name, value) => { const before = one.getAttribute(name); one.attributes.set(name, String(value)); one.attributeChangedCallback(name, before, String(value)); };
+  const first = mode === 'create' ? null : OLD;
+  one.setAttribute('mode', mode === 'group' ? 'auto' : mode);
+  if (mode !== 'create') one.setAttribute('record-id', 'r1');
+  Object.assign(one, {record: record(mode === 'create' ? null : 'r1', first), sections: record('r1', first).sections});
+  one.sent = [];
+  one.waits = [];
+  one.hostPort = {version: '1.25.0', capabilities: [], raise(intent, payload) {
+    one.sent.push([intent, structuredClone(payload.values)]);
+    return new Promise((next) => { one.waits.push(next); });
+  }};
+  if (mode === 'group') one.editGroup('s', 'g');
+  one.controls = {day: new Day(one, 'day'), due: new Day(one, 'due')};
+  one._fieldRoot = (key) => (one.controls[key]?.isConnected ? one.controls[key] : null);
+  one.render = () => Object.values(one.controls).forEach((control) => control.isConnected && control.drawn());
+  // Drawn once the call is over, as a component is.
+  one.requestComponentUpdate = () => { queueMicrotask(one.render); };
+  one.enter = (key, value) => one.changeField(one._fieldAt(key), value);
+  one.render();
+  return one;
+}
+const MODES = ['edit', 'group', 'create'];
+const save = (one) => (one.editing ? one.saveGroup() : one.saveAll());
+const answer = async (one, given) => { one.waits.shift()(given); await settle(); one.render(); };
+const applied = (mode, day = NEW) => ({answer: 'applied', ...(mode === 'create' ? {record_id: 'r9'} : {}), record: record(mode === 'create' ? 'r9' : 'r1', day)});
+async function under(mode, typed, given = applied(mode)) {
+  const one = card(mode);
+  one.enter('name', 'Another');
+  save(one);
+  await settle();
+  typed?.(one.controls.day, one);
+  await answer(one, given);
+  return one;
+}
+const values = (one) => one.sent.at(-1)[1];
+
+for (const mode of MODES) {
+  test(`${mode}: a text half typed stays, the field beside takes the answer`, async () => {
+    const one = await under(mode, (day) => day.type('31.1'));
+    assert.deepEqual([one.controls.day.shown, one.inputErrors.get('day')], ['31.1', 'not a date: 31.1']);
+    assert.deepEqual([one.controls.due.shown, one.inputErrors.has('due')], [NEW, false]);
+    assert.equal(one._fieldAt('day').value, NEW, 'the record holds the answer');
+    assert.equal(one.changed.has('day'), false, 'it is no entry');
+    one.controls.day.type('2026-12-31');
+    await settle();
+    assert.deepEqual([one.controls.day.shown, one.inputErrors.size, one.changed.get('day')], ['2026-12-31', 0, '2026-12-31']);
+    save(one);
+    await settle();
+    assert.deepEqual(values(one), {day: '2026-12-31'});
+  });
+
+  test(`${mode}: from now on a change is counted from what the server holds`, async () => {
+    const back = await under(mode, (day) => day.type('31.1'));
+    back.controls.day.type(NEW);
+    await settle();
+    assert.deepEqual([back.controls.day.shown, back.changed.size, back.inputErrors.size], [NEW, 0, 0], 'the value of the answer is no change');
+    const old = await under(mode, (day) => day.type('31.1'));
+    old.controls.day.type(mode === 'create' ? '' : OLD);
+    await settle();
+    assert.deepEqual([old.controls.day.shown, old.changed.get('day'), old.inputErrors.size], [mode === 'create' ? '' : OLD, mode === 'create' ? null : OLD, 0], 'the value before it is');
+  });
+
+  test(`${mode}: the control gone, the field shows what the server holds`, async () => {
+    const one = await under(mode, (day) => day.type('31.1'));
+    one.controls.day.isConnected = false;
+    one._forgetGoneEntries();
+    one.controls.day = new Day(one, 'day');
+    one._forgetGoneEntries();
+    one.render();
+    assert.deepEqual([one.controls.day.shown, one.changed.size, one.inputErrors.size], [NEW, 0, 0]);
+  });
+
+  test(`${mode}: the same day answered, a day typed whole, a field not touched`, async () => {
+    const same = await under(mode, (day) => day.type('31.1'), applied(mode, mode === 'create' ? null : OLD));
+    assert.deepEqual([same.controls.day.shown, same.changed.size], ['31.1', 0]);
+    const whole = await under(mode, (day) => day.type('2026-12-31'));
+    assert.deepEqual([whole.controls.day.shown, whole.changed.get('day')], ['2026-12-31', '2026-12-31']);
+    const none = await under(mode);
+    assert.deepEqual([none.controls.day.shown, none.inputErrors.size, none.changed.size], [NEW, 0, 0]);
+  });
+}
+
+// The person is still in the field when the answer comes.
+function typing(one, text, key = 'day') {
+  const day = one.controls[key];
+  const box = {value: text, isConnected: true, matches: () => true, focus() { page.activeElement = box; }, blur() {
+    page.activeElement = null;
+    one._onTyped?.({type: 'change', composedPath: () => [box, day]});
+    day.type(box.value);
+  }};
+  page.activeElement = box;
+  one.typed = (next) => { box.value = next; one._onTyped?.({type: 'input', composedPath: () => [box, day]}); };
+  one.typed(text);
+  return box;
+}
+for (const mode of MODES) test(`${mode}: an answer marks nothing under the hands of the person`, async () => {
+  try {
+    for (const [end, value, changed] of [['31.12', undefined, 0], ['2026-12-31', '2026-12-31', 1], [NEW, undefined, 0], [mode === 'create' ? '' : OLD, mode === 'create' ? null : OLD, 1]]) {
+      let box;
+      const one = await under(mode, (_day, at) => { box = typing(at, '31.1'); });
+      const {day, due} = one.controls;
+      assert.deepEqual([page.activeElement === box, day.text, one.inputErrors.size, one.changed.size], [true, null, 0, 0], 'not left, no mistake');
+      assert.deepEqual([day.value, due.shown, one.openAll || Boolean(one.editing)], [mode === 'create' ? '' : OLD, NEW, true], 'not drawn anew, the edit is open');
+      one.typed(end);
+      box.blur();
+      await settle();
+      const wrong = end === '31.12';
+      assert.deepEqual([day.shown, one.inputErrors.get('day'), one.changed.get('day'), one.changed.size], [end, wrong ? 'not a date: 31.12' : undefined, value, changed], end);
+    }
+  } finally { page.activeElement = null; }
+});
+
+test('a day sent, and another half typed over it', async () => {
+  for (const mode of MODES) {
+    const one = card(mode);
+    one.controls.day.type('2026-12-01');
+    save(one);
+    await settle();
+    one.controls.day.type('31.1');
+    await answer(one, applied(mode));
+    assert.deepEqual([one.controls.day.shown, one.changed.size, one._fieldAt('day').value], ['31.1', 0, NEW], mode);
+  }
+});
+
+test('a second answer: the text still stays', async () => {
+  const one = await under('edit', (day) => day.type('31.1'));
+  one.controls.day.type(NEW);
+  await settle();
+  one.enter('name', 'A third');
+  save(one);
+  await settle();
+  one.controls.day.type('5.');
+  await answer(one, applied('edit', '2026-11-20'));
+  assert.deepEqual([one.controls.day.shown, one.inputErrors.get('day'), one.controls.due.shown], ['5.', 'not a date: 5.', '2026-11-20']);
+});
+
+test('a create answered with its number alone: the text stays through the read', async () => {
+  const one = await under('create', (day) => day.type('31.1'), {answer: 'applied', record_id: 'r9'});
+  await answer(one, {answer: 'applied', record: record('r9', NEW)});
+  assert.deepEqual([one.controls.day.shown, one.inputErrors.get('day'), one._fieldAt('day').value], ['31.1', 'not a date: 31.1', NEW]);
+});
+
+test('a conflict read again leaves the text as well', async () => {
+  for (const mode of MODES.slice(0, 2)) {
+    const one = await under(mode, (day) => day.type('31.1'), {answer: 'conflict'});
+    await answer(one, {answer: 'applied', record: record('r1', NEW)});
+    assert.deepEqual([one.controls.day.shown, one.inputErrors.get('day'), one.controls.due.shown], ['31.1', 'not a date: 31.1', NEW], mode);
+  }
+});
+
+test('a field of rows: the rows stay as they are under a cell half typed', async () => {
+  const rows = (day) => [{day}, {day}];
+  const with_ = (day) => { const one = applied('edit', day); one.record.sections[0].groups[0].fields[1].value = rows(day); return one; };
+  const one = card('edit');
+  one._fieldAt('day').value = rows(OLD);
+  one.controls.day.drawn();
+  one.enter('name', 'Another');
+  save(one);
+  await settle();
+  one.controls.day.text = '31.1';
+  await answer(one, with_(NEW));
+  assert.deepEqual([one.controls.day.shown, one.controls.day.value, one._fieldAt('day').value], ['31.1', rows(OLD), rows(NEW)]);
+});
+
+// The number with steppers says each letter itself, from its own node after the
+// box's event, says its text once it is left and selects all of it once it is entered.
+class Steps extends Day {
+  constructor(card, key) { super(card, key); this.localName = 'sf-input-quantity'; this.left = 0; }
+  get validity() { return {valid: true, badInput: false}; }
+  contains(node) { return node === this || node === this.box; }
+  hear(type, from) { this.card._onTyped?.({type, composedPath: () => (from === this.box ? [this.box, this] : [this])}); }
+  // What the box shows after a render, with what a person sees of the caret.
+  enter() {
+    const steps = this;
+    this.box = {isConnected: true, all: false, matches: () => true, focus() { page.activeElement = this; this.all = true; },
+      blur() { page.activeElement = null; steps.left += 1; steps.hear('focusout', this); }};
+    this.box.focus();
+    this.box.all = false;
+  }
+  press(letter) {
+    const text = this.box.all ? letter : `${this.shown}${letter}`;
+    this.box.all = false;
+    this.hear('input', this.box);
+    this.tell(text);
+  }
+  tell(text) {
+    this.hear('input', this);
+    this.value = text;
+    this.host.setFieldValue(this.field, Number(text));
+  }
+}
+const steps = (mode) => {
+  const one = card(mode);
+  one._fieldAt('day').value = null;
+  one.controls.day = new Steps(one, 'day');
+  one.render();
+  one.enter('name', 'Another');
+  save(one);
+  one.controls.day.enter();
+  return one;
+};
+for (const mode of MODES) test(`${mode}: an answer leaves the number being typed where it is`, async () => {
+  try {
+    const one = steps(mode);
+    await settle();
+    const {day} = one.controls;
+    day.press('1');
+    await answer(one, applied(mode, null));
+    assert.deepEqual([page.activeElement === day.box, day.left, day.box.all], [true, 0, false], 'not left, nothing selected');
+    day.press('2');
+    await settle();
+    assert.deepEqual([Number(day.shown), one.changed.get('day')], [12, 12]);
+    // The arrows of the keyboard say the value from the control alone, and that it changed.
+    save(one);
+    await settle();
+    day.tell('13');
+    day.hear('change', day);
+    await answer(one, applied(mode, 12));
+    assert.deepEqual([page.activeElement === day.box, day.left, day.box.all, one.changed.get('day')], [true, 0, false, 13]);
+  } finally { page.activeElement = null; }
+});
+
+test('another view opens: the number and the day being typed stay where they are', async () => {
+  try {
+    for (const key of ['number', 'day']) {
+      const one = card('group');
+      const views = ['a', 'b'].map((id) => ({id, label: id}));
+      Object.assign(one, {record: {...one.record, view: {profiles: views, profile: 'a'}}, view: {profiles: views, profile: 'a'}});
+      one._chooseView('b');
+      await settle();
+      if (key === 'number') { one._fieldAt('day').value = null; one.controls.day = new Steps(one, 'day'); one.render(); one.controls.day.enter(); one.controls.day.press('1'); }
+      const box = key === 'number' ? one.controls.day.box : typing(one, '31.1');
+      await answer(one, {answer: 'applied', record: {...record('r1', key === 'number' ? null : OLD), view: {profiles: views, profile: 'b'}}});
+      assert.deepEqual([page.activeElement === box, box.all ?? false, one.inputErrors.size, Boolean(one.editing)], [true, false, 0, true], key);
+      if (key === 'number') { one.controls.day.press('2'); assert.equal(one.changed.get('day'), 12); }
+    }
+  } finally { page.activeElement = null; }
+});
+
+test('a number sent as it is, and written otherwise by the server, is no change once it is left', async () => {
+  try {
+    const one = steps('edit');
+    await settle();
+    one.controls.day.press('1');
+    await answer(one, applied('edit', null));
+    save(one);
+    await settle();
+    await answer(one, applied('edit', 5));
+    one.controls.day.box.blur();
+    await settle();
+    assert.deepEqual([one.changed.size, one.controls.day.shown, one._fieldAt('day').value], [0, 5, 5]);
+  } finally { page.activeElement = null; }
+});
+
+test('a field only entered during the save is not left and entered again', async () => {
+  try {
+    const one = steps('edit');
+    await settle();
+    await answer(one, applied('edit', 7));
+    const {day} = one.controls;
+    assert.deepEqual([page.activeElement === day.box, day.left, day.shown, one.changed.size], [true, 0, 7, 0]);
+  } finally { page.activeElement = null; }
+});

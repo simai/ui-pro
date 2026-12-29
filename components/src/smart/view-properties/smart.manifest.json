@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.29",
+  "version": "1.42.30",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1963,6 +1963,13 @@
         "changes": [
           "What a field refused while a save is on its way keeps the edit open and is no change: the next save does not send the value read before the answer."
         ]
+      },
+      {
+        "from": "1.42.29",
+        "to": "1.42.30",
+        "changes": [
+          "An answer to a save, a conflict read again and another view opened leave alone the field a person is typing in: its focus, its caret and a text half typed or refused stay, and the value of the answer is what an entry is compared with from then on."
+        ]
       }
     ]
   },
@@ -1972,7 +1979,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "16013c2daac9318d49e8542786389839e7a70b1976349b20a95a19246c0184d4"
+        "sha256": "c586bd2abdc9dd6de3ed38cfa96f3bde7db1e03084779e4022806537905e3e97"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2000,7 +2007,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-value.js",
-        "sha256": "b9bd9234224f6a08cc0206799285713dfcc2e5a7bfc35597d1f7f6680a057fa3"
+        "sha256": "714c8a28dcf46993124bf06d6b17810864e4ffe8653ddc07ab0ba4a0aca157fb"
       },
       {
         "path": "src/smart/view-properties/js/requisites.js",
