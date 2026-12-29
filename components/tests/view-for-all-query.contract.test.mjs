@@ -36,19 +36,19 @@ async function list({perPage = 25} = {}) {
   Object.assign(view.shadowRoot, {table, pagination});
   view._renderBulkBand = () => view;
   connect(view);
-  const one = {view, table, pagination, sent: [], hold: null, refuse: false};
+  const one = {view, table, pagination, sent: [], hold: null, gone: new Set()};
   view.setHostPort({version: '1.20.0', capabilities: ['bulk-under-filter', 'row-actions', 'saved-views', 'count-on-request'], raise: async (intent, payload) => {
     if (intent === 'query.change' || intent === 'view.open') {
       if (one.hold) await one.hold;
-      if (one.refuse) return {answer: 'unavailable', reason: 'busy'};
       const query = intent === 'view.open' ? {search: '', filters: payload.key === 'services' ? {kind: 'service'} : {}, sort: [], page: 1, per_page: perPage} : payload.query;
-      const found = ALL.filter((row) => (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
+      const found = ALL.filter((row) => !one.gone.has(row.id) && (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
       const from = ((query.page ?? 1) - 1) * perPage;
       return {answer: 'applied', ...(payload.sequence == null ? {} : {sequence: payload.sequence}), data: {records: plain(query.sort?.length ? [...found].reverse() : found).slice(from, from + perPage), total: found.length, columns: [{name: 'title'}],
         echo: {filters_chosen: query.filters ?? {}, search: query.search ?? '', sort: query.sort ?? [], page: query.page ?? 1, per_page: perPage}}};
     }
     one.sent.push([intent, plain(payload)]);
-    return {answer: 'applied', data: {}};
+    if (one.takes) { for (const id of one.takes) one.gone.add(id); setTimeout(() => view.refresh('after-write')); }
+    return {answer: 'applied'};
   }});
   await settle();
   view.query.per_page = perPage;
@@ -132,19 +132,86 @@ test('a row unmarked ends the choice of all', async () => {
   assert.equal((await one.apply())[0][1].record_ids.length, 24);
 });
 
-test('a page marked whole is that page alone: rows that come after a filter, a page or an order are not marked', async () => {
-  for (const [patch, reason] of [[{filters: {kind: 'service'}}, 'filter'], [{page: 2}, 'page-change'], [{sort: [{key: 'title', direction: 'desc'}]}, 'sort']]) {
+const marks = (one) => plain(one.table.getSelectedRecordIds());
+const CHOICES = {'a page marked whole': (one) => one.page(), 'rows marked one by one': (one) => { for (const id of ['r1', 'r7']) one.table.applyRowSelection(id, true); }};
+for (const [what, choose] of Object.entries(CHOICES)) {
+  test(`${what}: a filter, a search or a view ends it at once, and with the answer too`, async () => {
+    for (const [how, [query, turn]] of Object.entries(WAYS)) {
+      const one = await list();
+      await one.go({filters: query.filters ?? {}, search: query.search ?? ''}, 'filter');
+      const first = marks(one).length;
+      one.table.applyRowSelection(one.table.getTableData().rows[0].id, true);
+      if (what.startsWith('a page')) choose(one);
+      assert.ok(marks(one).length > first, 'the scene: rows are marked');
+      let land;
+      one.hold = new Promise((next) => { land = next; });
+      const turned = turn(one);
+      assert.deepEqual([stands(one), one.pagination.selectedCount], [NOTHING, 0], `${how}: at once`);
+      // Marked again over the rows on their way out.
+      one.table.applyRowSelection(one.table.getTableData().rows[0].id, true);
+      land();
+      await turned;
+      await settle();
+      assert.deepEqual(stands(one), NOTHING, how);
+      assert.deepEqual(await one.apply(), [], how);
+    }
+  });
+
+  test(`${what}: another page, order or more rows keep each mark with its record, and mark no other`, async () => {
     const one = await list();
-    one.page();
-    assert.equal(one.marked(), 25);
-    await one.go(patch, reason);
-    assert.deepEqual(stands(one), NOTHING, reason);
-    assert.deepEqual(await one.apply(), [], reason);
-  }
-  const more = await list();
-  more.page();
-  await more.go({page: 2}, 'show-more');
-  assert.deepEqual([more.view.records.length, more.marked()], [50, 25], 'more rows: the ones marked stay, the ones added are not');
+    choose(one);
+    const chosen = marks(one);
+    await one.go({page: 2}, 'page-change');
+    assert.deepEqual([marks(one), one.pagination.selectedCount], [[], chosen.length], 'another page: none of its rows, the number stays');
+    one.table.applyRowSelection('r30', true);
+    assert.equal(one.pagination.selectedCount, chosen.length + 1);
+    const [[intent, payload]] = await one.apply();
+    assert.deepEqual([intent, payload.record_ids, Object.values(payload.revisions)], ['bulk.apply_selected', [...chosen, 'r30'], [...chosen, 'r30'].map(() => '1')], 'the action goes to the marked ones of both pages');
+
+    const two = await list();
+    choose(two);
+    await two.go({page: 2}, 'page-change');
+    await two.go({page: 1}, 'page-change');
+    assert.deepEqual(marks(two), chosen, 'back: marked as they were');
+    await two.go({sort: [{key: 'title', direction: 'desc'}]}, 'sort');
+    assert.deepEqual([marks(two), two.pagination.selectedCount], [[], chosen.length], 'the last records first');
+    await two.go({sort: []}, 'sort');
+    assert.deepEqual(marks(two), chosen);
+    await two.go({page: 2}, 'show-more');
+    assert.deepEqual([two.view.records.length, marks(two)], [50, chosen], 'more rows');
+    two.table.applyRowSelection('r1', false);
+    assert.equal(two.pagination.selectedCount, chosen.length - 1);
+    two.view.clearSelection();
+    assert.deepEqual([marks(two), two.pagination.selectedCount, await two.apply()], [[], 0, []]);
+  });
+}
+
+test('a record gone from the list takes its mark, and the one that comes into its place has none', async () => {
+  const one = await list();
+  one.page();
+  one.gone.add('r3');
+  one.view.refresh('after-write');
+  await settle();
+  assert.deepEqual([one.marked(), marks(one).includes('r26'), one.pagination.selectedCount], [24, false, 24]);
+  // Acted on from another page: all are there still, and stay marked.
+  await one.go({page: 2}, 'page-change');
+  one.table.applyRowSelection('r30', true);
+  assert.equal((await one.apply())[0][1].record_ids.length, 25);
+  assert.deepEqual([marks(one), one.pagination.selectedCount], [['r30'], 25]);
+  // An action that took some away: which ones of the first page nothing says.
+  one.takes = ['r1', 'r2'];
+  await one.apply();
+  await settle();
+  assert.deepEqual([marks(one), one.pagination.selectedCount], [['r30'], 1]);
+});
+
+test('a table alone, its rows given by the page: the box marks no row that comes after', async () => {
+  const {table} = await list();
+  table.setRows([{id: 'a'}, {id: 'b'}]);
+  table.state = {...table.state, settingsChecked: true};
+  table.updateRows((row) => ({...row, select: table.getDefaultRowCell(table.TABLE_SELECT_COLUMN, {...row, checked: true})}));
+  table.setRows([{id: 'b'}, {id: 'c'}]);
+  assert.deepEqual(table.getSelectedRecordIds(), ['b']);
 });
 
 test('the same list read again keeps the page marked', async () => {

@@ -127,7 +127,7 @@ test('a yes/no cell and «for all» of the bulk bar have ids of their own', () =
     const node = () => ({dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {}});
     const parts = ['count', 'actions', 'apply', 'for-all', 'for-all-separator', 'clear'].map((name) => ({...node(), localName: 'x', dataset: {sfBulk: name}}));
     const band = {...node(), childElementCount: 0, innerHTML: '', querySelector: node, querySelectorAll: () => parts};
-    View.prototype._renderBulkBand.call({instanceId, bulkBand: band, table: {getSelectedRecordIds: () => ['1']}, pagination: {actions: [{text: 'a', value: 'a'}]}, _shownTotal: String});
+    View.prototype._renderBulkBand.call({instanceId, _bulkIds: View.prototype._bulkIds, bulkBand: band, table: {getSelectedRecordIds: () => ['1']}, pagination: {actions: [{text: 'a', value: 'a'}]}, _shownTotal: String});
     at.draw(boxesOf(band.innerHTML), {first: true});
   }
   assert.equal(at.inputs.length, 7);

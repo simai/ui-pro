@@ -1183,20 +1183,66 @@ class SfDataView extends DataViewElement {
         if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
     }
 
-    // «Для всех (N)» is a choice of all that one query finds: its search, its
-    // filters, its saved view. Another page, another order or page size finds the
-    // same records and keeps it; anything else ends it, with the marks, and at
-    // once. It stayed, became all of the next list, and an action went to 450
-    // records where 150 were chosen (desk, 2026-12-30).
+    // What is chosen -- «Для всех (N)», a page, a row -- is chosen of what one
+    // query finds: its search, its filters, its saved view. Another page, order or
+    // page size and more rows find the same records and keep it, each mark with its
+    // record (_marks); anything else ends all of it, and at once. «Для всех»
+    // stayed, became all of the next list, and an action went to 450 records where
+    // 150 were chosen (desk, 2026-12-30).
     _choiceKey() {
         return canonical({search: String(this.query.search ?? ""), filters: this.query.filters ?? {}, view: this.query.saved_filter ?? null});
     }
 
     _dropChoice() {
         this._allOf = null;
-        if (!this.pagination?.actionForAll) return;
-        this.pagination.setState?.({actionForAll: false});
-        this.clearSelection();
+        if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
+        if (this._bulkIds().length) this.clearSelection();
+    }
+
+    // The marked records by their id, with the revision last seen of each: an
+    // action names it, also of a record on a page not shown any more.
+    _noteMarks(on, shown) {
+        const marks = this._marks ??= new Map();
+        const marked = new Set(on.map(String));
+        for (const id of shown) if (!marked.has(String(id))) marks.delete(String(id));
+        for (const id of on) marks.set(String(id), {revision: marks.get(String(id))?.revision, id});
+        this._seeMarks();
+    }
+
+    _seeMarks() {
+        if (!this._marks?.size) return;
+        for (const record of this.records) {
+            const mark = this._marks.get(String(record?.id));
+            if (mark) mark.revision = record.revision;
+        }
+    }
+
+    // The records an action over the selection is for: the marked ones of every
+    // page, else the table's own (a page that drives the table itself).
+    _bulkIds() {
+        return this._marks?.size ? [...this._marks.values()].map((mark) => mark.id) : this.table?.getSelectedRecordIds?.() ?? [];
+    }
+
+    // The same query read again: a record that stood on the page and stands there
+    // no more has gone or moved, and its mark goes with it. Where an action over
+    // several records made the list shorter so do the marks of the pages not
+    // shown: nothing says which of their records are there.
+    _dropGoneMarks(again) {
+        const fell = this._actedOf !== undefined && !(this.total >= this._actedOf);
+        this._actedOf = undefined;
+        if (!this._marks?.size) return;
+        const here = new Set(this.records.map((record) => String(record?.id)));
+        for (const id of [...this._marks.keys()]) {
+            if (!here.has(id) && (fell || !this.total || again && this._drawnIds?.has(id))) this._marks.delete(id);
+        }
+    }
+
+    // The table draws the rows given to it with the marks of their records. The
+    // box of the page marks nothing drawn after it: those rows nobody has seen.
+    _giveRows(table, give, all = false) {
+        if (table?._drawMarked) table._drawMarked({ids: new Set(this._marks?.keys() ?? []), all}, give);
+        else give();
+        this._drawnIds = new Set(this.records.map((record) => String(record?.id)));
     }
 
     setHostPort(host) {
@@ -1371,7 +1417,7 @@ class SfDataView extends DataViewElement {
             this.sfEmit("tree", {intent, payload: copy(payload)});
         }
         if (intent === "view.open") this._dropChoice();
-        const epoch = this.epoch;
+        const {epoch, total} = this;
         // «Показать ещё»: what is on screen answers the query still, so only a
         // refusal of access takes it.
         const more = query && this.continuing;
@@ -1417,6 +1463,7 @@ class SfDataView extends DataViewElement {
                 return this._raise(intent, {...payload, confirm: String(answer.data.confirm.digest)});
             }
             if (answer.answer === "applied") {
+                if (["bulk.apply_selected", "bulk.apply_under_filter"].includes(intent)) this._actedOf = total;
                 const given = this._ownColumns(intent, answer.data, columnScope, columnWrites);
                 // Chosen over the old rows while the view was on its way.
                 if (intent === "view.open") this._dropChoice();
@@ -1609,6 +1656,7 @@ class SfDataView extends DataViewElement {
         if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TypeError("Query patch must be an object");
         // The page the list goes back to if the next one does not come.
         if (reason === "show-more" && !(this.continuing && this.pending !== null)) this._pageBefore = this.query.page;
+        this._seeMarks();
         const choice = this._choiceKey();
         this.query = {...this.query, ...copy(patch)};
         if (choice !== this._choiceKey()) this._dropChoice();
@@ -1721,10 +1769,13 @@ class SfDataView extends DataViewElement {
             };
         }
         if (Number.isSafeInteger(data.total)) this._totalOf = this._countKey();
-        // The list on screen is this query's from here on. All of another one,
-        // chosen before it came, or a filter the host took off, is not all of it.
-        if (Array.isArray(data.records)) this._listOf = this._choiceKey();
-        if (this._allOf && this._allOf !== this._choiceKey()) this._dropChoice();
+        // The list on screen is this query's from here on. What was chosen of
+        // another one before it came, or under a filter the host took off, goes.
+        if (Array.isArray(data.records)) {
+            const listOf = this._choiceKey();
+            if (this._listOf !== undefined && this._listOf !== listOf) this._dropChoice();
+            this._listOf = listOf;
+        }
         // The search box says what the list is searched for, whoever set it: a
         // changeQuery({search}) from page code filtered the rows and left the
         // box empty (docs trial 5). Written silently -- it is not a new search.
@@ -1749,7 +1800,7 @@ class SfDataView extends DataViewElement {
     _renderBulkBand() {
         const pagination = this.pagination;
         const table = this.table;
-        const selected = table?.getSelectedRecordIds?.() ?? [];
+        const selected = this._bulkIds();
         const actions = pagination?.actions ?? [];
         if (!pagination || !selected.length || !actions.length) {
             if (this._bulkBand?.isConnected) this._bulkBand.remove();
@@ -1825,7 +1876,7 @@ class SfDataView extends DataViewElement {
         if (!action) return undefined;
         if (pagination.actionForAll) return this._applyToAll(action, this.total);
         return this._action(
-            {action_id: action, record_ids: this.table?.getSelectedRecordIds?.() ?? []},
+            {action_id: action, record_ids: this._bulkIds()},
             {selectedBulk: true},
         );
     }
@@ -1841,6 +1892,8 @@ class SfDataView extends DataViewElement {
 
     clearSelection() {
         this.table?.clearSelection?.();
+        // Those of the pages not shown as well.
+        this._marks = null;
         this.pagination?.setState?.({selectedCount: 0});
         return this._renderBulkBand();
     }
@@ -1856,7 +1909,7 @@ class SfDataView extends DataViewElement {
             if (!known || !patch || typeof patch !== "object") return false;
             this.tree.nodes.set(key, {...known, ...copy(patch), id: known.id});
             this.records = knownRecords(this.tree);
-            this.table?.setRows?.(visibleRows(this.tree));
+            this._giveRows(this.table, () => this.table?.setRows?.(visibleRows(this.tree)));
             this._renderBulkBand();
             return true;
         }
@@ -2076,7 +2129,7 @@ class SfDataView extends DataViewElement {
 
     _renderTreeRows() {
         this.records = knownRecords(this.tree);
-        this.table?.setRows?.(visibleRows(this.tree));
+        this._giveRows(this.table, () => this.table?.setRows?.(visibleRows(this.tree)));
     }
 
     // An answer that carries records and nothing else is a patch of those
@@ -2366,25 +2419,24 @@ class SfDataView extends DataViewElement {
             // Before the columns: the table reads no width of the browser's then.
             this._giveColumnLayer(table);
             table.setColumns?.(this._listColumns(this.columns));
-            // Other rows than the ones on screen: another page, order or query. The
-            // box of the page marks what it is drawn over, the rows to come as well:
-            // where all are chosen they are, and where a page was marked they were
-            // never seen.
+            // Where all are chosen the rows of another page or order come marked.
             const all = Boolean(this.pagination?.actionForAll);
             const chosen = this._allOf;
             const drawn = canonical(this.query);
             const turned = this._drawnQuery !== undefined && this._drawnQuery !== drawn;
             this._drawnQuery = drawn;
-            if (turned) table._markComing?.({all, more: Array.isArray(this.appended)});
+            this._dropGoneMarks(!turned);
             if (Array.isArray(this.appended)) {
                 // Appending leaves the rows already on screen untouched, so a
                 // row that was checked stays checked: the checkbox state lives
                 // on the row itself.
-                table.addRows?.(this.appended);
+                this._giveRows(table, () => table.addRows?.(this.appended), all && turned);
             } else {
-                table.setRows?.(this.cappedRecords, this._newResult ? "result" : "rows");
+                this._giveRows(table, () => table.setRows?.(this.cappedRecords, this._newResult ? "result" : "rows"), all && turned);
                 this._newResult = false;
             }
+            // The number says the marks of every page, also where this one has none.
+            if (this._marks) this.pagination?.setState?.({selectedCount: this._marks.size});
             // The page row takes «for all» off when the number of marks changes, and a
             // last page has fewer rows. A person's own mark is not drawn here.
             if (turned && all && this.records.length && !this.pagination.actionForAll) this.pagination.setActionForAll?.(true);
@@ -2966,7 +3018,7 @@ class SfDataView extends DataViewElement {
     _action(detail, {selectedBulk = false} = {}) {
         const ids = detail?.record_ids;
         if (!Array.isArray(ids) || !ids.length || typeof detail.action_id !== "string") return;
-        const chosen = ids.map((id) => this.records.find((record) => record.id === id));
+        const chosen = ids.map((id) => this.records.find((record) => record.id === id) ?? (selectedBulk ? this._marks?.get(String(id)) : undefined));
         // In a tree two of a record's actions are the view's own: move opens
         // the choice of the places the host offers, create makes a node under
         // it. Each is offered only when the record lists it.
@@ -3087,7 +3139,7 @@ class SfDataView extends DataViewElement {
             return event.detail?.expanded ? this.collapseNode(id) : this.expandNode(id);
         }
         if (event.type === "sf-view-table-load-more") return this.loadMoreNodes(event.detail?.parent, event.detail?.cursor);
-        if (event.type === "sf-view-table-apply") return this._action({action_id: event.detail?.action, record_ids: event.detail?.ids}, {selectedBulk: event.detail?.scope === "selection"});
+        if (event.type === "sf-view-table-apply") return this._action({action_id: event.detail?.action, record_ids: event.detail?.scope === "selection" ? this._bulkIds() : event.detail?.ids}, {selectedBulk: event.detail?.scope === "selection"});
         if (event.type === "sf-view-table-save") {
             return this.saveColumnSettings(event.detail?.columnSettings ?? event.detail, {
                 shared: event.detail?.target === "shared", base_revision: event.detail?.base_revision,
@@ -3095,10 +3147,13 @@ class SfDataView extends DataViewElement {
         }
         if (event.type === "sf-pagination-apply") {
             if (event.detail?.scope === "filter") return this._applyToAll(event.detail.action, event.detail.total);
-            return this._action({action_id: event.detail?.action, record_ids: this.table?.getSelectedRecordIds?.() ?? []}, {selectedBulk: true});
+            return this._action({action_id: event.detail?.action, record_ids: this._bulkIds()}, {selectedBulk: true});
         }
         if (event.type === "sf-view-table-select") {
-            this.pagination?.setState?.({selectedCount: event.detail?.ids?.length ?? 0});
+            // Rows out of sight behind a shut node are of this table still, and unmarked by it.
+            const shown = this.treeMode === "tree" ? this.records : this.table?.getTableData?.().rows ?? this.records;
+            this._noteMarks(event.detail?.ids ?? [], shown.map((record) => record?.id));
+            this.pagination?.setState?.({selectedCount: this._marks.size});
             this._renderBulkBand();
             return;
         }

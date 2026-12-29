@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.7",
+  "version": "1.49.8",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1777,6 +1777,13 @@
         "changes": [
           "All chosen of one search, filter or view ends when it changes, and no action goes to the records of the next list; another page, order or page size keeps it, its rows come marked. A page marked whole does not mark the rows that come after it."
         ]
+      },
+      {
+        "from": "1.49.7",
+        "to": "1.49.8",
+        "changes": [
+          "Rows marked, one by one or a page whole, keep their marks with their records over another page, order, page size and more rows, and an action over the selection goes to all of them; another search, filter, saved filter or view ends the whole choice at once."
+        ]
       }
     ]
   },
@@ -1786,7 +1793,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "4fe4f8c4c169a6e68303266854d992dc726c55cea48b2a63a13155b66de6cbb9"
+        "sha256": "a25c3a2a497c05758edeae5cf55c17e710637a0d8752ef923abc243406549f6c"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

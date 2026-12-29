@@ -1691,13 +1691,15 @@ class SfTable extends TableElement {
         return {outcome: "applied"};
     }
 
-    // The rows to come are others than the ones on screen (sf-view). Where all of the
-    // query are chosen they come marked. Where a page was marked whole they do not:
-    // its marks go with it, or stay on its rows when more are added under them.
-    _markComing({all = false, more = false} = {}) {
-        if (all) this.set({settingsChecked: true});
-        else if (this.state.settingsChecked && more) this.set({settingsChecked: false});
-        else if (this.state.settingsChecked) this.clearSelection();
+    // Rows given by sf-view, which keeps the marks over the pages: these come
+    // marked, or all of them where all of the query are chosen.
+    _drawMarked({ids, all = false}, give) {
+        this._comingMarks = all ? {has: () => true} : ids;
+        try {
+            give();
+        } finally {
+            this._comingMarks = null;
+        }
     }
 
     // Composition input port. Only declared ports are accepted; the table never
@@ -7648,7 +7650,7 @@ class SfTable extends TableElement {
             const key = this.getRowKey(row);
             return this.createRowComponentCell(column.rowComponent, {
                 ...(key ? {id: this.boxId("row", key)} : {}),
-                checked: this.state.settingsChecked ? true : Boolean(row?.selected || row?.checked),
+                checked: Boolean(row?.selected || row?.checked || this._comingMarks?.has(String(row?.id))),
                 value: row?.id ?? row?.value ?? "",
                 ariaLabel: this.getRowSelectLabel(row),
                 "@change": (event) => {
@@ -7811,15 +7813,16 @@ class SfTable extends TableElement {
         // places, and the browser counted every one as a layout shift (stand
         // 25 D12: CLS 0.17 per search); new rows are drawn, not shifted. The
         // swap is one render, so the old rows go and the new come in one frame.
+        // The box of the page marks the rows it stood over. The same list given
+        // again keeps their marks; a row that comes to it is not marked.
+        const own = !this._comingMarks && this.state.settingsChecked;
+        if (own) this._comingMarks = new Set(this.getSelectedRecordIds().map(String));
         if (reason === "result" && Array.isArray(nextRows) && rowsWouldMove(currentRows, nextRows)) {
             this._rowsGeneration = (this._rowsGeneration ?? 0) + 1;
         }
-        return this.setTableData(
-            {
-                rows: this.normalizeRows(nextRows),
-            },
-            reason,
-        );
+        const given = this.normalizeRows(nextRows);
+        if (own) this._comingMarks = null;
+        return this.setTableData({rows: given}, reason);
     }
 
     addRows(rows = [], reason = "rows") {
