@@ -81,3 +81,24 @@ test('«Hide rare fields» over a rare date half typed: it holds the save by its
   render();
   assert.deepEqual(held(), ['', null], 'drawn anew with the value it holds');
 });
+
+test('a phone half typed and hidden by its condition holds no save, and holds it again when it is back', async () => {
+  const {one} = open({wide: true});
+  const sent = [];
+  one._fieldRoot = () => null;
+  one._raiseSave = async (intent, {values}) => { sent.push([intent, values]); return null; };
+  one.reportFieldError(PHONE, 'not whole');
+  one.changeField(PHONE, '+7 9');
+  assert.equal((await one.saveAll())?.reason, 'input_invalid');
+  one.changeField(KIND, 'x');
+  await one.saveAll();
+  assert.deepEqual(sent, [['record.save', {kind: 'x'}]], 'hidden: neither sent nor in the way');
+  one.changeField(KIND, 'y');
+  one.changeField(KIND, '');
+  one.changeField(FROM, '2026-10-15');
+  assert.deepEqual([(await one.saveAll())?.errors, one.changed.get('phone'), sent.length], [{phone: 'not whole'}, '+7 9', 1], 'back with its text and its reason');
+  one.selectSection('s2');
+  assert.deepEqual([(await one.saveAll())?.errors, one._heldElsewhere(), sent.length], [{phone: 'not whole'}, 'Телефон: not whole', 1], 'only in another section');
+  one.changeField(KIND, 'x');
+  assert.equal(one._heldElsewhere(), null);
+});

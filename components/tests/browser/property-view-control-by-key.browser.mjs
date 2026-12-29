@@ -14,7 +14,8 @@
 //   in the first one the field shows the value it holds, for the text is not kept over the
 //   turn (a known limit), with no mistake under it, and Save is open again;
 // - mask: a phone half typed is kept over the same turn, for it is written as typed: Save is
-//   shut, and the field says why (1.42.21), until it is whole.
+//   shut, and the field says why (1.42.21), until it is whole; hidden by its condition it
+//   shuts nothing, and does again when it is back with its text (1.42.23).
 // Save is dim here while a mistake holds it (the View set's can be pressed and names the
 // field), so each time it is pressed all the same, as a finger does, and nothing may be
 // sent; in «mask» the same press sends the whole phone, or it proves nothing.
@@ -32,7 +33,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
   var record=function(){return {record_id:'r1',revision:'1',actions:['record.edit'],sections:[
     {key:'main',label:'Сроки',groups:[
       {key:'dates',label:'Даты',columns:1,fields:[date('planned','План','2026-10-01',{visible:{field:'kind',op:'empty'}}),date('from','Начало','2026-10-14'),
-        date('till','Конец','2026-10-20'),{key:'kind',label:'Вид',propertyType:'string',value:''},{key:'phone',label:'Телефон',propertyType:'string',mask:'+7 (000) 000-00-00',value:''}]},
+        date('till','Конец','2026-10-20'),{key:'kind',label:'Вид',propertyType:'string',value:''},{key:'phone',label:'Телефон',propertyType:'string',mask:'+7 (000) 000-00-00',value:'',when:{visible:{field:'kind',op:'empty'}}}]},
       {key:'steps',label:'Этапы',columns:1,fields:[{key:'plan',label:'Этапы',propertyType:'items',columns:[{key:'day',label:'День',propertyType:'date'},{key:'share',label:'Доля',propertyType:'percent'},{key:'note',label:'Что',propertyType:'string'}],
         value:[{day:'2026-10-01',share:'10',note:'первый'},{day:'2026-10-02',share:'20',note:'второй'},{day:'2026-10-03',share:'30',note:'третий'}]}]}]},
     {key:'more',label:'Прочее',groups:[{key:'other',label:'Прочее',columns:1,fields:[date('paid','Оплачен','2026-11-05')]}]}]}};
@@ -170,6 +171,14 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     want(await input('phone').inputValue() === typed, 'back in the section the phone is not as it was left', await input('phone').inputValue());
     want(await shut() && says(await reason()), 'Save is shut and the field does not say why', [await shut(), await reason()]);
     await holds('back in the section');
+    await type(input('kind'), 'срочно');
+    await settle();
+    want(await seen('[data-field="phone"]').count() === 0 && !await shut(), 'the phone hidden by its condition still holds Save', [await seen('[data-field="phone"]').count(), await shut()]);
+    await input('kind').press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
+    await settle();
+    want(await input('phone').inputValue() === typed && says(await reason()), 'the phone is back without its text or its reason', [await input('phone').inputValue(), await reason()]);
+    await holds('back by its condition');
     await press(input('phone'));
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('9120000000');

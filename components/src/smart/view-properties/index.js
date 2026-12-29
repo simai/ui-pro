@@ -1885,6 +1885,15 @@ class SfPropertyView extends PropertyViewElement {
         return Object.fromEntries([...this.changed].filter(([key]) => !hidden.has(key)));
     }
 
+    // The entries that are not values yet and hold a save: not those of a field its
+    // condition hides, which is not sent. What was typed there stays, and holds the save
+    // again when the field shows again.
+    get _heldEntries() {
+        if (!this.inputErrors.size) return this.inputErrors;
+        const hidden = this._hiddenByCondition();
+        return new Map([...this.inputErrors].filter(([key]) => !hidden.has(key)));
+    }
+
     // The host as the renderer set reads a field shown: its formatFieldValue
     // first, and for a date it did not format, the date in the page's language
     // (format-date), as sf-view-table's cells read it. A date stood in the card
@@ -1909,6 +1918,7 @@ class SfPropertyView extends PropertyViewElement {
 
     templateContext() {
         const props = this.getPropsContext();
+        const held = this._heldEntries;
 
         return this.createTemplateContext({
             ...props,
@@ -1949,11 +1959,11 @@ class SfPropertyView extends PropertyViewElement {
             editing: this.editing,
             changed: this.changed,
             entriesKey: this.entriesKey,
-            errors: this.inputErrors.size ? new Map([...this.errors, ...this.inputErrors]) : this.errors,
+            errors: held.size ? new Map([...this.errors, ...held]) : this.errors,
             // An entry that is not a value yet holds both saves (port 1.16.0):
             // Save is drawn disabled while there is one, with the count of what
             // is wrong beside it and each message under its field.
-            inputsInvalid: this.inputErrors.size > 0,
+            inputsInvalid: held.size > 0,
             controlErrors: this.controlErrors,
             canPickRecords: this.canPickRecords,
             canUploadFiles: this.canUploadFiles,
@@ -2961,18 +2971,20 @@ class SfPropertyView extends PropertyViewElement {
 
     // An entry that is not a value yet stops a save, and says so where it is.
     _inputsInvalid() {
-        if (!this.inputErrors.size) return null;
+        const held = this._heldEntries;
+        if (!held.size) return null;
         // The one error of a field that is not drawn stands beside Save.
-        const [only] = this.inputErrors.size === 1 ? this.inputErrors : [];
+        const [only] = held.size === 1 ? held : [];
         this.conflict = only ? this._saidElsewhere(only) : null;
         this.requestComponentUpdate("errors");
-        return {answer: "refused", reason: "input_invalid", errors: Object.fromEntries(this.inputErrors)};
+        return {answer: "refused", reason: "input_invalid", errors: Object.fromEntries(held)};
     }
 
     // Save is dim over a mistake, so no press says whose it is: the one mistake of a
     // field in a section not open is named beside it for as long as it holds the save.
     _heldElsewhere() {
-        const [only] = this.inputErrors.size === 1 ? this.inputErrors : [];
+        const held = this._heldEntries;
+        const [only] = held.size === 1 ? held : [];
         return only ? this._saidElsewhere(only) : null;
     }
 
@@ -3294,8 +3306,8 @@ class SfPropertyView extends PropertyViewElement {
     _laterFields() {
         if (!this._saving) return this.unsavedFields;
         // Waiting for a file, it carries all that is entered by then.
-        if (this._filesWait) return this.inputErrors.size;
-        return new Set([...this._entriesSince(this._sentEntries).keys(), ...this.inputErrors.keys(), ...this._filesComing]).size;
+        if (this._filesWait) return this._heldEntries.size;
+        return new Set([...this._entriesSince(this._sentEntries).keys(), ...this._heldEntries.keys(), ...this._filesComing]).size;
     }
 
     // The focus goes with the question: to its Save, back to the pressed
@@ -3436,7 +3448,7 @@ class SfPropertyView extends PropertyViewElement {
 
     async _saveGroup({confirm = null} = {}) {
         this._askFields();
-        if (this.editing && this.inputErrors.size) return this._inputsInvalid();
+        if (this.editing && this._heldEntries.size) return this._inputsInvalid();
         if (this.editing) this._sendImagesAgain();
         if (this.editing && this._filesComing.length) return this._checkReason() ? this._saveAfterFiles(() => this._saveAs("group", {confirm})) : null;
         if (!this.editing || this.changed.size === 0) return null;
@@ -3541,7 +3553,7 @@ class SfPropertyView extends PropertyViewElement {
     // (record.save), port 1.12.0.
     async _saveAll({confirm = null} = {}) {
         this._askFields();
-        if (this.inputErrors.size) return this._inputsInvalid();
+        if (this._heldEntries.size) return this._inputsInvalid();
         const creating = this._pressedAs ? this._pressedAs === "create" : this.mode === "create";
         this._sendImagesAgain();
         if (this._filesComing.length) return creating || this._checkReason() ? this._saveAfterFiles(() => this._saveAs(creating ? "create" : "save", {confirm})) : null;

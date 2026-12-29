@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.22",
+  "version": "1.42.23",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1914,6 +1914,13 @@
         "changes": [
           "On a phone the fields are asked before the list of the sections takes their place, when the window turns narrow or wide and when rare fields are hidden: a half-typed date went unsaid and the record was saved without it. The one mistake of a field out of sight is named beside Save for as long as it holds it."
         ]
+      },
+      {
+        "from": "1.42.22",
+        "to": "1.42.23",
+        "changes": [
+          "A half-typed entry of a field its condition hides no longer holds the save: such a field is not sent. Shown again, it has its text and its reason and holds the save as before."
+        ]
       }
     ]
   },
@@ -1923,7 +1930,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "19cc80914421e89330d71d02dee00556922901364610f859c41e1ff8f9bea762"
+        "sha256": "829fc9215939994a1b9371a9704e9d0633008c45b82cd12faf5f6f2cd7a72671"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
