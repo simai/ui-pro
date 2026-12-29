@@ -2803,7 +2803,8 @@ class SfTable extends TableElement {
         return cramped;
     }
 
-    readColumnsAreCramped() {
+    // widthOf: how wide a column that takes no floor is, as drawn where not said.
+    readColumnsAreCramped(widthOf = (cell) => cell.getBoundingClientRect().width) {
         // The box that would do the scrolling is the one to measure. The
         // responsive observer's width is what it last saw, and in an embedded
         // list it had seen nothing at all -- it reported 0 while the columns
@@ -2824,8 +2825,8 @@ class SfTable extends TableElement {
         const taken = [...this.querySelectorAll("thead th")]
             .filter((cell) => !floored.some((column) => column.key === cell.dataset.key))
             .reduce((total, cell) => total + (cell.dataset.key === "actions"
-                ? Math.min(cell.getBoundingClientRect().width, floor)
-                : cell.getBoundingClientRect().width), 0);
+                ? Math.min(widthOf(cell), floor)
+                : widthOf(cell)), 0);
         return width - taken < floored.length * floor;
     }
 
@@ -3043,17 +3044,14 @@ class SfTable extends TableElement {
         const box = table.parentElement?.clientWidth ?? 0;
         const given = new Map((this.getColumns?.() ?? []).map((column) => [String(column?.key), this.givenWidth(column)]));
         const heads = [...table.querySelectorAll('thead th[data-key]')];
-        // Where every column has a width, all of them share what is left of the box,
-        // the system ones too: they are counted without their share.
-        const sized = heads.find((cell) => !SYSTEM_COLUMN_KEYS.has(cell.dataset.key) && given.get(cell.dataset.key) > 0);
-        const share = sized ? Math.max(1, sized.getBoundingClientRect().width / given.get(sized.dataset.key)) : 1;
+        // A system column is drawn wider than its own width where the columns share
+        // the spare room of a wide box, and may be before the first measurement,
+        // when the table is laid out by its content. Measured it stands at its own
+        // (the measuring class leaves it the width of its col): the less of the two.
         const systemWidths = new Map();
         for (const cell of heads) {
-            if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, Math.ceil(cell.getBoundingClientRect().width / share - 0.05));
+            if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, cell.getBoundingClientRect().width);
         }
-        // The column nobody sized, the last one, stops at the floor where the room is short.
-        const last = this.spareRoomColumnKey();
-        const floor = last !== null && this.columnsAreCramped ? this.readColumnFloor() : 0;
         table.classList.add('sf-table-measuring');
         // Measured before the table's own stylesheet has come, the measuring
         // class does nothing, the fixed layout squeezes every column to a
@@ -3068,8 +3066,9 @@ class SfTable extends TableElement {
             whole = table.getBoundingClientRect().width;
             for (const cell of table.querySelectorAll('thead th[data-key]')) {
                 const key = cell.dataset.key;
-                if (SYSTEM_COLUMN_KEYS.has(key)) continue;
-                measured.set(key, contentStep(cell.getBoundingClientRect().width));
+                const width = cell.getBoundingClientRect().width;
+                if (SYSTEM_COLUMN_KEYS.has(key)) systemWidths.set(cell, Math.ceil(Math.min(systemWidths.get(cell) ?? width, width) - 0.05));
+                else measured.set(key, contentStep(width));
             }
         } finally {
             table.classList.remove('sf-table-measuring');
@@ -3083,12 +3082,15 @@ class SfTable extends TableElement {
         // the spare room keeps its content width where there is none, in a
         // box of any width -- a first paint printed at one width and drawn at
         // another squeezed it to a letter's width (standard 1.3.8 gate 24).
-        let content = 0;
-        for (const cell of table.querySelectorAll('thead th[data-key]')) {
-            const key = cell.dataset.key;
-            content += SYSTEM_COLUMN_KEYS.has(key) ? (systemWidths.get(cell) ?? 0)
-                : given.get(key) ?? Math.max(key === last ? floor : 0, Math.min(measured.get(key) ?? 0, cap));
-        }
+        const widthOf = (cell) => systemWidths.get(cell) ?? given.get(cell.dataset.key) ?? Math.min(measured.get(cell.dataset.key) ?? 0, cap);
+        // The column nobody sized, the last one, stops at the floor where the room is
+        // short, unless it declares a least width of its own. The room is counted by
+        // these widths too: a first drawing, by content, is wider than its columns.
+        const last = this.spareRoomColumnKey();
+        const floored = last !== null && this.columnTakesFloor(this.getColumns().find((column) => column.key === last))
+            && this.readColumnsAreCramped(widthOf);
+        const floor = floored ? this.readColumnFloor() : 0;
+        const content = heads.reduce((all, cell) => all + Math.max(cell.dataset.key === last ? floor : 0, widthOf(cell)), 0);
         const contentChanged = content !== (this._contentInlineSize ?? 0);
         this._contentInlineSize = content;
         // Room to spare: the content is narrower than the box. A fixed table

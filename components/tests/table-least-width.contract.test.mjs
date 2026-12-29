@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {fromSource, tableClass} from './fixtures/class-harness.mjs';
 
@@ -13,8 +14,10 @@ const SYSTEM = 48;
 
 // The table laid out by the rules of a fixed layout: as wide as its box, its least
 // width or its columns together, whichever is most; a column without a width takes
-// what is left, and where every column has one they all share it.
-function stand(t, {content, columns = {}, box = 600, cap = 320, floor = 0}) {
+// what is left, and where every column has one they all share it. Before the first
+// measurement it is laid out by its content (w-max min-w-full): a column no narrower
+// than its longest unbreakable line, whatever width it was given.
+function stand(t, {content, columns = {}, box = 600, cap = 320, floor = 0, system = SYSTEM}) {
   class Table {}
   const was = {};
   const put = {HTMLTableElement: Table, document: {documentElement: {hasAttribute: () => false}}, CSS: {escape: String},
@@ -29,18 +32,23 @@ function stand(t, {content, columns = {}, box = 600, cap = 320, floor = 0}) {
   one.getSystemColumns = () => [{key: 'settings', system: true, width: SYSTEM}];
   Object.assign(one, {columnWidthCap: () => cap, remeasureWhenDrawn() {}});
   one.refs.scroll.value = {clientWidth: box};
-  one.querySelectorAll = (selector) => (selector === 'thead th' ? shown().map(cell) : []);
+  one.querySelectorAll = (selector) => (selector.startsWith('thead th') ? shown().map(cell) : []);
   const [cols, vars] = [new Map(), new Map()];
   let measuring = false;
   const shown = () => ['settings', ...keys];
   const sum = (values) => Object.values(values).reduce((all, value) => all + value, 0);
   const layout = () => {
     // The table steps a content width up to the next four pixels, one to spare.
-    if (measuring) return {settings: SYSTEM, ...Object.fromEntries(keys.map((key) => [key, content[key] - 1]))};
+    if (measuring) return {settings: system, ...Object.fromEntries(keys.map((key) => [key, content[key] - 1]))};
     const given = Object.fromEntries(shown().map((key) => {
       const text = /(?:^|; )width: ([^;]+)/u.exec(cols.get(key) ?? '')?.[1] ?? '';
       return [key, (Number.parseFloat(text) || 0) * (/em$/u.test(text) ? 16 : /px$/u.test(text) ? 1 : 0)];
     }));
+    if (!vars.has(LEAST)) {
+      const auto = Object.fromEntries(shown().map((key) => [key, key === 'settings' ? system : Math.max(given[key], content[key])]));
+      const more = Math.max(1, box / sum(auto));
+      return Object.fromEntries(Object.entries(auto).map(([key, width]) => [key, width * more]));
+    }
     const left = Math.max(box, Number.parseFloat(vars.get(LEAST)) || 0, sum(given)) - sum(given);
     const open = shown().filter((key) => !given[key]);
     return Object.fromEntries(shown().map((key) => [key, open.length
@@ -139,4 +147,34 @@ test('the floor is no width of a column once the content is measured', () => {
   const last = {columnsAreCramped: true, columnTakesFloor: () => true, contentWidth: () => ''};
   assert.equal(columnStyle({...last, hasContentWidths: true}, {key: 'updated'}), '');
   assert.equal(columnStyle({...last, hasContentWidths: false}, {key: 'updated'}), 'width: var(--sf-table--column-min-inline-size)', 'not measured yet: as before');
+});
+
+test('the first drawing, by content, gives the widths of the next one: nothing moves', (t) => {
+  // A column narrower than its content is drawn wider before the first measurement.
+  // The share it was taken for made a system column of 48 px one of 20.
+  for (const [what, given, kept, least, code] of [
+    ['declared', {columns: {tags: {width: 120}}}, {}, 468, 100],
+    ['kept by the person', {}, {tags: '120px'}, 468, 100],
+    ['kept, the last column at the floor', {floor: 160}, {tags: '80px'}, 488, 160],
+    ['a heading wider than the declared width', {content: {...CONTENT, tags: 150}, columns: {tags: {width: 120}}}, {}, 468, 100],
+    ['a wide box', {columns: {tags: {width: 120}}, box: 1000}, {}, 468, 632],
+    ['room for the floors, but not by the first drawing', {columns: {tags: {width: 120}}, floor: 160, box: 500}, {}, 468, 132],
+  ]) {
+    const {draw} = stand(t, {content: CONTENT, box: 400, ...given});
+    const [first, next] = [draw(kept), draw(kept)];
+    assert.deepEqual([first.least, first.at.code], [least, code], what);
+    assert.deepEqual(first, next, `${what}: the next drawing`);
+  }
+});
+
+test('the floor is not pressed on a last column with a least width of its own', (t) => {
+  for (const own of [{min_width: '80px'}, {minWidth: 80}]) {
+    const {draw} = stand(t, {content: CONTENT, columns: {code: own}, box: 400, floor: 160});
+    assert.deepEqual([draw().at.code, draw().least], [100, SYSTEM + 600]);
+  }
+});
+
+test('measured, the system columns keep the width of their col', () => {
+  const css = readFileSync('src/smart/view-table/js/templates/default.css', 'utf8');
+  assert.match(css, /table\.sf-table-measuring col:not\(\[data-key="select"\], \[data-key="settings"\], \[data-key="actions"\]\) \{\s*inline-size: auto !important;/u);
 });

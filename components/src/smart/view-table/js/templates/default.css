@@ -360,7 +360,8 @@
     inline-size: max-content !important;
     min-inline-size: 0 !important;
   }
-  :is(sf-view-table, sf-table) table.sf-table-measuring col {
+  /* The system columns keep their own width: they are never sized by content. */
+  :is(sf-view-table, sf-table) table.sf-table-measuring col:not([data-key="select"], [data-key="settings"], [data-key="actions"]) {
     inline-size: auto !important;
     width: auto !important;
   }
