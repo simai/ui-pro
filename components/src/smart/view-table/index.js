@@ -1691,6 +1691,15 @@ class SfTable extends TableElement {
         return {outcome: "applied"};
     }
 
+    // The rows to come are others than the ones on screen (sf-view). Where all of the
+    // query are chosen they come marked. Where a page was marked whole they do not:
+    // its marks go with it, or stay on its rows when more are added under them.
+    _markComing({all = false, more = false} = {}) {
+        if (all) this.set({settingsChecked: true});
+        else if (this.state.settingsChecked && more) this.set({settingsChecked: false});
+        else if (this.state.settingsChecked) this.clearSelection();
+    }
+
     // Composition input port. Only declared ports are accepted; the table never
     // resolves a relation itself. It asks the host through a typed query intent.
     sfPortInput(port, value, meta = {}) {

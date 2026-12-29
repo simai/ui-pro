@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.6",
+  "version": "1.49.7",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1770,6 +1770,13 @@
         "changes": [
           "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
         ]
+      },
+      {
+        "from": "1.49.6",
+        "to": "1.49.7",
+        "changes": [
+          "All chosen of one search, filter or view ends when it changes, and no action goes to the records of the next list; another page, order or page size keeps it, its rows come marked. A page marked whole does not mark the rows that come after it."
+        ]
       }
     ]
   },
@@ -1779,7 +1786,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "0b7d89465292a365a53aac8b6fda31d358bfbcee3aa36f1af1e803fafb87f693"
+        "sha256": "4fe4f8c4c169a6e68303266854d992dc726c55cea48b2a63a13155b66de6cbb9"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

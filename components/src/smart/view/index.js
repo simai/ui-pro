@@ -1178,8 +1178,25 @@ class SfDataView extends DataViewElement {
     _letGo() {
         for (const close of [...this._listWindows ?? []]) close();
         this.table?._leaveList?.({left: () => this._rowsLeft === true});
+        this._allOf = null;
         this.clearSelection();
         if (this.pagination?.actionForAll) this.pagination.setState?.({actionForAll: false});
+    }
+
+    // «Для всех (N)» is a choice of all that one query finds: its search, its
+    // filters, its saved view. Another page, another order or page size finds the
+    // same records and keeps it; anything else ends it, with the marks, and at
+    // once. It stayed, became all of the next list, and an action went to 450
+    // records where 150 were chosen (desk, 2026-12-30).
+    _choiceKey() {
+        return canonical({search: String(this.query.search ?? ""), filters: this.query.filters ?? {}, view: this.query.saved_filter ?? null});
+    }
+
+    _dropChoice() {
+        this._allOf = null;
+        if (!this.pagination?.actionForAll) return;
+        this.pagination.setState?.({actionForAll: false});
+        this.clearSelection();
     }
 
     setHostPort(host) {
@@ -1353,6 +1370,7 @@ class SfDataView extends DataViewElement {
             // sf-data-view-tree; the old sf-table-tree-intent follows once (aliases.json).
             this.sfEmit("tree", {intent, payload: copy(payload)});
         }
+        if (intent === "view.open") this._dropChoice();
         const epoch = this.epoch;
         // «Показать ещё»: what is on screen answers the query still, so only a
         // refusal of access takes it.
@@ -1400,6 +1418,8 @@ class SfDataView extends DataViewElement {
             }
             if (answer.answer === "applied") {
                 const given = this._ownColumns(intent, answer.data, columnScope, columnWrites);
+                // Chosen over the old rows while the view was on its way.
+                if (intent === "view.open") this._dropChoice();
                 // Where a node may go is an answer to a question, not a view of
                 // the list: it is read by the move dialog and changes no rows.
                 if (ANSWER_ONLY.has(intent)) {
@@ -1589,7 +1609,9 @@ class SfDataView extends DataViewElement {
         if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TypeError("Query patch must be an object");
         // The page the list goes back to if the next one does not come.
         if (reason === "show-more" && !(this.continuing && this.pending !== null)) this._pageBefore = this.query.page;
+        const choice = this._choiceKey();
         this.query = {...this.query, ...copy(patch)};
+        if (choice !== this._choiceKey()) this._dropChoice();
         if (!["page-change", "page-size-change", "show-more"].includes(reason)) this.query.page = 1;
         return this.refresh(reason);
     }
@@ -1699,6 +1721,10 @@ class SfDataView extends DataViewElement {
             };
         }
         if (Number.isSafeInteger(data.total)) this._totalOf = this._countKey();
+        // The list on screen is this query's from here on. All of another one,
+        // chosen before it came, or a filter the host took off, is not all of it.
+        if (Array.isArray(data.records)) this._listOf = this._choiceKey();
+        if (this._allOf && this._allOf !== this._choiceKey()) this._dropChoice();
         // The search box says what the list is searched for, whoever set it: a
         // changeQuery({search}) from page code filtered the rows and left the
         // box empty (docs trial 5). Written silently -- it is not a new search.
@@ -1797,11 +1823,20 @@ class SfDataView extends DataViewElement {
         const pagination = this.pagination;
         const action = pagination?.action;
         if (!action) return undefined;
-        if (pagination.actionForAll) return this.applyUnderFilter(action, this.total);
+        if (pagination.actionForAll) return this._applyToAll(action, this.total);
         return this._action(
             {action_id: action, record_ids: this.table?.getSelectedRecordIds?.() ?? []},
             {selectedBulk: true},
         );
+    }
+
+    // All were chosen in one list and another one is asked for: nothing is sent.
+    _applyToAll(action, total) {
+        if (!this._allOf || this._allOf === this._choiceKey()) return this.applyUnderFilter(action, total);
+        this._dropChoice();
+        const answer = {answer: "unavailable", reason: "list-loading"};
+        this._showAnswer("bulk.apply_under_filter", answer);
+        return Promise.resolve(answer);
     }
 
     clearSelection() {
@@ -2331,6 +2366,16 @@ class SfDataView extends DataViewElement {
             // Before the columns: the table reads no width of the browser's then.
             this._giveColumnLayer(table);
             table.setColumns?.(this._listColumns(this.columns));
+            // Other rows than the ones on screen: another page, order or query. The
+            // box of the page marks what it is drawn over, the rows to come as well:
+            // where all are chosen they are, and where a page was marked they were
+            // never seen.
+            const all = Boolean(this.pagination?.actionForAll);
+            const chosen = this._allOf;
+            const drawn = canonical(this.query);
+            const turned = this._drawnQuery !== undefined && this._drawnQuery !== drawn;
+            this._drawnQuery = drawn;
+            if (turned) table._markComing?.({all, more: Array.isArray(this.appended)});
             if (Array.isArray(this.appended)) {
                 // Appending leaves the rows already on screen untouched, so a
                 // row that was checked stays checked: the checkbox state lives
@@ -2340,6 +2385,10 @@ class SfDataView extends DataViewElement {
                 table.setRows?.(this.cappedRecords, this._newResult ? "result" : "rows");
                 this._newResult = false;
             }
+            // The page row takes «for all» off when the number of marks changes, and a
+            // last page has fewer rows. A person's own mark is not drawn here.
+            if (turned && all && this.records.length && !this.pagination.actionForAll) this.pagination.setActionForAll?.(true);
+            if (turned && all && this.pagination?.actionForAll) this._allOf = chosen;
             const first = this.query.sort[0];
             table.setSort?.(first?.key ?? null, first?.direction ?? null);
             table.setTemplates?.(Object.fromEntries(this.savedViews.map((view) => [view.key, view])));
@@ -3025,6 +3074,9 @@ class SfDataView extends DataViewElement {
         if (event.type === "sf-pagination-action-change" || event.type === "sf-pagination-action-for-all-change") {
             // The chooser and For-all live in the band now; the pagination still
             // holds their state, so the band is redrawn when it changes.
+            if (event.type === "sf-pagination-action-for-all-change") {
+                this._allOf = event.detail?.["action-for-all"] ? this._listOf ?? this._choiceKey() : null;
+            }
             this._renderBulkBand();
             return undefined;
         }
@@ -3042,7 +3094,7 @@ class SfDataView extends DataViewElement {
             });
         }
         if (event.type === "sf-pagination-apply") {
-            if (event.detail?.scope === "filter") return this.applyUnderFilter(event.detail.action, event.detail.total);
+            if (event.detail?.scope === "filter") return this._applyToAll(event.detail.action, event.detail.total);
             return this._action({action_id: event.detail?.action, record_ids: this.table?.getSelectedRecordIds?.() ?? []}, {selectedBulk: true});
         }
         if (event.type === "sf-view-table-select") {

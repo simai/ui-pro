@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.29",
+  "version": "1.45.30",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2945,6 +2945,13 @@
         "changes": [
           "A list opens at the widths it keeps: the system columns are counted at their declared width and the room for the floor by the columns' own widths from the first drawing on, where a column narrower than its content made the first one narrower or wider than the next. The floor of 160 px is not given to a last column with a least width of its own."
         ]
+      },
+      {
+        "from": "1.45.29",
+        "to": "1.45.30",
+        "changes": [
+          "All chosen of one search, filter or view ends when it changes, and no action goes to the records of the next list; another page, order or page size keeps it, its rows come marked. A page marked whole does not mark the rows that come after it."
+        ]
       }
     ]
   },
@@ -2954,7 +2961,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "1b73931972edc67da9c99aada2757c8918084d7334cf9839fd0a42a7925b9d10"
+        "sha256": "ee3c6f4563a48b5c4a3f7f7906236911da86d808705b7429ae0254f7dd25f21d"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
