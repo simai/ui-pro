@@ -7,6 +7,7 @@ import {compare, decimalString, editableDecimal, formatDecimal, fractionDigits, 
 import {currencyOf, formatMoney, moneyParts, percentText} from './money.js';
 import {NUMERIC, columnCurrency, columnsOf, computeRow, rowTotals, rowsOf} from './rows.js';
 import {REQUISITE_PARTS, requisiteErrors} from './requisites.js';
+import {fieldError} from './field-error.js';
 
 // The property types the set draws itself, beside the SIMAI Framework field
 // renderers it draws every other type with (Larena addendum of 2026-11-03 to
@@ -449,19 +450,43 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
         else next[index][column.key] = cell;
         writeRows(next.slice(0, Math.max(rows.length, index + 1)));
     };
-    // Rows move: what was typed in a cell and is not a value yet goes with the
-    // cell's place, so the drafts of this field are dropped. Each row has a number
-    // of its own, and a place given another row draws other controls: a date half
-    // typed in one row stood in the next. The rows that stay in place keep theirs.
+    // Each row has a number of its own, and a place given another row draws other
+    // controls: a date half typed in one row stood in the next. The rows that stay in
+    // place keep theirs.
     const numbers = draftsOf(node).get(`${key}#rows`) ?? [];
     draftsOf(node).set(`${key}#rows`, numbers);
     while (numbers.length < drawn.length) numbers.push(rowNumber += 1);
     numbers.length = drawn.length;
-    const swap = (index, other) => { [numbers[index], numbers[other]] = [numbers[other], numbers[index]]; };
+    // What a row's cells were said to be goes with the row, and with a row taken out
+    // it goes: a wrong cell holds the save wherever its row stands. A cell drawn anew
+    // was left by the person, so its mistake is seen.
+    const follow = (to) => {
+        const moved = (path) => {
+            const [whole, at] = path.startsWith(`${key}[`) ? /^\[(\d+)\]/u.exec(path.slice(key.length)) ?? [] : [];
+            if (!whole) return path;
+            const place = to(Number(at));
+            return place === null ? null : `${key}[${place}]${path.slice(key.length + whole.length)}`;
+        };
+        const [drafts, left] = [draftsOf(node), leftOf(node)];
+        for (const held of [drafts, errors]) {
+            const all = [...held];
+            held.clear();
+            for (const [path, one] of all) if (moved(path) !== null) held.set(moved(path), one);
+        }
+        const all = [...left];
+        left.clear();
+        for (const path of all) if (moved(path) !== null) left.add(moved(path));
+        for (const [path, message] of errors) if (message) left.add(path);
+    };
+    const swap = (index, other) => {
+        [numbers[index], numbers[other]] = [numbers[other], numbers[index]];
+        follow((at) => (at === index ? other : at === other ? index : at));
+    };
+    const takeOut = (index) => {
+        numbers.splice(index, 1);
+        follow((at) => (at === index ? null : at > index ? at - 1 : at));
+    };
     const reshape = (next) => {
-        for (const path of [...draftsOf(node).keys()]) if (path.startsWith(`${key}[`)) draftsOf(node).delete(path);
-        for (const path of [...leftOf(node)]) if (path.startsWith(`${key}[`)) leftOf(node).delete(path);
-        errors.clear();
         reportCells();
         writeRows(next);
     };
@@ -488,7 +513,9 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
             case 'number': return renderDecimalEdit(cellField, value, cellHost, cellCtx);
             default: {
                 const control = renderEditField(cellField, value, cellHost, {size: ctx.size});
-                return control ?? html`<span class="sf-view-items-text">${cellText(column, value, columns, locale, ctx.viewHost) ?? '—'}</span>`;
+                if (!control) return html`<span class="sf-view-items-text">${cellText(column, value, columns, locale, ctx.viewHost) ?? '—'}</span>`;
+                // Its own mark is on the control the row was drawn with before.
+                return html`${control}${fieldError(leftOf(node).has(path) ? errors.get(path) : null)}`;
             }
         }
     };
@@ -516,7 +543,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
             <sf-button-icon size="1/2" appearance="link" scheme="secondary" icon="delete"
                     data-action="row-remove" ?disabled=${drawn.length <= minRows || index >= rows.length}
                     title=${word(node, 'removeRow')} aria-label=${word(node, 'removeRow')}
-                    @click=${() => { numbers.splice(index, 1); reshape(rows.filter((_row, at) => at !== index)); }}></sf-button-icon>
+                    @click=${() => { takeOut(index); reshape(rows.filter((_row, at) => at !== index)); }}></sf-button-icon>
         </span>
     `;
 
