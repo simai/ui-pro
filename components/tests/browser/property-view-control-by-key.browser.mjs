@@ -8,7 +8,8 @@
 // - condition: the date above it goes by its condition: the text stays under its own name,
 //   in the same control, and the next date shows its own value;
 // - rows: the row of the text is taken out, or moved down: no other row shows it; a row
-//   added at the end leaves it where it is;
+//   added at the end leaves it where it is; a share of 200 % goes with its row, marked, and
+//   shuts Save until that row is taken out (1.42.20);
 // - section: another section shows its own date, and Save is shut while the text waits; back
 //   in the first one the field shows the value it holds, for the text is not kept over the
 //   turn (a known limit), with no mistake under it, and Save is open again.
@@ -25,8 +26,8 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
     {key:'main',label:'Сроки',groups:[
       {key:'dates',label:'Даты',columns:1,fields:[date('planned','План','2026-10-01',{visible:{field:'kind',op:'empty'}}),date('from','Начало','2026-10-14'),
         date('till','Конец','2026-10-20'),{key:'kind',label:'Вид',propertyType:'string',value:''}]},
-      {key:'steps',label:'Этапы',columns:1,fields:[{key:'plan',label:'Этапы',propertyType:'items',columns:[{key:'day',label:'День',propertyType:'date'},{key:'note',label:'Что',propertyType:'string'}],
-        value:[{day:'2026-10-01',note:'первый'},{day:'2026-10-02',note:'второй'},{day:'2026-10-03',note:'третий'}]}]}]},
+      {key:'steps',label:'Этапы',columns:1,fields:[{key:'plan',label:'Этапы',propertyType:'items',columns:[{key:'day',label:'День',propertyType:'date'},{key:'share',label:'Доля',propertyType:'percent'},{key:'note',label:'Что',propertyType:'string'}],
+        value:[{day:'2026-10-01',share:'10',note:'первый'},{day:'2026-10-02',share:'20',note:'второй'},{day:'2026-10-03',share:'30',note:'третий'}]}]}]},
     {key:'more',label:'Прочее',groups:[{key:'other',label:'Прочее',columns:1,fields:[date('paid','Оплачен','2026-11-05')]}]}]}};
   customElements.whenDefined('sf-view-properties').then(function(){document.getElementById('c').setHostPort({version:'1.23.0',capabilities:[],
     raise:function(intent,p){if(intent!=='record.load')window.sent.push(intent);return Promise.resolve({answer:'applied',record:record(),revision:'1'})}})});
@@ -71,6 +72,9 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     want(await field.inputValue() === HALF, 'the text is kept by its field (else the scene says nothing)', await field.inputValue());
   };
 
+  const save = seen('[data-action="save"]').first();
+  const shut = () => save.evaluate((node) => node.hasAttribute('disabled') || Boolean(node.querySelector('button')?.disabled));
+
   if (act === 'condition') {
     const [planned, till] = [await input('planned').inputValue(), await input('till').inputValue()];
     await half(input('from'), input('kind'));
@@ -104,11 +108,20 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     await half(cell(0, 'day'), cell(0, 'note'));
     await act_(0, 'row-down');
     want((await days()).join() === [third, second, ''].join() && (await notes()).join() === 'третий,второй,', 'the text of the row moved is in another one', [await days(), await notes()]);
+    // The rows now: третий, второй and the empty one.
+    await type(cell(0, 'share'), '200');
+    await cell(0, 'note').focus();
+    const wrong = () => seen('[data-items="plan"] [data-row] [data-column="share"] sf-input').evaluateAll((all) => all.map((node) => node.hasAttribute('invalid')).join());
+    for (const [row, name, marks] of [[0, null, 'true,false,false'], [0, 'row-down', 'false,true,false'], [0, 'row-remove', 'true,false']]) {
+      if (name) await act_(row, name); else await settle();
+      want(await wrong() === marks, `${name ?? 'typed'}: the wrong share is not marked in its row`, await wrong());
+      want(await shut(), `${name ?? 'typed'}: Save is open over a wrong share`);
+    }
+    await act_(0, 'row-remove');
+    want(!await shut(), 'the wrong row is taken out and Save stays shut');
     return;
   }
 
-  const save = seen('[data-action="save"]').first();
-  const shut = () => save.evaluate((node) => node.hasAttribute('disabled') || Boolean(node.querySelector('button')?.disabled));
   const from = await input('from').inputValue();
   // Something to save, or Save is shut without the text.
   await type(input('kind'), 'срочно');
