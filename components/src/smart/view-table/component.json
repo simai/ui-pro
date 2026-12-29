@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.26",
+  "version": "1.45.27",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -2571,6 +2571,13 @@
           "to": "1.45.26",
           "changes": [
             "version 1.45.26 (2026-12-29): a patch. A condition with several options opened again shows the chosen ones and keeps them as another is ticked: the list of options was not given what is chosen, so none was shown and the next tick took the place of all. The yes/no box in a cell has an id of the table, the row and the column"
+          ]
+        },
+        {
+          "from": "1.45.26",
+          "to": "1.45.27",
+          "changes": [
+            "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
           ]
         }
       ]

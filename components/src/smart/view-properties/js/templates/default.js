@@ -177,7 +177,7 @@ function renderFieldSettings(context, field, key) {
                                 <span class="sf-property-view-settings-label color-on-surface-variant">${context.variantText}</span>
                                 <sf-dropdown
                                         size="1/2"
-                                        appearance="outlined"
+                                        appearance="bordered"
                                         mode="select"
                                         search="false"
                                         data-action="variant"
@@ -185,7 +185,7 @@ function renderFieldSettings(context, field, key) {
                                         value=${String(field.variant ?? '')}
                                         .options=${variants.map((variant) => ({
                                             type: 'text',
-                                            text: variant.label ?? variant.text ?? String(variant.value ?? variant),
+                                            label: variant.label ?? variant.text ?? String(variant.value ?? variant),
                                             value: String(variant.value ?? variant),
                                             selected: String(field.variant ?? '') === String(variant.value ?? variant),
                                         }))}
@@ -493,7 +493,7 @@ function renderAddField(context, groupKey) {
     const options = context.fieldChoices(groupKey).map((option) => ({
         type: 'checkbox',
         size: '1/2',
-        text: option.label,
+        label: option.label,
         value: option.key,
         group: option.group,
         selected: option.selected,
@@ -1346,8 +1346,8 @@ function renderSectionBar(context, section, count) {
                     String(section.label ?? section.key), 'sf-property-view-section-title min-w-0')}
             <sf-button-icon
                     size="1/2"
-                    appearance="link"
-                    scheme="secondary"
+                    appearance="ghost"
+                    scheme="on-surface-variant"
                     icon="delete"
                     data-action="remove-section"
                     ?disabled=${count < 2}
@@ -1368,7 +1368,7 @@ function renderSectionIcon(context, section) {
     const options = context.sectionIconChoices.map((icon) => ({
         kind: 'icon',
         icon,
-        text: icon,
+        label: icon,
         value: icon,
         ariaLabel: icon,
         selected: icon === current,

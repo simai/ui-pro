@@ -39,7 +39,7 @@ function stand(bar, t) {
   const drawnBar = () => fromSource(TEMPLATE, bar)({component: one, clearText: 'Очистить', filterText: 'Фильтр', controlSize: null});
   const press = {
     clear: (event) => after(drawnBar(), 'Очистить')(event),
-    cross: (event) => handlers(drawnBar(), 'close', '')[0](event),
+    cross: (event) => handlers(drawnBar(), 'sf-tag-close', '')[0](event),
   };
   return {one, page, body, press, control, button};
 }

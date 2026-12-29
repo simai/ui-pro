@@ -1678,7 +1678,7 @@ class SfPropertyView extends PropertyViewElement {
             else if (kind === "group") this.moveGroup(detail.item, container, detail.index);
             else if (kind === "unplaced") this.moveFieldToUnplaced(detail.item, detail.index);
         };
-        this.addEventListener("sf-sortable-intent", this._onSortableIntent);
+        this.addEventListener("sf-sortable-move", this._onSortableIntent);
         // A panel is portalled out of this element, so an intent raised inside one
         // never bubbles to it. The document listener catches those, and checks the
         // list belongs to this record before acting -- two stacked panels are two
@@ -1690,7 +1690,7 @@ class SfPropertyView extends PropertyViewElement {
             if (!panel || panel.getAttribute("data-record-id") !== String(this.recordId)) return;
             this._onSortableIntent(event);
         };
-        document.addEventListener("sf-sortable-intent", this._onDocumentSortableIntent);
+        document.addEventListener("sf-sortable-move", this._onDocumentSortableIntent);
         // The not-placed bin is an accordion, closed by default, and a drop
         // target nobody can see is a drop target nobody uses. So a drag opens
         // it -- by pressing its trigger, the way a person would, because the
@@ -1780,12 +1780,12 @@ class SfPropertyView extends PropertyViewElement {
         // while it is open takes that listener with it.
         this.configuring = false;
         this._bindSectionDropTarget();
-        if (this._onSortableIntent) this.removeEventListener("sf-sortable-intent", this._onSortableIntent);
+        if (this._onSortableIntent) this.removeEventListener("sf-sortable-move", this._onSortableIntent);
         this._onSortableIntent = null;
         // A document listener outliving its component would go on applying drops
         // and writing a layer for a record nobody has open.
         if (this._onDocumentSortableIntent) {
-            document.removeEventListener("sf-sortable-intent", this._onDocumentSortableIntent);
+            document.removeEventListener("sf-sortable-move", this._onDocumentSortableIntent);
         }
         if (this._onSortableState) {
             document.removeEventListener("sf-sortable-state", this._onSortableState);

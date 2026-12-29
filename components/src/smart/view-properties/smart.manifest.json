@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.30",
+  "version": "1.42.31",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1970,6 +1970,13 @@
         "changes": [
           "An answer to a save, a conflict read again and another view opened leave alone the field a person is typing in: its focus, its caret and a text half typed or refused stay, and the value of the answer is what an entry is compared with from then on."
         ]
+      },
+      {
+        "from": "1.42.30",
+        "to": "1.42.31",
+        "changes": [
+          "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
+        ]
       }
     ]
   },
@@ -1979,11 +1986,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "c586bd2abdc9dd6de3ed38cfa96f3bde7db1e03084779e4022806537905e3e97"
+        "sha256": "dde610776a78a293dc7de086b9987534007800bd33f4f6df7b60bfead0ba2135"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "efbdfa53988c243e68219b0bf677f2667aab352c180043b07fe6261e7ab1c9e3"
+        "sha256": "38b5fe1eea2d904ca50101053e114984e7ac9e5f0aba673eb0117cb0f387fd0a"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -2031,7 +2038,7 @@
       },
       {
         "path": "src/smart/view-properties/js/set-fields.js",
-        "sha256": "3b7764b898d7790a9fbfe2e21623c2cf771271f90504078e8d96ca2812c43254"
+        "sha256": "38fda16d26b8f4378c9ed8b43434d8caadfbfe6a383c65650eb093fe6f4e71a6"
       },
       {
         "path": "src/smart/view-properties/rule.js",

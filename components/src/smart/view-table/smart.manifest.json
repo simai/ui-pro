@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.26",
+  "version": "1.45.27",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2924,6 +2924,13 @@
         "changes": [
           "version 1.45.26 (2026-12-29): a patch. A condition with several options opened again shows the chosen ones and keeps them as another is ticked: the list of options was not given what is chosen, so none was shown and the next tick took the place of all. The yes/no box in a cell has an id of the table, the row and the column"
         ]
+      },
+      {
+        "from": "1.45.26",
+        "to": "1.45.27",
+        "changes": [
+          "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
+        ]
       }
     ]
   },
@@ -2933,11 +2940,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "4a4ba36517fbec3f8e4893328729b579544e998bd1efca531a6666519e81c97a"
+        "sha256": "996deec76ce49b892abf900629027e38dcd956de13d5377d2a4a20773d02c946"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "8eceb8935cce4bc4bba1e7cd0e5c578591e2b3ad19219425a46f41c4fb9c29ed"
+        "sha256": "474d2d9f9a9a9134014e972bc5499c79562575471ccf2515b8cb28eaff57f5b0"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",

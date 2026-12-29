@@ -302,7 +302,7 @@ function renderMoneyEdit(field, value, host, ctx) {
             <sf-dropdown
                     class="sf-view-fields-currency"
                     size=${ctx.size}
-                    appearance="outlined"
+                    appearance="bordered"
                     mode="select"
                     search="false"
                     value=${currency ?? ''}
@@ -310,7 +310,7 @@ function renderMoneyEdit(field, value, host, ctx) {
                     aria-label=${word(node, 'currency')}
                     .options=${offered.map((code) => ({
                         type: 'text', size: '1', value: code,
-                        text: `${code} ${currencyOf(code, locale).sign === code ? '' : currencyOf(code, locale).sign}`.trim(),
+                        label: `${code} ${currencyOf(code, locale).sign === code ? '' : currencyOf(code, locale).sign}`.trim(),
                         selected: code === currency,
                     }))}
                     @change=${(event) => {
@@ -540,7 +540,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                         swap(index, index + 1);
                         reshape(next);
                     }}></sf-button-icon>
-            <sf-button-icon size="1/2" appearance="link" scheme="secondary" icon="delete"
+            <sf-button-icon size="1/2" appearance="ghost" scheme="on-surface-variant" icon="delete"
                     data-action="row-remove" ?disabled=${drawn.length <= minRows || index >= rows.length}
                     title=${word(node, 'removeRow')} aria-label=${word(node, 'removeRow')}
                     @click=${() => { takeOut(index); reshape(rows.filter((_row, at) => at !== index)); }}></sf-button-icon>

@@ -2698,7 +2698,7 @@ class SfTable extends TableElement {
     // row lands, the steps announced. A pinned row moves among pinned rows and
     // a loose one among loose ones, so each group is a list of its own and a
     // drag cannot silently unpin anything. What a list asks for arrives as
-    // sf-sortable-intent; the order is computed from keys and the window is
+    // sf-sortable-move; the order is computed from keys and the window is
     // drawn again from it -- the rows are lit's, not moved by hand.
     static reorderedKeys(list, item, index) {
         const keys = [...list.querySelectorAll('[data-sf-sortable-item]')]
@@ -4365,7 +4365,7 @@ class SfTable extends TableElement {
                 data-group=${group}
                 label=${label}
                 class="flex flex-col gap-1/3"
-                @sf-sortable-intent=${onIntent}>${rows}</sf-sortable>` : nothing);
+                @sf-sortable-move=${onIntent}>${rows}</sf-sortable>` : nothing);
         return html`${list('pinned', pinnedRows)}${list('loose', looseRows)}`;
     }
 

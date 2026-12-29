@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.5",
+  "version": "1.49.6",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1763,6 +1763,13 @@
         "changes": [
           "version 1.49.5 (2026-12-29): a patch. The box \"for all\" of the bulk bar has an id of this view, not of its place on the page, so a press on another box does not reach it"
         ]
+      },
+      {
+        "from": "1.49.5",
+        "to": "1.49.6",
+        "changes": [
+          "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
+        ]
       }
     ]
   },
@@ -1772,7 +1779,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "c69e4336aa5053c61925a862949c1e2da25a38e98fee05b9d9c2154b9f1c5167"
+        "sha256": "0b7d89465292a365a53aac8b6fda31d358bfbcee3aa36f1af1e803fafb87f693"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

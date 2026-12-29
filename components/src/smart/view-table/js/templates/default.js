@@ -108,9 +108,9 @@ function renderListToolbar(context) {
                         const filterValue = filterValues?.[k] || {};
                         const count = Array.isArray(filterValue.values) ? filterValue.values.length : tag.count || '';
                         return html`
-                            <sf-tag type="default" size=${context.controlSize ?? nothing} text='${tag.label}' interactive closable :key=${k}
+                            <sf-tag kind="default" size=${context.controlSize ?? nothing} text='${tag.label}' interactive closable :key=${k}
                                     root-class="active" count='${count}'
-                                    @close="${(e) => context.component._clearByPress(e, k)}"
+                                    @sf-tag-close="${(e) => context.component._clearByPress(e, k)}"
                                     @click=${(e) => context.component.openContextMenu(e, {type: 'bottom', menu: 'tag-settings', fieldKey: k, anchorSelector: '.sf-tag'})}
                             ></sf-tag>`;
                     })}
@@ -183,14 +183,14 @@ function renderToolbar(context) {
                     return html`
                         <div class="sf-table-tags">
                             <sf-tag
-                                    type="default"
+                                    kind="default"
                                     size=${context.controlSize ?? nothing}
                                     text='${tag.label}'
                                     interactive
                                     closable
                                     :key=${k}
                                     root-class="${hasFilteredValues ? 'active' : ''}"
-                                    @close="${(e) => context.component._clearByPress(e, k)}"
+                                    @sf-tag-close="${(e) => context.component._clearByPress(e, k)}"
                                     @click=${(e) => {
                                         context.component.openContextMenu(e, {
                                             type: 'bottom',

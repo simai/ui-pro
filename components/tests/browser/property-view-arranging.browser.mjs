@@ -335,7 +335,7 @@ try {
     const before = [...(nav?.querySelectorAll('[data-section-tab]') ?? [])]
       .map((tab) => tab.getAttribute('data-section-tab'));
     const list = nav?.querySelector('sf-sortable[id="section:all"]');
-    list?.dispatchEvent(new CustomEvent('sf-sortable-intent', {
+    list?.dispatchEvent(new CustomEvent('sf-sortable-move', {
       bubbles: true,
       composed: true,
       detail: {item: before[0], from: 'section:all', to: 'section:all', index: before.length - 1},
