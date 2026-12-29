@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {instancePath, partId} from '../src/core/js/instance-path.js';
-import {drawn, fromSource, tableClass} from './fixtures/class-harness.mjs';
+import {drawn, fromSource, handlers, tableClass} from './fixtures/class-harness.mjs';
 
 // A label presses the first box on the page that carries its box's id. A box without an id
 // takes one from its place when it is drawn; the filter sheet of a phone list is drawn before
@@ -106,4 +106,56 @@ test('the boxes of a card\'s field are named by the card and the field, once, wh
   for (const one of [first, second, third, fourth]) at.draw([['sf-checkbox', one.getAttribute('id') ?? '']], {first: true});
   assert.deepEqual(twice(at.inputs), []);
   assert.ok([first, second, third, fourth].every((one) => one.getAttribute('id')));
+});
+
+test('a yes/no cell and «for all» of the bulk bar have ids of their own', () => {
+  const one = table();
+  one.cellEditable = () => true;
+  one.cellPending = () => false;
+  const file = 'src/smart/view-table/js/templates/default.js';
+  const whole = fromSource(file, 'renderTableTemplate').toString();
+  const from = whole.indexOf('    function renderCellValue(row, column) {');
+  const cellValue = fromSource(file, `(context) => { ${whole.slice(from, whole.indexOf('\n    }\n', from) + 7)} return renderCellValue; }`)({component: one, size: '1'});
+  const column = (key) => ({key, label: key});
+  const at = page();
+  const cells = boxesOf(['1', '2'].flatMap((id) => ['live', 'открыт'].map((key) => cellValue({id, [key]: true}, column(key)))));
+  assert.equal(cells.length, 4);
+  at.draw(cells);
+  at.draw(boxesOf(cellValue({id: '0', live: false}, column('live'))), {first: true});
+  const View = fromSource('src/smart/view/index.js', 'SfDataView', {HTMLElement: class {}, customElements: {get: () => null, define() {}}});
+  for (const instanceId of ['sf-view-1', 'sf-view-2']) {
+    const node = () => ({dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {}});
+    const parts = ['count', 'actions', 'apply', 'for-all', 'for-all-separator', 'clear'].map((name) => ({...node(), localName: 'x', dataset: {sfBulk: name}}));
+    const band = {...node(), childElementCount: 0, innerHTML: '', querySelector: node, querySelectorAll: () => parts};
+    View.prototype._renderBulkBand.call({instanceId, bulkBand: band, table: {getSelectedRecordIds: () => ['1']}, pagination: {actions: [{text: 'a', value: 'a'}]}, _shownTotal: String});
+    at.draw(boxesOf(band.innerHTML), {first: true});
+  }
+  assert.equal(at.inputs.length, 7);
+  assert.deepEqual(twice(at.inputs), []);
+});
+
+// The list of options was not given what is chosen (sf-view-table 1.45.26).
+test('a condition with several options opened again shows the chosen ones and keeps them', () => {
+  const control = fromSource('src/smart/field-renderers/index.js', 'renderMultiSelectFilterControl', {Directive: class {}, AsyncDirective: class {}, PROPERTY_TYPES: []});
+  const one = new (tableClass({renderFilterField: control}))();
+  const options = ['new', 'live', 'closed'].map((value) => ({value, label: value}));
+  const field = {key: 'state', filter: {options}};
+  one.setFilterFields([field]);
+  one.set((state) => ({filter: {...state.filter, selectedTemplateKey: '', unnamed: {values: {state: {values: ['new', 'live'], operator: 'in'}}}}}));
+  const chosen = () => {
+    const ticks = [];
+    const walk = (template) => {
+      if (Array.isArray(template)) template.forEach(walk);
+      else template?.values?.forEach((value, at) => (template.strings[at].endsWith('?checked=') ? ticks.push(value) : walk(value)));
+    };
+    walk(one.renderFilterControl(field));
+    return options.filter((_option, at) => ticks[at]).map((option) => option.value);
+  };
+  const tick = (at, checked) => handlers(one.renderFilterControl(field), 'change', '').at(at - options.length)({target: {checked}});
+  assert.deepEqual(chosen(), ['new', 'live']);
+  tick(2, true);
+  assert.deepEqual(chosen(), ['new', 'live', 'closed']);
+  tick(0, false);
+  assert.deepEqual(chosen(), ['live', 'closed']);
+  assert.deepEqual(one.tempSettings.filter.values.state.values, ['live', 'closed']);
 });

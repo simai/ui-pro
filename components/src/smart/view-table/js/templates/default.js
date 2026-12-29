@@ -1196,10 +1196,11 @@ export function renderTableTemplate(context) {
         // A boolean the host lets this person write is a checkbox in the cell;
         // it is disabled while the host answers.
         if (context.component?.cellEditable?.(row, column)) {
-            return html`<sf-checkbox size=${context.size === '1/2' ? '1/2' : '1'} data-cell-edit=${column.key}
+            const name = `${context.component.getRowKey(row)}:${column.key}`;
+            return keyed(name, html`<sf-checkbox id=${context.component.boxId('cell', name)} size=${context.size === '1/2' ? '1/2' : '1'} data-cell-edit=${column.key}
                 ?checked=${value === true} ?disabled=${context.component.cellPending(row, column)}
                 aria-label=${column.label ?? column.key}
-                @change=${(event) => context.component.setCellValue(row, column, Boolean(event.target?.checked ?? event.detail?.checked))}></sf-checkbox>`;
+                @change=${(event) => context.component.setCellValue(row, column, Boolean(event.target?.checked ?? event.detail?.checked))}></sf-checkbox>`);
         }
 
         if (column.component) {

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.4",
+  "version": "1.49.5",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1756,6 +1756,13 @@
           "version 1.49.4 (2026-12-28): a patch. Whether the list on screen is still the one before is kept in one place, and the table asks for it: a table taken off the page while the new list was on its way and put back no longer has its rows shut at every later read. A new list that refuses the filters carried over leaves the filters and the search open; a corrected query opens the list",
           "openView right after setHostPort, with a key the list before has too, is answered unavailable, list-loading: a view is opened after the first answer. As the View set does since its sf-view 1.57.6"
         ]
+      },
+      {
+        "from": "1.49.4",
+        "to": "1.49.5",
+        "changes": [
+          "version 1.49.5 (2026-12-29): a patch. The box \"for all\" of the bulk bar has an id of this view, not of its place on the page, so a press on another box does not reach it"
+        ]
       }
     ]
   },
@@ -1765,7 +1772,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "dd9d17986449ed36c1efcdadc434d56bc26556a9e955620cefc0b4db6a2b5818"
+        "sha256": "c69e4336aa5053c61925a862949c1e2da25a38e98fee05b9d9c2154b9f1c5167"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

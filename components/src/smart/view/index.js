@@ -1749,7 +1749,7 @@ class SfDataView extends DataViewElement {
                 <sf-dropdown data-sf-bulk="actions" appearance="outlined" search="false" mode="select"></sf-dropdown>
                 <sf-button data-sf-bulk="apply" appearance="default" scheme="primary"></sf-button>
                 <span class="sf-pagination-actions-separator" aria-hidden="true" data-sf-bulk="for-all-separator"></span>
-                <sf-checkbox data-sf-bulk="for-all"></sf-checkbox>
+                <sf-checkbox id="${this.instanceId}--bulk-for-all" data-sf-bulk="for-all"></sf-checkbox>
                 <sf-button-icon data-sf-bulk="clear" class="sf-pagination-actions-clear" appearance="ghost" scheme="on-surface" icon="close"></sf-button-icon>`;
             band.querySelector('[data-sf-bulk="apply"]')
                 .addEventListener("click", () => this.applyBulkAction());

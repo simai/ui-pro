@@ -4752,7 +4752,7 @@ class SfTable extends TableElement {
             getFilterOptionSearch: (key) => this.getFilterOptionSearch(key),
             patchTempFilterOptionSearch: (key, search) => this.patchTempFilterOptionSearch(key, search),
             getVisibleFilterOptions: (item) => this.getVisibleFilterOptions(item),
-            renderFilterOption: (item, option) => this.renderFilterOption(item, option),
+            renderFilterOption: (item, option, selected) => this.renderFilterOption(item, option, selected),
             getEndpointFilterPage: (item) => this.getEndpointFilterPage(item),
             loadEndpointFilterPage: (item, cursor, search) => this.loadEndpointFilterPage(item, cursor, search),
         });

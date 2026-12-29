@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.25",
+  "version": "1.45.26",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2917,6 +2917,13 @@
         "changes": [
           "version 1.45.25 (2026-12-29): a patch. A press on a field of the filter sheet over a phone list with row selection marks that field. Its box had no id and took one from its place on the page, the one a row's box had already: the press chose that row, the field stayed unmarked, and the row stayed chosen after the sheet was closed. The boxes of the sheets and windows, of the rows and of the heading have ids of the table and the key of their field, option, column or row"
         ]
+      },
+      {
+        "from": "1.45.25",
+        "to": "1.45.26",
+        "changes": [
+          "version 1.45.26 (2026-12-29): a patch. A condition with several options opened again shows the chosen ones and keeps them as another is ticked: the list of options was not given what is chosen, so none was shown and the next tick took the place of all. The yes/no box in a cell has an id of the table, the row and the column"
+        ]
       }
     ]
   },
@@ -2926,11 +2933,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "436fdbb2908ae6431b1a96a0360b7ffb38380a917ed4dbf3096dd974ab3aaa1a"
+        "sha256": "4a4ba36517fbec3f8e4893328729b579544e998bd1efca531a6666519e81c97a"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "3b06aa215b14ebdf8c6912f9c820d6e38a4a54728f88531043b44d9f322c879a"
+        "sha256": "8eceb8935cce4bc4bba1e7cd0e5c578591e2b3ad19219425a46f41c4fb9c29ed"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",
