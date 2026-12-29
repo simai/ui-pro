@@ -12,7 +12,9 @@
 //   shuts Save until that row is taken out (1.42.20);
 // - section: another section shows its own date, and Save is shut while the text waits; back
 //   in the first one the field shows the value it holds, for the text is not kept over the
-//   turn (a known limit), with no mistake under it, and Save is open again.
+//   turn (a known limit), with no mistake under it, and Save is open again;
+// - mask: a phone half typed is kept over the same turn, for it is written as typed: Save is
+//   shut, and the field says why. By a unit it does not in 1.42.20: expected red until then.
 // sf-input-date keeps a text it refuses since 1.19.0; over an older one every scene fails
 // at «the text is kept» and says nothing about the card.
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -25,7 +27,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
   var record=function(){return {record_id:'r1',revision:'1',actions:['record.edit'],sections:[
     {key:'main',label:'Сроки',groups:[
       {key:'dates',label:'Даты',columns:1,fields:[date('planned','План','2026-10-01',{visible:{field:'kind',op:'empty'}}),date('from','Начало','2026-10-14'),
-        date('till','Конец','2026-10-20'),{key:'kind',label:'Вид',propertyType:'string',value:''}]},
+        date('till','Конец','2026-10-20'),{key:'kind',label:'Вид',propertyType:'string',value:''},{key:'phone',label:'Телефон',propertyType:'string',mask:'+7 (000) 000-00-00',value:''}]},
       {key:'steps',label:'Этапы',columns:1,fields:[{key:'plan',label:'Этапы',propertyType:'items',columns:[{key:'day',label:'День',propertyType:'date'},{key:'share',label:'Доля',propertyType:'percent'},{key:'note',label:'Что',propertyType:'string'}],
         value:[{day:'2026-10-01',share:'10',note:'первый'},{day:'2026-10-02',share:'20',note:'второй'},{day:'2026-10-03',share:'30',note:'третий'}]}]}]},
     {key:'more',label:'Прочее',groups:[{key:'other',label:'Прочее',columns:1,fields:[date('paid','Оплачен','2026-11-05')]}]}]}};
@@ -36,7 +38,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
 
 const HALF = '14.1';
 const scenes = [];
-for (const act of ['condition', 'rows', 'section']) for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, act, name: act});
+for (const act of ['condition', 'rows', 'section', 'mask']) for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, act, name: act});
 
 await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: async ({page, scene, phone, want, press}) => {
   const {act} = scene;
@@ -119,6 +121,34 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
     }
     await act_(0, 'row-remove');
     want(!await shut(), 'the wrong row is taken out and Save stays shut');
+    return;
+  }
+
+  if (act === 'mask') {
+    // The words and the mark at the field, in sight.
+    const reason = () => page.evaluate(() => {
+      const field = [...document.querySelectorAll('#c [data-field="phone"]')].find((node) => node.checkVisibility());
+      const control = field?.querySelector('sf-input');
+      const words = control?.getAttribute('error-message') || field?.querySelector('.sf-property-view-field-error')?.textContent.trim() || '';
+      return {marked: Boolean(control?.hasAttribute('invalid')), words, seen: Boolean(words) && field.innerText.includes(words)};
+    });
+    const says = (one) => one.marked && one.seen;
+    await press(input('phone'));
+    await page.keyboard.type('912');
+    await input('kind').focus();
+    await settle();
+    const typed = await input('phone').inputValue();
+    want(/912/u.test(typed) && await shut() && says(await reason()), 'left half typed, the phone holds Save and says why (else the scene says nothing)', [typed, await shut(), await reason()]);
+    await section('Прочее');
+    await section('Сроки');
+    want(await input('phone').inputValue() === typed, 'back in the section the phone is not as it was left', await input('phone').inputValue());
+    want(await shut() && says(await reason()), 'Save is shut and the field does not say why', [await shut(), await reason()]);
+    await press(input('phone'));
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('9120000000');
+    await input('kind').focus();
+    await settle();
+    want(!await shut() && !(await reason()).marked, 'the phone is whole and still holds Save', [await input('phone').inputValue(), await shut(), await reason()]);
     return;
   }
 
