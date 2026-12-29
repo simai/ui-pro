@@ -2874,7 +2874,7 @@ class SfPropertyView extends PropertyViewElement {
         }
     }
 
-    // The person touched the field: what it said of the text before is over.
+    // The person changed the field: what it said of the text before is over.
     _forgetWords(key) {
         if (this.goneWords.delete(key)) this.requestComponentUpdate("errors");
     }

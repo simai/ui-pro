@@ -11,8 +11,8 @@
 //   has its text, its mark and its words, and Save is shut;
 // - date: a day before the first one is held by its control alone and is not written, so back
 //   in its section the field shows the day the record has. The words it had said stand under
-//   it, with no mark at the day, which is right, and Save is open; typed into, the field
-//   loses them (sf-view-properties 1.42.27). Asked of sf-input-date 1.19.0 and later: an older one
+//   it, as a mistake does, and Save is open. They stand while a new day is being typed, and
+//   go as the field is left with it (sf-view-properties 1.42.28). Asked of sf-input-date 1.19.0 and later: an older one
 //   puts such a day back at once, and the scene says no more than that nothing is sent.
 // Every way is gone twice: as it is, and with the fields drawing themselves 1.5 s late. From
 // the way back until then the state is read at every frame and Save is pressed: at no moment
@@ -44,7 +44,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
 const KINDS = {
   number: {tag: 'sf-input-quantity', wrong: '500', right: '50', sends: 50},
   email: {tag: 'sf-input', wrong: 'no-at-sign', right: 'b@example.com', sends: 'b@example.com'},
-  date: {tag: 'sf-input-date', wrong: '01.01.2020'},
+  date: {tag: 'sf-input-date', wrong: '01.01.2020', sends: '2026-11-15'},
 };
 const WAYS = {tab: 1440, 'rare wide': 1440, list: 390, 'through another section': 390, 'rare narrow': 390};
 const LATE = 1500;
@@ -156,7 +156,7 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
       await back();
       await settle(late + 600);
       const kept = await at();
-      want(kept.text === stored && !kept.marked, `${what}: the day the record has is not shown, or is marked as wrong`, kept);
+      want(kept.text === stored, `${what}: the day the record has is not shown`, kept);
       want(none ? !kept.words : kept.inSight && kept.words === typed.words, `${what}: the words of the typed day are gone`, [typed.words, kept]);
       want(!await shut(), `${what}: Save stays shut by a day that is gone`);
     }
@@ -169,15 +169,21 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     want(!await shut() && !says(await at()), 'the value is right and Save stays shut, or the mark stays', [await shut(), await at()]);
   }
   if (kind === 'date') {
-    await type(input(kind), stored);
+    const next = '15.11.2026';
+    const before = await at();
+    await type(input(kind), next.slice(0, 5));
+    await settle();
+    const typing = await at();
+    want(typing.text.startsWith(next.slice(0, 5)) && typing.words === before.words, 'while a new day is typed its text or the words are gone', [before, typing]);
+    await page.keyboard.type(next.slice(5));
     await input('kind').focus();
     await settle();
-    const touched = await at();
-    want(touched.text === stored && !touched.words && !touched.marked, 'the field was typed into and its words stay', touched);
+    const left = await at();
+    want(left.text === next && !left.words && !left.marked, 'the field is left with a new day and the words stay, or the day is gone', left);
   }
   await pressSave();
   await settle();
   const last = await sent();
-  want(last.length === 1 && last[0].values.kind === 'срочно' && (kind === 'date' ? !('date' in last[0].values) : String(last[0].values[kind]) === String(sends)),
+  want(last.length === 1 && last[0].values.kind === 'срочно' && String(last[0].values[kind]) === String(sends),
     'the same press does not send what is right (else the presses before say nothing)', last);
 }});

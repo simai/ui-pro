@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.27",
+  "version": "1.42.28",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1949,6 +1949,13 @@
         "changes": [
           "What a date field said of a typed text stays under it when the text is gone with its control, until the field is touched, saved or cancelled."
         ]
+      },
+      {
+        "from": "1.42.27",
+        "to": "1.42.28",
+        "changes": [
+          "The words of a date text that is gone stand in the field's own line until the field is left with another value."
+        ]
       }
     ]
   },
@@ -1958,11 +1965,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "6a49a4fade53a814f38b79741c99ff6cc4181477aadc59732ad7957295aa0796"
+        "sha256": "b2c50dab221ad4940b08e6f2eb2ccc387e4143c0baf455e975370653276f2eb8"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "e176ab75038838e8bb3199e37a5e7320a4cdacfcf5bf4c54a152583d40d6bbc1"
+        "sha256": "efbdfa53988c243e68219b0bf677f2667aab352c180043b07fe6261e7ab1c9e3"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1974,7 +1981,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-error.js",
-        "sha256": "39fc924484196398a66133ed1c3d5defeeb37909aa945e693cf1d42e62a56182"
+        "sha256": "da264f198e8900f10eda605e3e4b7f49e841976fa037b8ee2ac0781a028db053"
       },
       {
         "path": "src/smart/view-properties/js/field-validity.js",

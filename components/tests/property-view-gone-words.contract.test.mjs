@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
 import {cardClass, fromSource} from './fixtures/class-harness.mjs';
@@ -7,7 +6,7 @@ import {cardClass, fromSource} from './fixtures/class-harness.mjs';
 // A date the field does not take (past its limit, half typed) is in its control alone.
 // Another section and back, or the rare fields hidden and shown, and the field shows the day
 // the record has; what it said stays under it, or the typed date is lost in silence. The
-// day shown is right, so the words hold no save (sf-view-properties 1.42.27).
+// day shown is right, so the words hold no save (sf-view-properties 1.42.27, the look and the leaving 1.42.28).
 const Card = cardClass({SaveKeys, document: {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}}, CSS: {escape: String}, versionAtLeast: () => true,
   fieldConditions: (field, values) => ({visible: field.key !== 'one' || values.get('kind') !== 'hide', enabled: true})});
 const later = () => new Promise((done) => { setTimeout(done, 0); });
@@ -91,7 +90,7 @@ for (const way of Object.keys(WAYS)) for (const edit of EDITS) {
 
 test('the words go as the field is touched, with Cancel, another group and another record', async () => {
   for (const [name, act] of Object.entries({
-    'typed or cleared': ({one}) => one._forgetWords('one'), 'picked, the same day too': ({type, field}) => type(field, '2026-10-14'), 'given by the page': ({one, field}) => one.changeField(field, '2026-12-01'),
+    'left with another text, or cleared': ({one}) => one._forgetWords('one'), 'picked, the same day too': ({type, field}) => type(field, '2026-10-14'), 'given by the page': ({one, field}) => one.changeField(field, '2026-12-01'),
     cancel: ({one}) => one._dropAll(), 'another record': ({one}) => one._clearInputs(),
   })) {
     const card = await lost();
@@ -139,14 +138,23 @@ test('hidden by its condition and back, the field has its words; the save meanwh
   assert.deepEqual(card.now(), [null, false, SAID]);
 });
 
-test('the words stand in the card\'s own line, and a mistake of the value itself before them', () => {
+test('the words are drawn where a field says its mistake, a mistake of now before them', () => {
   const calls = [];
-  const renderField = fromSource('src/smart/view-properties/js/templates/default.js', 'renderField', {fieldError: (...given) => { calls.push(given); return ''; }, renderFieldValue: () => ''});
+  const renderField = fromSource('src/smart/view-properties/js/templates/default.js', 'renderField', {fieldError: (...given) => { calls.push(given[0] ?? null); return ''; }, renderFieldValue: () => ''});
   const draw = (errors, editing) => renderField({errors: new Map(errors), goneWords: new Map([['one', {words: SAID}]]), mayEdit: true, component: {}}, {key: 'one'}, editing);
   draw([], true);
   draw([['one', 'refused']], true);
   draw([], false);
-  assert.deepEqual(calls.map(([message, {line = false}]) => [message ?? null, line]), [[SAID, true], ['refused', false], [null, false]]);
-  const source = readFileSync(new URL('../src/smart/view-properties/js/field-error.js', import.meta.url), 'utf8');
-  assert.match(source, /const control = words && !apart \? speakingControl/u);
+  assert.deepEqual(calls, [SAID, 'refused', null]);
+});
+
+test('they stand while a new date is being typed and go as the field is left with it, before its control keeps the event', () => {
+  const renderField = fromSource('src/smart/view-properties/js/templates/default.js', 'renderField', {fieldError: () => '', renderFieldValue: () => ''});
+  const gone = [];
+  const bound = [];
+  const walk = (one) => one?.values?.forEach((value, at) => { if (value?.handleEvent) bound.push([one.strings[at].match(/@([a-z]+)=$/u)?.[1], value]); else walk(value); });
+  walk(renderField({errors: new Map(), goneWords: new Map(), mayEdit: true, component: {_forgetWords: (key) => gone.push(key)}}, {key: 'one'}, true));
+  assert.deepEqual(bound.map(([name, {capture}]) => [name, capture]), [['change', true]]);
+  bound[0][1].handleEvent();
+  assert.deepEqual(gone, ['one']);
 });
