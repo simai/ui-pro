@@ -4,7 +4,7 @@ import {repeat} from 'lit/directives/repeat.js';
 import "./default.css";
 import {renderViewField, renderEditField} from '../../../field-renderers/index.js';
 import {renderFieldValue} from '../field-value.js';
-import {fieldError} from '../field-error.js';
+import {boxId, fieldError} from '../field-error.js';
 
 // The arrangement, drawn in the component's own light DOM. Not in a shadow root:
 // the field controls are Smart elements whose stylesheets are document-level, and
@@ -196,6 +196,7 @@ function renderFieldSettings(context, field, key) {
                 <label class="sf-property-view-settings-row flex items-cross-center justify-between gap-1">
                     <span class="sf-property-view-settings-label color-on-surface-variant">${context.widthText}</span>
                     <sf-switch
+                            id=${`${boxId(context.component, key)}--width`}
                             size="1/2"
                             data-action="width"
                             ?checked=${field.width === 'full'}
@@ -419,7 +420,7 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                             <i class="sf-icon sf-icon--size-1/2 sf-property-view-pen" aria-hidden="true">edit</i>
                         </button>`}
             ${context.configuring ? renderFieldActions(context, field, key) : nothing}
-            ${fieldError(editing ? context.errors.get(key) : null, {own: Boolean(context.controlErrors?.has(key))})}
+            ${fieldError(editing ? context.errors.get(key) : null, {own: Boolean(context.controlErrors?.has(key)), box: boxId(context.component, key)})}
             ${(!editing && error) || arrangementError
                     ? html`<div class="sf-property-view-field-error color-error" role="alert">${(!editing && error) || arrangementError}</div>`
                     : nothing}

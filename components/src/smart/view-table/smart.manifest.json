@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.24",
+  "version": "1.45.25",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2910,6 +2910,13 @@
         "changes": [
           "version 1.45.24 (2026-12-29): a patch. A table taken off the page with its filter window open does not come back with the condition that was typed there and not applied"
         ]
+      },
+      {
+        "from": "1.45.24",
+        "to": "1.45.25",
+        "changes": [
+          "version 1.45.25 (2026-12-29): a patch. A press on a field of the filter sheet over a phone list with row selection marks that field. Its box had no id and took one from its place on the page, the one a row's box had already: the press chose that row, the field stayed unmarked, and the row stayed chosen after the sheet was closed. The boxes of the sheets and windows, of the rows and of the heading have ids of the table and the key of their field, option, column or row"
+        ]
       }
     ]
   },
@@ -2919,7 +2926,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "3c0fa72bcfc26ca13445074f00629f10841646c4cd4ddf8563531ccf6bae55af"
+        "sha256": "436fdbb2908ae6431b1a96a0360b7ffb38380a917ed4dbf3096dd974ab3aaa1a"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

@@ -14,23 +14,46 @@
 // - a template's «⋯» opens its menu over the sheet, and the sheet stays; its
 //   «Переименовать», «Удалить» and «Восстановить» do so, and the host is told of
 //   the deletion only by «Применить»;
-// - at 768 and 1440 it is the window at its button, not a sheet.
-import {probe} from '../fixtures/probe-stand.mjs';
+// - at 768 and 1440 it is the window at its button, not a sheet;
+// - over a list with row selection a press on a field marks that field and no row, with
+//   the views' tabs and without them, in sf-view and in a table by itself, and the rows
+//   chosen before stay chosen (the sheet's boxes had the ids of the list's, 2026-12-29).
+import {probe, SCENES} from '../fixtures/probe-stand.mjs';
 
-const BODY = `<main><sf-view id="v" aria-label="Страницы сайта">
+// What stands behind the sheet: a table by itself, or sf-view with bulk actions.
+const BEHIND = {
+  alone: {table: 'selectable="true" filter-templates="false"', chosen: ['p2']},
+  'alone, no selection': {table: 'selectable="false" filter-templates="false"', chosen: []},
+  rows: {can: ['row-actions', 'bulk-actions'], chosen: ['p2']},
+  'rows and views': {can: ['row-actions', 'bulk-actions', 'personal-column-settings', 'saved-views'], chosen: ['p2'], tabs: true},
+};
+const scenes = [...SCENES, ...Object.keys(BEHIND).map((name) => ({name, width: 390, theme: 'light', loads: 2}))];
+
+const alone = ({table}) => `<main><sf-view-table id="t" aria-label="Страницы сайта" toolbar="true" ${table}></sf-view-table></main>
+<script>
+customElements.whenDefined('sf-view-table').then(function(){
+  var t=document.getElementById('t'),COLS=[{key:'title',label:'Страница',role:'title'},{key:'path',label:'Адрес'}];
+  t.setColumns(COLS);
+  t.setRows([1,2,3].map(function(i){return {id:'p'+i,title:'Страница '+i,path:'/p'+i}}));
+  t.setFilterFields([{key:'path',label:'Адрес',filter:{control:'text'}},{key:'title',label:'Страница',filter:{control:'text'}}]);
+});
+</script>`;
+
+const inView = (can) => `<main><sf-view id="v" aria-label="Страницы сайта">
   <sf-view-table id="t" slot="content" aria-label="Страницы сайта"></sf-view-table>
 </sf-view></main>
 <script>
 (function(){
   window.raised=[];
+  var CAN=${JSON.stringify(can)},HAS=function(one){return CAN.indexOf(one)>=0};
   var COLS=[{key:'title',label:'Страница',role:'title'},{key:'path',label:'Адрес'}];
   var VIEWS=['mine','late'].map(function(key,i){return {key:key,label:['Мои','Просроченные'][i],level:'personal',revision:'1',query:{},settings:{}}});
-  var ROWS=[1,2,3].map(function(i){return {id:'p'+i,revision:'1',actions:['view'],title:'Страница '+i,path:'/p'+i}});
-  var port={version:'1.18.0',capabilities:['row-actions','personal-column-settings','saved-views'],describe:function(){return {fields:COLS}},
+  var ROWS=[1,2,3].map(function(i){return {id:'p'+i,revision:'1',actions:HAS('bulk-actions')?['view','delete']:['view'],title:'Страница '+i,path:'/p'+i}});
+  var port={version:'1.18.0',capabilities:CAN,describe:function(){return {fields:COLS}},
     raise:function(intent,p){window.raised.push(Object.assign({intent:intent},JSON.parse(JSON.stringify(p))));
       if(intent==='view.save')VIEWS=VIEWS.map(function(one){return one.key===p.key?Object.assign({},one,{label:p.label,revision:'2'}):one});
       if(intent==='view.delete')VIEWS=VIEWS.filter(function(one){return one.key!==p.key});
-      return Promise.resolve(intent==='query.change'?{answer:'applied',sequence:p.sequence,data:{columns:COLS,records:ROWS,saved_views:VIEWS,total:3,column_settings:{layers:{personal:{revision:'p1',columns:{}}},target:{kind:'personal',revision:'p1'}},echo:{sort:[],per_page:20}}}:{answer:'applied'})}};
+      return Promise.resolve(intent==='query.change'?{answer:'applied',sequence:p.sequence,data:Object.assign({columns:COLS,records:ROWS,total:3,echo:{sort:[],per_page:20}},HAS('saved-views')?{saved_views:VIEWS}:{},HAS('bulk-actions')?{bulk_actions:[{key:'delete',label:'Удалить'}]}:{},HAS('personal-column-settings')?{column_settings:{layers:{personal:{revision:'p1',columns:{}}},target:{kind:'personal',revision:'p1'}}}:{})}:{answer:'applied'})}};
   window.port=port;
   Promise.all(['sf-view','sf-view-table'].map(function(name){return customElements.whenDefined(name)})).then(function(){
     document.getElementById('t').setFilterFields([{key:'path',label:'Адрес',filter:{control:'text'}},{key:'title',label:'Страница',filter:{control:'text'}}]);
@@ -38,7 +61,12 @@ const BODY = `<main><sf-view id="v" aria-label="Страницы сайта">
 })();
 </script>`;
 
-await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone, want, press}) => {
+const body = ({name}) => {
+  const behind = BEHIND[name];
+  return behind?.table ? alone(behind) : inView(behind?.can ?? ['row-actions', 'personal-column-settings', 'saved-views']);
+};
+
+await probe({ok: 'TABLE_FILTER_SHEET_OK', body, scenes, steps: async ({page, scene, phone, want, press}) => {
   await page.locator('#t').getByText('Страница 3').first().waitFor({state: 'visible', timeout: 20000});
   await page.evaluate(() => document.fonts.ready);
   const filter = page.locator('#t .sf-table-toolbar').getByRole('button', {name: /Фильтр/u});
@@ -62,6 +90,37 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body: BODY, steps: async ({page, phone
     const active = await filter.first().evaluate((one) => { const at = one.getRootNode().activeElement; return at === one ? null : at?.outerHTML.slice(0, 200) ?? 'none'; });
     want(active === null, `${what}: the focus is not back on the filter's button`, active);
   };
+  if (scene.name) {
+    const {chosen, tabs} = BEHIND[scene.name];
+    const rows = page.locator('#t .sf-table-list-item');
+    const selected = () => page.evaluate(() => document.getElementById('t').getSelectedRecordIds().map(String));
+    const same = async (what, ids = chosen) => { const got = await selected(); want(JSON.stringify(got.sort()) === JSON.stringify(ids), `${what}: the chosen rows are not ${ids.join(', ') || 'none'}`, got); };
+    if (chosen.length) await press(rows.nth(1).locator('.sf-table-list-select label'));
+    await page.waitForTimeout(300);
+    await same('before the sheet');
+    await open('over the rows');
+    if (tabs) await press(dialog.getByRole('tab').nth(1));
+    want(await dialog.getByRole('tab').count() > 0 === Boolean(tabs), 'the tabs of the views are not as the scene has them');
+    const marks = () => dialog.locator('sf-checkbox').evaluateAll((all) => all.filter((one) => one.getClientRects().length || one.querySelector('input')?.getClientRects().length)
+      .filter((one) => one.querySelector('input').checked).map((one) => one.textContent.trim()).sort());
+    for (const [name, marked] of [['Адрес', ['Адрес']], ['Страница', ['Адрес', 'Страница']]]) {
+      await press(dialog.getByText(name, {exact: true}));
+      await page.waitForTimeout(300);
+      const got = await marks();
+      want(JSON.stringify(got) === JSON.stringify(marked), `«${name}» pressed: the marked fields are not ${marked.join(', ')}`, got);
+      await same(`«${name}» pressed`);
+    }
+    await page.keyboard.press('Escape');
+    await gone('Escape over the rows');
+    await same('after the sheet');
+    // A row's own box is still its own.
+    if (chosen.length) {
+      await press(rows.nth(0).locator('.sf-table-list-select label'));
+      await page.waitForTimeout(300);
+      await same('the first row pressed', ['p1', 'p2']);
+    }
+    return;
+  }
   const raised = (intent) => page.evaluate((name) => window.raised.filter((one) => one.intent === name), intent);
   await open('at first');
   // The views' tab: the menu of one lies over the sheet.

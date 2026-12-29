@@ -60,6 +60,20 @@ function describe(target, id, on) {
     else target.removeAttribute('aria-describedby');
 }
 
+// A box without an id takes one from its place on the page when it is drawn, and its
+// label presses whatever carries that id: a box drawn later in front of it, a row of the
+// list behind the drawer. The renderers give none, so the boxes of a field are named here,
+// before they draw themselves: by the card and the field's key, never by the place.
+const BOXES = 'sf-checkbox, sf-radio, sf-switch';
+const cards = new WeakMap();
+let cardCount = 0;
+
+export function boxId(card, key) {
+    if (!cards.has(card)) cards.set(card, `sf-view-properties-${cardCount += 1}`);
+    // Every run of other signs becomes one "-" in the ids inside, so the key is spelled out.
+    return `${cards.get(card)}--${String(key).replace(/[^a-z0-9]/giu, (sign) => `_${sign.codePointAt(0).toString(16)}_`)}`;
+}
+
 let count = 0;
 
 // Stands after the field's value in its template: lit commits the parts of a
@@ -75,6 +89,7 @@ class FieldErrorDirective extends Directive {
         this.message = '';
         this.target = null;
         this.anew = null;
+        this.named = 0;
     }
 
     render() {
@@ -84,9 +99,13 @@ class FieldErrorDirective extends Directive {
     // `own`: the control reported the mistake itself (setFieldError) and says it, but
     // only the one it was made in. Drawn anew with it (another section and back), the
     // field says it from here, unless its control does already or its cells do.
-    update(part, [message, {missing = false, own = false} = {}]) {
+    update(part, [message, {missing = false, own = false, box = null} = {}]) {
         const parent = part.parentNode;
         const root = parent?.querySelector?.(':scope > .sf-property-view-field-value') ?? parent;
+        for (const one of box ? root?.querySelectorAll?.(BOXES) ?? [] : []) {
+            // A box inside another control is that control's own.
+            if (!one.getAttribute('id') && !one.parentElement?.closest?.(SPEAKING)) one.setAttribute('id', `${box}--${this.named += 1}`);
+        }
         if (!message || !own) this.anew = false;
         else this.anew ??= !root?.querySelector?.(COMPOSITE) && !speakingControl(root)?.hasAttribute('invalid');
         const words = message && (!own || this.anew) ? String(message) : '';

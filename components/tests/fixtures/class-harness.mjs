@@ -46,7 +46,7 @@ const html = (strings, ...values) => ({strings, values});
 const quiet = () => undefined;
 // A name the source reads and nobody supplies here is an import: a quiet function.
 const supplied = {
-  html, nothing, ref: () => nothing, elementFromManifest: (_manifest, {base}) => base, SfBaseElement: Base, settingSetters: quiet,
+  html, nothing, ref: () => nothing, keyed: (_key, one) => one, elementFromManifest: (_manifest, {base}) => base, SfBaseElement: Base, settingSetters: quiet,
   pageText: (table, key) => table.ru?.[key] ?? table.en?.[key] ?? key,
   BundledPreferences: {read: () => null, write: quiet, subscribe: () => quiet},
   canonicalTag: (tag) => tag, isEditableTarget: () => false, requestAnimationFrame: quiet, CSS: {escape: String},

@@ -12,6 +12,7 @@ import {htmlText} from "../field-renderers/html.js";
 import {DATE_TYPES, formatDateValue} from "./js/format-value.js";
 import {html, nothing, render} from "lit";
 import {ref} from "lit/directives/ref.js";
+import {keyed} from "lit/directives/keyed.js";
 import {pageText} from "../../core/js/page-language";
 import {getParent, setParentSpace} from "../helpers/dom";
 import {setLoaderDragState} from "../helpers/loaderDragState";
@@ -3459,6 +3460,16 @@ class SfTable extends TableElement {
         });
     }
 
+    // The id of a box: this table, what the box is for and the key of its field, row or
+    // option, never its place. A box without an id takes one from its place on the page
+    // when it is drawn, and its label presses whatever carries that id: the filter sheet,
+    // drawn before the rows and then moved after them, pressed the boxes of the rows.
+    // Every run of other signs becomes one "-" in the ids inside, so the key is spelled out.
+    boxId(kind, key = "") {
+        const word = String(key).replace(/[^a-z0-9]/giu, (sign) => `_${sign.codePointAt(0).toString(16)}_`);
+        return `${this.getInstanceId()}--${kind}${word ? `--${word}` : ""}`;
+    }
+
     // The identity of this instance: the author's id when there is one, its own
     // counter otherwise. Never the component name, so a second table on the page
     // cannot inherit the first one's ids or preferences.
@@ -3588,6 +3599,7 @@ class SfTable extends TableElement {
                             ></sf-input>
                             <div class="flex flex-col gap-1/2">
                                 <sf-checkbox size=${this.size}
+                                        id=${this.boxId("template-default")}
                                         name="template_default"
                                         position="end"
                                         root-class="content-main-between"
@@ -3596,6 +3608,7 @@ class SfTable extends TableElement {
                                         label="${this.text('makeDefaultLabel')}"
                                 ></sf-checkbox>
                                 <sf-checkbox size=${this.size}
+                                        id=${this.boxId("template-save-for-all")}
                                         name="template_save_for_all"
                                         position="end"
                                         root-class="content-main-between"
@@ -4226,8 +4239,9 @@ class SfTable extends TableElement {
         ).map((col) => {
             const itemRef = this.getItemRef(`${refPrefix}:${col.key}`) || false;
             const isChecked = typeof checked === "function" ? Boolean(checked(col)) : Boolean(checked);
-            const box = html`
+            const box = keyed(col.key, html`
                 <sf-checkbox
+                    id=${this.boxId(refPrefix, col.key)}
                     size=${this.size}
                     label=${col.label}
                     position="end"
@@ -4236,7 +4250,7 @@ class SfTable extends TableElement {
                     ${ref(itemRef)}
                     @change=${event => onChange?.(col, event)}
                 ></sf-checkbox>
-            `;
+            `);
             if (!pin || col.system) {
                 return box;
             }
@@ -4393,6 +4407,7 @@ class SfTable extends TableElement {
             const data = {
                 type: "checkbox",
                 props: {
+                    id: this.boxId("filter-field", field.key),
                     size: this.size,
                     label: field.label,
                     position: 'end',
@@ -4408,7 +4423,7 @@ class SfTable extends TableElement {
                     },
                 }
             }
-            return this.renderSmartElement(data.type, data.props);
+            return keyed(field.key, this.renderSmartElement(data.type, data.props));
         });
     }
 
@@ -4750,7 +4765,7 @@ class SfTable extends TableElement {
 
         // An option list is a dense place: its badge keeps the size's own narrow
         // side room (sf-badge tight, sf-badge 1.3.0), as a cell's choice badge does.
-        return html`
+        return keyed(`${field.key}:${value}`, html`
             <div
                     ${ref(this.getItemRef(option.label))}
                     class="flex items-cross-center gap-1/2 content-main-between">
@@ -4770,6 +4785,7 @@ class SfTable extends TableElement {
                     `}
                 </div>
                 <sf-checkbox
+                        id=${this.boxId("filter-option", `${field.key}:${value}`)}
                         size=${this.size}
                         position="end"
                         root-class="content-main-between"
@@ -4788,7 +4804,7 @@ class SfTable extends TableElement {
                         }}
                 ></sf-checkbox>
             </div>
-        `;
+        `);
     }
 
     renderFilterOptionVisual(field = {}, option = {}) {
@@ -4865,6 +4881,7 @@ class SfTable extends TableElement {
                 const data = {
                     type: "radio",
                     props: {
+                        id: this.boxId("filter-template", col.key),
                         size: this.size,
                         // A template the host gave no name is the view as it
                         // stands: it is named so, not drawn as an empty row
@@ -4879,7 +4896,7 @@ class SfTable extends TableElement {
                         }
                     }
                 }
-                component = this.renderSmartElement(data.type, data.props);
+                component = keyed(col.key, this.renderSmartElement(data.type, data.props));
             } else {
                 component = html`
                     <div class="flex items-cross-center gap-1/4 flex-1">
@@ -5392,7 +5409,7 @@ class SfTable extends TableElement {
         const density = ["compact", "normal", "spacious"];
         const label = {compact: "viewDensityCompact", normal: "viewDensityNormal", spacious: "viewDensitySpacious"};
         const check = (field, text) => html`<label class="sf-table-settings-row" data-view-option=${field}>
-            <sf-checkbox size=${size} ?checked=${view[field] === true}
+            <sf-checkbox id=${this.boxId("view", field)} size=${size} ?checked=${view[field] === true}
                          @change=${(event) => this.setTableView({[field]: Boolean(event.target?.checked ?? event.detail?.checked)}, {everywhere})}></sf-checkbox>
             <span>${this.text(text)}</span></label>`;
         return html`
@@ -5400,7 +5417,7 @@ class SfTable extends TableElement {
                 <div class="sf-table-settings-heading">${this.text('viewDensity')}</div>
                 <div role="radiogroup" aria-label=${this.text('viewDensity')} class="flex flex-col">
                     ${density.map((value) => html`<label class="sf-table-settings-row" data-view-density=${value}>
-                        <sf-radio size=${size} name=${`${this.getInstanceId()}-density`} value=${value} ?checked=${view.density === value}
+                        <sf-radio id=${this.boxId("density", value)} size=${size} name=${`${this.getInstanceId()}-density`} value=${value} ?checked=${view.density === value}
                                   @change=${() => this.setTableView({density: value}, {everywhere})}></sf-radio>
                         <span>${this.text(label[value])}</span></label>`)}
                 </div>
@@ -5409,7 +5426,7 @@ class SfTable extends TableElement {
                 ${check("singleLine", "viewSingleLine")}
                 ${this.getAttribute("vertical-scroll") === "page" ? check("stickyHead", "viewStickyHead") : nothing}
                 ${this.viewPreferenceKey ? html`<div class="sf-table-settings-separator" role="separator"></div>
-                    ${row(this.text('viewEverywhere'), html`<sf-checkbox size=${size} data-view-everywhere ?checked=${everywhere}
+                    ${row(this.text('viewEverywhere'), html`<sf-checkbox id=${this.boxId("view-everywhere")} size=${size} data-view-everywhere ?checked=${everywhere}
                         @change=${(event) => { this._viewEverywhere = Boolean(event.target?.checked ?? event.detail?.checked); this.requestComponentUpdate('view-everywhere'); }}></sf-checkbox>`)}` : nothing}
             </div>`;
     }
@@ -5657,6 +5674,7 @@ class SfTable extends TableElement {
             const data = {
                 type: "checkbox",
                 props: {
+                    id: this.boxId("action", action.id),
                     size: this.size,
                     label: action.name,
                     position: 'end',
@@ -5683,7 +5701,7 @@ class SfTable extends TableElement {
                     }
                 }
             }
-            return this.renderSmartElement(data.type, data.props);
+            return keyed(action.id, this.renderSmartElement(data.type, data.props));
         })
     }
 
@@ -7150,6 +7168,7 @@ class SfTable extends TableElement {
                 ...this.TABLE_SELECT_COLUMN.component,
                 props: {
                     ...(this.TABLE_SELECT_COLUMN.component?.props || {}),
+                    id: this.boxId("select-all"),
                     checked: Boolean(this.state?.settingsChecked),
                     indeterminate: Boolean(this.state?.selectIndeterminate),
                 },
@@ -7601,7 +7620,9 @@ class SfTable extends TableElement {
             return null;
         }
         if (column.key === "select") {
+            const key = this.getRowKey(row);
             return this.createRowComponentCell(column.rowComponent, {
+                ...(key ? {id: this.boxId("row", key)} : {}),
                 checked: this.state.settingsChecked ? true : Boolean(row?.selected || row?.checked),
                 value: row?.id ?? row?.value ?? "",
                 ariaLabel: this.getRowSelectLabel(row),
