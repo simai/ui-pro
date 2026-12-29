@@ -11,16 +11,17 @@ import {cardClass, drawn, fromSource, handlers} from './fixtures/class-harness.m
 // there; with its row taken out it goes (sf-view-properties 1.42.20).
 function items() {
   const edits = [];
+  const said = [];
   const set = fromSource('src/smart/view-properties/js/set-fields.js', 'renderSetField', {...decimals, ...money, ...requisites, ...rows, keyed: (_key, one) => one,
-    pageLocale: () => 'en', pageText: (_table, key) => key, renderViewField: () => null, fieldError: (message) => (message ? `<${message}>` : ''),
+    pageLocale: () => 'en', pageText: (_table, key) => key, renderViewField: () => null, fieldError: (message, {own}) => { said.push([message ?? null, own]); return ''; },
     renderEditField: (field, _value, host) => { edits.push([field.key, host]); return 'control'; }});
   const node = {entriesKey: {}, requestComponentUpdate() {}};
   const field = {key: 'plan', propertyType: 'items', columns: [{key: 'share', propertyType: 'percent'}, {key: 'phone', propertyType: 'string'}],
     value: ['10', '20', '30'].map((share) => ({share, phone: 'as it was'}))};
   let error = null;
-  const draw = () => { edits.length = 0; return set(field, field.value, true, {setFieldValue: (_field, value) => { field.value = value; }, setFieldError: (_field, message) => { error = message; }}, {node, size: '1'}); };
+  const draw = () => { edits.length = 0; said.length = 0; return set(field, field.value, true, {setFieldValue: (_field, value) => { field.value = value; }, setFieldError: (_field, message) => { error = message; }}, {node, size: '1'}); };
   const three = ['up', 'down', 'remove'];
-  return {field, held: () => Boolean(error), text: () => drawn(draw()),
+  return {field, held: () => Boolean(error), text: () => drawn(draw()), said: () => { draw(); return said.map(([message, own]) => own && message); },
     share: (row, value) => { handlers(draw(), 'input', '')[row]({target: {value}}); handlers(draw(), 'focusout', '')[row]({}); },
     phone: (row, value, message) => { draw(); const host = edits.find(([key]) => key === `plan[${row}].phone`)[1]; host.setFieldError(null, message); host.setFieldValue(null, value); },
     press: (what, row) => { const all = handlers(draw(), 'click', ''); (what === 'add' ? all.at(-1) : all[row * 3 + three.indexOf(what)])(); },
@@ -58,12 +59,12 @@ test('two wrong shares: the save is held until both are gone, and corrected in t
 test('a phone half typed holds the save after a move and says so in its new place, until it is whole', () => {
   const one = items();
   one.phone(0, '+7 9', 'not whole');
-  assert.ok(!one.text().includes('<not whole>'), 'its own control says it');
+  assert.deepEqual(one.said(), ['not whole', null, null]);
   one.press('down', 0);
-  assert.ok(one.held());
-  assert.equal(one.text().split('<not whole>').length, 2, 'the control drawn anew has no mark of its own');
+  // The place draws another control, which says it (property-view-one-error).
+  assert.deepEqual([one.held(), one.said()], [true, [null, 'not whole', null]]);
   one.phone(1, '+7 900 000-00-00', null);
-  assert.ok(!one.held() && !one.text().includes('<not whole>'));
+  assert.deepEqual([one.held(), one.said()], [false, [null, null, null]]);
 });
 
 test('a refused text gone with its cell: the other wrong cell of the field goes on holding the save', () => {

@@ -515,7 +515,7 @@ function renderItemsTable(field, rows, columns, ctx, {editing, host}) {
                 const control = renderEditField(cellField, value, cellHost, {size: ctx.size});
                 if (!control) return html`<span class="sf-view-items-text">${cellText(column, value, columns, locale, ctx.viewHost) ?? '—'}</span>`;
                 // Its own mark is on the control the row was drawn with before.
-                return html`${control}${fieldError(leftOf(node).has(path) ? errors.get(path) : null)}`;
+                return html`${control}${fieldError(errors.get(path), {own: true})}`;
             }
         }
     };
@@ -719,12 +719,12 @@ function renderCompoundEdit(field, value, host, ctx) {
                     },
                 };
                 const partCtx = {...ctx, path};
-                const control = SET_CONTROLS[part.propertyType]?.edit(partField, held[part.key], partHost, partCtx)
-                    ?? renderEditField(partField, held[part.key], partHost, {size: ctx.size});
+                const drawn = SET_CONTROLS[part.propertyType]?.edit(partField, held[part.key], partHost, partCtx);
+                const control = drawn ?? renderEditField(partField, held[part.key], partHost, {size: ctx.size});
                 return html`
                     <span class="sf-view-fields-part flex flex-col gap-1/4 min-w-0 ${part.width === 'full' ? 'sf-view-fields-part--wide' : ''}" data-part=${part.key}>
                         <span class="sf-view-fields-part-label color-on-surface-variant">${partField.label}${part.required ? html`<span class="color-error" aria-hidden="true"> *</span>` : nothing}</span>
-                        ${control ?? nothing}
+                        ${control ?? nothing}${drawn ? nothing : fieldError(errors.get(path), {own: true})}
                     </span>`;
             })}
         </span>

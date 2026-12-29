@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.20",
+  "version": "1.42.21",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1900,6 +1900,13 @@
         "changes": [
           "version 1.42.20 (2026-12-29): a patch. A wrong cell of an items field goes on holding the save when a row is added, moved or taken out, and is marked where its row stands: the mistakes of every row were forgotten and a share of 200 % could be sent. A row taken out takes its own mistakes along"
         ]
+      },
+      {
+        "from": "1.42.20",
+        "to": "1.42.21",
+        "changes": [
+          "A field whose control reported a mistake and is then drawn anew (another section and back, a condition) says it under itself again; it held the save with no reason in sight. So do the part of a compound field and the cell of a row."
+        ]
       }
     ]
   },
@@ -1913,7 +1920,7 @@
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "08b82ef7188f8ebeb09aa6dc331c9c2ab4136ca30d7f02f35f79ee3552a75407"
+        "sha256": "5b0295d1a2b7bbc858e57b8dcedf89390bd5be614236512e52535bee71da1bd0"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -1925,7 +1932,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-error.js",
-        "sha256": "f0a378dd42b9385e508cf5957524ef9ec354a8f26a49a6625b38a0f0a8258cd8"
+        "sha256": "9159274ca08a1e138a9e4e182eb4283d461f57bf7cd70855d556976f60bd3e54"
       },
       {
         "path": "src/smart/view-properties/js/field-validity.js",
@@ -1961,7 +1968,7 @@
       },
       {
         "path": "src/smart/view-properties/js/set-fields.js",
-        "sha256": "5741f0016e07d2c70af190656c041014210541fdc01c673ea90d3db29d8f1e88"
+        "sha256": "3b7764b898d7790a9fbfe2e21623c2cf771271f90504078e8d96ca2812c43254"
       },
       {
         "path": "src/smart/view-properties/rule.js",

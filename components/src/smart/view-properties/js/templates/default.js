@@ -348,8 +348,9 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
     if (!context.configuring && field.when) field = context.conditionedField(field);
     const key = String(field.key ?? '');
     // A message the field's own control draws under itself (port 1.16.0: an
-    // incomplete masked string) is not drawn a second time here; it still
-    // counts among the errors beside Save, and still holds the save.
+    // incomplete masked string) is not drawn a second time here, but where the
+    // field is drawn anew (js/field-error.js); it still counts among the errors
+    // beside Save, and still holds the save.
     const error = context.controlErrors?.has(key) ? null : context.errors.get(key);
 
     const arrangementError = context.configuring ? context.entryError('field', key) : null;
@@ -418,7 +419,7 @@ function renderField(context, field, editing, sectionKey = '', groupKey = '') {
                             <i class="sf-icon sf-icon--size-1/2 sf-property-view-pen" aria-hidden="true">edit</i>
                         </button>`}
             ${context.configuring ? renderFieldActions(context, field, key) : nothing}
-            ${fieldError(editing ? error : null)}
+            ${fieldError(editing ? context.errors.get(key) : null, {own: Boolean(context.controlErrors?.has(key))})}
             ${(!editing && error) || arrangementError
                     ? html`<div class="sf-property-view-field-error color-error" role="alert">${(!editing && error) || arrangementError}</div>`
                     : nothing}

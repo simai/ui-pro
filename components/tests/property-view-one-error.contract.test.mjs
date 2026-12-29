@@ -25,7 +25,7 @@ const value = (...controls) => ({
 function render(error, root) {
   const calls = [];
   const renderField = fromSource(`${CARD}/js/templates/default.js`, 'renderField', {
-    fieldError: (words) => { calls.push(words); return ''; }, renderFieldValue: () => ''});
+    fieldError: (words) => { calls.push(words ?? null); return ''; }, renderFieldValue: () => ''});
   const text = drawn(renderField({configuring: false, errors: new Map(error ? [['name', error]] : []), mayEdit: true, component: {}}, {key: 'name', label: 'Name'}, true));
   return {calls, lines: text.split('sf-property-view-field-error').length - 1, root};
 }
@@ -62,6 +62,54 @@ function directive() {
   return {FieldError: fromSource(`${CARD}/js/field-error.js`, 'FieldErrorDirective', {Directive: class {}, PartType: {CHILD: 2}, directive: (one) => one,
     OWN_ERROR_CONTROLS: JSON.parse(own.replaceAll("'", '"'))})};
 }
+
+// A phone half typed, another section and back (sf-view-properties 1.42.21): the control
+// that said it is gone, the text and the shut Save stay.
+const HALF = 'Not whole';
+const own = {own: true};
+const at = (...controls) => ({type: 2, parentNode: {querySelector: () => value(...controls)}});
+const says = (input) => [input.getAttribute('error-message'), input.hasAttribute('invalid')];
+
+test('a field drawn anew with a mistake its control reported says it, and lets go the moment it is right', () => {
+  const {FieldError} = directive();
+  const input = node('sf-input');
+  const one = new FieldError(at(input));
+  one.update(at(input), [HALF, own]);
+  assert.deepEqual(says(input), [HALF, true]);
+  one.update(at(input), [HALF, own]);
+  assert.deepEqual(says(input), [HALF, true], 'typed on and not whole yet');
+  one.update(at(input), [null, {own: false}]);
+  assert.deepEqual([...input.attributes.keys()], [], 'right');
+  one.update(at(input), [HALF, own]);
+  assert.deepEqual(says(input), [null, false], 'typed wrong again in this control: its own to say');
+});
+
+test('the control a mistake is made in says it alone, and one that says it already is left as it is', () => {
+  const {FieldError} = directive();
+  const typed = node('sf-input');
+  const one = new FieldError(at(typed));
+  one.update(at(typed), [undefined, {own: false}]);
+  one.update(at(typed), [HALF, own]);
+  assert.deepEqual([...typed.attributes.keys()], []);
+  const amount = node('sf-input', {invalid: '', 'error-message': 'At most 100'});
+  const other = new FieldError(at(amount));
+  other.update(at(amount), ['At most 100', own]);
+  other.update(at(amount), [null, {own: false}]);
+  assert.deepEqual(says(amount), ['At most 100', true], 'drawn and taken off by its own template');
+  const rows = {...value(node('sf-input')), querySelector: (selector) => (selector.includes('.sf-view-items') ? {} : null)};
+  const part = {type: 2, parentNode: {querySelector: () => rows}};
+  assert.equal(drawn(new FieldError(part).update(part, ['Cells are wrong', own])), '', 'the rows say it in their cells');
+});
+
+test('the card hands the mistake a control reported to the one place that says it', () => {
+  const calls = [];
+  const renderField = fromSource(`${CARD}/js/templates/default.js`, 'renderField', {fieldError: (...given) => { calls.push(given); return ''; }, renderFieldValue: () => ''});
+  const draw = (controlErrors, editing) => renderField({errors: new Map([['name', HALF]]), controlErrors, mayEdit: true, component: {}}, {key: 'name'}, editing);
+  draw(new Set(['name']), true);
+  draw(new Set(), true);
+  draw(new Set(['name']), false);
+  assert.deepEqual(calls.map(([words, more]) => [words, more?.own]), [[HALF, true], [HALF, false], [null, true]]);
+});
 
 test('the controls that say an error are the ones the pinned sf-form knows', (t) => {
   const form = join(root, 'src/smart/form/index.js');

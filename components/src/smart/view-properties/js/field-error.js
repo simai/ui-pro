@@ -74,22 +74,29 @@ class FieldErrorDirective extends Directive {
         this.control = null;
         this.message = '';
         this.target = null;
+        this.anew = null;
     }
 
     render() {
         return nothing;
     }
 
-    update(part, [message, {missing = false} = {}]) {
-        const words = message ? String(message) : '';
+    // `own`: the control reported the mistake itself (setFieldError) and says it, but
+    // only the one it was made in. Drawn anew with it (another section and back), the
+    // field says it from here, unless its control does already or its cells do.
+    update(part, [message, {missing = false, own = false} = {}]) {
         const parent = part.parentNode;
         const root = parent?.querySelector?.(':scope > .sf-property-view-field-value') ?? parent;
+        if (!message || !own) this.anew = false;
+        else this.anew ??= !root?.querySelector?.(COMPOSITE) && !speakingControl(root)?.hasAttribute('invalid');
+        const words = message && (!own || this.anew) ? String(message) : '';
         const control = words ? speakingControl(root, {missing}) : null;
         if (this.control && this.control !== control) this.release();
         if (control) {
             if (control.getAttribute('error-message') !== words) control.setAttribute('error-message', words);
             if (!control.hasAttribute('invalid')) control.setAttribute('invalid', '');
-            control.setAttribute(HOST_MARK, '');
+            // Its own mistake the control takes off itself, the moment it is right.
+            if (!own) control.setAttribute(HOST_MARK, '');
             this.control = control;
             this.message = words;
         }

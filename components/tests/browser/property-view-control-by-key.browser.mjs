@@ -14,7 +14,7 @@
 //   in the first one the field shows the value it holds, for the text is not kept over the
 //   turn (a known limit), with no mistake under it, and Save is open again;
 // - mask: a phone half typed is kept over the same turn, for it is written as typed: Save is
-//   shut, and the field says why. By a unit it does not in 1.42.20: expected red until then.
+//   shut, and the field says why (1.42.21), until it is whole.
 // sf-input-date keeps a text it refuses since 1.19.0; over an older one every scene fails
 // at «the text is kept» and says nothing about the card.
 import {probe} from '../fixtures/probe-stand.mjs';
