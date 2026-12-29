@@ -1,6 +1,7 @@
 import {validityWords} from "../../helpers/form-field.js";
 
-// Ported as it is from the View set (view-common/field-validity.js, ui-view e6b229600).
+// Ported from the View set (view-common/field-validity.js, ui-view e6b229600); the wait for
+// a control that has not drawn itself yet is added here (sf-view-properties 1.42.25).
 //
 // What a drawn field says is wrong with what a person entered into it: a number
 // outside its bounds, a date the field does not take. Asked before a save, for
@@ -73,11 +74,19 @@ export class FieldAsking {
     }
 
     ask(field) {
-        const {reported, rootOf, isOff, isChanged} = this.surface;
+        const {reported, rootOf, fieldOf, isOff, isChanged} = this.surface;
         const key = String(field?.key ?? "");
         if (!key || reported.has(key)) return;
         const root = rootOf(key);
         if (!root) return;
+        // A control judges its value as it draws itself. Until then it refuses nothing,
+        // and that is no answer: what was refused before stands, and it is asked again.
+        const before = this.held.get(key);
+        const fresh = before && controls(root).find((control) => control.localName === before.localName && control.isRendered === false);
+        if (fresh) {
+            fresh.whenRendered(() => { if (this.held.get(key) === before) this.ask(fieldOf(key)); });
+            return;
+        }
         this.hold(key, field.readonly === true || isOff(field) ? null : fieldRefusal(root, {changed: isChanged(key)}));
     }
 
