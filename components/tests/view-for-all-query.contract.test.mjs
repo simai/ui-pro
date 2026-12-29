@@ -12,7 +12,7 @@ const settle = async () => { for (let turn = 0; turn < 8; turn += 1) await tick(
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const ALL = Array.from({length: 450}, (_, at) => ({id: `r${at + 1}`, revision: '1', actions: ['view'], title: `${at % 9 === 4 ? 'billing' : 'other'} ${at}`, kind: ['module', 'service', 'report'][at % 3]}));
 
-async function list({perPage = 25} = {}) {
+async function list({perPage = 25, counts = true} = {}) {
   const {SfPagination} = await loadPagination();
   const view = new DataView();
   const Table = tableClass();
@@ -34,18 +34,20 @@ async function list({perPage = 25} = {}) {
   table.onEmit = (verb, detail) => heard(`sf-view-table-${verb}`, detail, table);
   pagination.sfEmit = (verb, detail) => heard(`sf-pagination-${verb}`, detail, pagination);
   Object.assign(view.shadowRoot, {table, pagination});
-  view._renderBulkBand = () => view;
+  // What the band says, as _renderBulkBand reads it.
+  view._renderBulkBand = () => { const marked = view._bulkIds().length; one.band = marked && {marked, total: pagination.countKnown === false ? null : pagination.total, all: pagination.actionForAll}; return view; };
+  const one = {view, table, pagination, sent: [], hold: null, gone: new Set(), extra: 0};
   connect(view);
-  const one = {view, table, pagination, sent: [], hold: null, gone: new Set()};
   view.setHostPort({version: '1.20.0', capabilities: ['bulk-under-filter', 'row-actions', 'saved-views', 'count-on-request'], raise: async (intent, payload) => {
     if (intent === 'query.change' || intent === 'view.open') {
       if (one.hold) await one.hold;
       const query = intent === 'view.open' ? {search: '', filters: payload.key === 'services' ? {kind: 'service'} : {}, sort: [], page: 1, per_page: perPage} : payload.query;
       const found = ALL.filter((row) => !one.gone.has(row.id) && (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
       const from = ((query.page ?? 1) - 1) * perPage;
-      return {answer: 'applied', ...(payload.sequence == null ? {} : {sequence: payload.sequence}), data: {records: plain(query.sort?.length ? [...found].reverse() : found).slice(from, from + perPage), total: found.length, columns: [{name: 'title'}],
+      return {answer: 'applied', ...(payload.sequence == null ? {} : {sequence: payload.sequence}), data: {records: plain(query.sort?.length ? [...found].reverse() : found).slice(from, from + perPage), ...(counts ? {total: found.length + one.extra} : {has_next: from + perPage < found.length}), columns: [{name: 'title'}],
         echo: {filters_chosen: query.filters ?? {}, search: query.search ?? '', sort: query.sort ?? [], page: query.page ?? 1, per_page: perPage}}};
     }
+    if (intent === 'query.count') return {answer: 'applied', data: {total: ALL.length - one.gone.size}};
     one.sent.push([intent, plain(payload)]);
     if (one.takes) { for (const id of one.takes) one.gone.add(id); setTimeout(() => view.refresh('after-write')); }
     return {answer: 'applied'};
@@ -220,4 +222,73 @@ test('the same list read again keeps the page marked', async () => {
   one.view.refresh('retry');
   await settle();
   assert.equal(one.marked(), 25);
+});
+
+// The desk's return of 25e1f287, B1 to B3 (2026-12-30).
+test('a host that gives no total: the marks stay over a page, an order and more rows', async () => {
+  const one = await list({counts: false});
+  for (const id of ['r1', 'r7']) one.table.applyRowSelection(id, true);
+  await one.go({page: 2}, 'page-change');
+  assert.deepEqual([marks(one), one.band], [[], {marked: 2, total: null, all: false}]);
+  await one.go({page: 1}, 'page-change');
+  assert.deepEqual(marks(one), ['r1', 'r7']);
+  await one.go({page: 2}, 'show-more');
+  assert.deepEqual([one.view.records.length, marks(one)], [50, ['r1', 'r7']]);
+  await one.go({sort: [{key: 'title', direction: 'desc'}], page: 1}, 'sort');
+  assert.deepEqual([marks(one), one.band.marked], [[], 2]);
+});
+
+test('no total, or one asked for before: after an action done the marks of the pages not shown go', async () => {
+  for (const asked of [false, true]) {
+    const one = await list({counts: false});
+    if (asked) { await one.view.count(); assert.equal(one.view.countKnown, true); }
+    one.table.applyRowSelection('r1', true);
+    await one.go({page: 2}, 'page-change');
+    one.table.applyRowSelection('r30', true);
+    one.table.applyRowSelection('r31', true);
+    one.takes = ['r1', 'r30'];
+    assert.equal((await one.apply())[0][1].record_ids.length, 3);
+    await settle();
+    assert.deepEqual([marks(one), one.view._bulkIds().length, one.band.marked], [['r31'], 1, 1], asked ? 'asked for before' : 'no total');
+  }
+});
+
+test('the marked ones deleted from a page without a mark: the band goes with them', async () => {
+  const one = await list();
+  for (const id of ['r1', 'r7']) one.table.applyRowSelection(id, true);
+  await one.go({page: 2}, 'page-change');
+  assert.deepEqual(one.band, {marked: 2, total: 450, all: false});
+  one.takes = ['r1', 'r7'];
+  assert.equal((await one.apply()).length, 1);
+  await settle();
+  assert.deepEqual([one.band, one.pagination.selectedCount, one.view._bulkIds().length], [0, 0, 0]);
+});
+
+test('all chosen by one number and the list has another: nothing goes, the new one is shown, the next press is for it', async () => {
+  for (const [what, turn] of Object.entries({
+    'a page turned': (one) => one.go({page: 2}, 'page-change'),
+    'read again': async (one) => { one.view.refresh('after-write'); await settle(); },
+  })) {
+    const one = await list();
+    const said = [];
+    one.view._showAnswer = (intent, answer) => said.push([intent, answer.answer, answer.current_total]);
+    one.all();
+    assert.equal(one.band.total, 450);
+    one.extra = 10;
+    await turn(one);
+    assert.deepEqual([one.band.total, one.band.all], [460, true], `${what}: the band says the number of now`);
+    said.length = 0;
+    assert.deepEqual(await one.apply(), [], what);
+    assert.deepEqual([said, one.band.total], [[['bulk.apply_under_filter', 'conflict', 460]], 460], what);
+    assert.deepEqual((await one.apply()).map(([intent, payload]) => [intent, payload.confirmed_total]), [['bulk.apply_under_filter', 460]], what);
+  }
+});
+
+test('all chosen where no number is known: it is asked for, and the action goes by it', async () => {
+  const one = await list({counts: false});
+  one.all();
+  await settle();
+  assert.equal(one.band.total, 450);
+  await one.go({page: 2}, 'page-change');
+  assert.deepEqual((await one.apply()).map(([intent, payload]) => [intent, payload.confirmed_total]), [['bulk.apply_under_filter', 450]]);
 });

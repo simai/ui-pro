@@ -1225,15 +1225,17 @@ class SfDataView extends DataViewElement {
 
     // The same query read again: a record that stood on the page and stands there
     // no more has gone or moved, and its mark goes with it. Where an action over
-    // several records made the list shorter so do the marks of the pages not
-    // shown: nothing says which of their records are there.
-    _dropGoneMarks(again) {
-        const fell = this._actedOf !== undefined && !(this.total >= this._actedOf);
+    // several records made the list shorter, or no number tells that it did not,
+    // so do the marks of the pages not shown: nothing says which of their records
+    // are there. `counted`: the number came with this very answer.
+    _dropGoneMarks(again, counted) {
+        const fell = this._actedOf !== undefined && !(counted && this.total >= this._actedOf);
+        const none = counted && this.total === 0;
         this._actedOf = undefined;
         if (!this._marks?.size) return;
         const here = new Set(this.records.map((record) => String(record?.id)));
         for (const id of [...this._marks.keys()]) {
-            if (!here.has(id) && (fell || !this.total || again && this._drawnIds?.has(id))) this._marks.delete(id);
+            if (!here.has(id) && (fell || none || again && this._drawnIds?.has(id))) this._marks.delete(id);
         }
     }
 
@@ -1417,7 +1419,9 @@ class SfDataView extends DataViewElement {
             this.sfEmit("tree", {intent, payload: copy(payload)});
         }
         if (intent === "view.open") this._dropChoice();
-        const {epoch, total} = this;
+        const {epoch} = this;
+        // The number an action finds; none known, no later one says that nothing went.
+        const total = this.countKnown && this.totalExact ? this.total : Infinity;
         // «Показать ещё»: what is on screen answers the query still, so only a
         // refusal of access takes it.
         const more = query && this.continuing;
@@ -1495,6 +1499,7 @@ class SfDataView extends DataViewElement {
                 // text, or the view's own words. No notice over it: the state
                 // and the live region already say it.
                 this.records = [];
+                this._marks = null;
                 this.appended = null;
                 this.total = 0;
                 this.countKnown = false;
@@ -1509,6 +1514,7 @@ class SfDataView extends DataViewElement {
                 // A refused list shows nothing it had: the rows of the last
                 // allowed answer stayed under «no access» (docs trial 4).
                 this.records = [];
+                this._marks = null;
                 this.appended = null;
                 this.total = 0;
                 this.countKnown = false;
@@ -1700,6 +1706,7 @@ class SfDataView extends DataViewElement {
                 cursor: tree.cursor ?? null, append: this._treeAppend.delete(parent),
             });
             this.records = knownRecords(this.tree);
+            for (const id of [...this._marks?.keys() ?? []]) if (this._drawnIds?.has(id) && !this.tree.nodes.has(id)) this._marks.delete(id);
             this._renderProjection();
             return;
         }
@@ -1775,6 +1782,7 @@ class SfDataView extends DataViewElement {
             const listOf = this._choiceKey();
             if (this._listOf !== undefined && this._listOf !== listOf) this._dropChoice();
             this._listOf = listOf;
+            this._dropGoneMarks(this._drawnQuery === canonical(this.query), Number.isSafeInteger(data.total) && this.totalExact);
         }
         // The search box says what the list is searched for, whoever set it: a
         // changeQuery({search}) from page code filtered the rows and left the
@@ -1881,11 +1889,28 @@ class SfDataView extends DataViewElement {
         );
     }
 
+    // The number of all that the query on screen finds, where it is known.
+    _exactTotal() {
+        const asked = this._countKey();
+        return this.countKnown && this.totalExact && (this._totalOf ?? asked) === asked ? this.total : null;
+    }
+
     // All were chosen in one list and another one is asked for: nothing is sent.
+    // Nor where the list has another number than the one all were chosen by: the
+    // band says the new one, and the next press is for that.
     _applyToAll(action, total) {
-        if (!this._allOf || this._allOf === this._choiceKey()) return this.applyUnderFilter(action, total);
-        this._dropChoice();
-        const answer = {answer: "unavailable", reason: "list-loading"};
+        const all = this._allOf;
+        const now = this._exactTotal();
+        let answer = null;
+        if (all && all.key !== this._choiceKey()) {
+            this._dropChoice();
+            answer = {answer: "unavailable", reason: "list-loading"};
+        } else if (all && now !== null && now !== all.total && !this.searchHidesForAll) {
+            all.total = now;
+            this._renderBulkBand();
+            answer = {answer: "conflict", reason: "total-counted", current_total: now};
+        }
+        if (!answer) return this.applyUnderFilter(action, total);
         this._showAnswer("bulk.apply_under_filter", answer);
         return Promise.resolve(answer);
     }
@@ -2425,7 +2450,6 @@ class SfDataView extends DataViewElement {
             const drawn = canonical(this.query);
             const turned = this._drawnQuery !== undefined && this._drawnQuery !== drawn;
             this._drawnQuery = drawn;
-            this._dropGoneMarks(!turned);
             if (Array.isArray(this.appended)) {
                 // Appending leaves the rows already on screen untouched, so a
                 // row that was checked stays checked: the checkbox state lives
@@ -2534,6 +2558,9 @@ class SfDataView extends DataViewElement {
             select.replaceChildren(new Option(pageText(DATA_VIEW_TEXT, "currentViewText", this), ""), ...this.savedViews.map((view) => new Option(view.label, view.key)));
             select.value = this.savedViews.some((view) => view.key === previous) ? previous : "";
         }
+        // The table tells of its own marks alone; those of the pages not shown and
+        // the number of the list may be others now.
+        this._renderBulkBand();
     }
 
     saveView(view = {}) { return this._saveView(view, this.query); }
@@ -2957,6 +2984,7 @@ class SfDataView extends DataViewElement {
         if (!this.totalExact || (this._totalOf ?? asked) !== asked) {
             return this.count("action-for-all").then((answer) => {
                 if (!(this.totalExact && answer?.answer === "applied")) return answer;
+                if (this._allOf) this._allOf.total = this.total;
                 this._renderBulkBand();
                 return {answer: "conflict", reason: "total-counted", current_total: this.total};
             });
@@ -2975,6 +3003,7 @@ class SfDataView extends DataViewElement {
             if (answer?.answer === "conflict" && asked === this._countKey() && Number.isSafeInteger(current) && current >= 0) {
                 this.total = current;
                 this.totalExact = true;
+                if (this._allOf) this._allOf.total = current;
                 this.pagination?.setState?.({total: current, countKnown: true, totalExact: true});
                 this._renderBulkBand();
             }
@@ -3010,6 +3039,7 @@ class SfDataView extends DataViewElement {
         this.totalExact = answer.data.total_exact !== false;
         this.countedQuery = requested;
         this._totalOf = requested;
+        if (this._allOf) this._allOf.total ??= this._exactTotal();
         this.pagination?.setState?.({counting: false, countKnown: true, totalExact: this.totalExact, total});
         if (reason === "last-page") this.pagination?.lastPage?.();
         return answer;
@@ -3127,7 +3157,7 @@ class SfDataView extends DataViewElement {
             // The chooser and For-all live in the band now; the pagination still
             // holds their state, so the band is redrawn when it changes.
             if (event.type === "sf-pagination-action-for-all-change") {
-                this._allOf = event.detail?.["action-for-all"] ? this._listOf ?? this._choiceKey() : null;
+                this._allOf = event.detail?.["action-for-all"] ? {key: this._listOf ?? this._choiceKey(), total: this._exactTotal()} : null;
             }
             this._renderBulkBand();
             return undefined;
