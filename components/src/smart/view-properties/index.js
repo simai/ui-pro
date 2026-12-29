@@ -2834,7 +2834,8 @@ class SfPropertyView extends PropertyViewElement {
         if (value === undefined || stored) this.changed.delete(key);
         else this.changed.set(key, value);
         // Any change of a value is a new client key, even one put back later.
-        if ((this.changed.has(key) ? JSON.stringify(this.changed.get(key)) : undefined) !== held) this.saveKeys.forget();
+        const entered = (this.changed.has(key) ? JSON.stringify(this.changed.get(key)) : undefined) !== held;
+        if (entered) this.saveKeys.forget();
         this.errors.delete(key);
         // An image taken out or replaced: its file on the way is of no use.
         const uploads = this.uploads.get(key);
@@ -2842,7 +2843,11 @@ class SfPropertyView extends PropertyViewElement {
             this.uploads.set(key, uploads.filter((item) => !item.replaces || this._chosenHere(key, item)));
             this._fileSettled();
         }
-        if (this.askedErrors.has(key)) this.askedErrors.ask(field);
+        // Another value given by the page to a field that is not on screen: the mistake was
+        // of the value before it, and there is no control to ask. What a control sends as it
+        // goes is typed, and its mistake stays.
+        if (entered && !this._typing && this.inputErrors.has(key) && !this._fieldRoot(key)) this._forgetEntry(key);
+        else if (this.askedErrors.has(key)) this.askedErrors.ask(field, {changed: entered ? (this._typing ? "typed" : "given") : null});
         // A confirmation described the save as it stood; an entry changed after
         // it is a different save, and the question goes until save is pressed again.
         // What was to open once it was given goes with it: it opened after some
@@ -2852,6 +2857,22 @@ class SfPropertyView extends PropertyViewElement {
         this._forgetGoneEntries();
         this.requestComponentUpdate("changed");
         return this;
+    }
+
+    // The value a control sends, unlike one the page gives (changeField).
+    _typeField(field, value) {
+        this._typing = true;
+        try {
+            return this.changeField(field, value);
+        } finally {
+            this._typing = false;
+        }
+    }
+
+    _forgetEntry(key) {
+        this.inputErrors.delete(key);
+        this.controlErrors.delete(key);
+        this.askedErrors.delete(key);
     }
 
     _clearInputs() {
@@ -3393,9 +3414,7 @@ class SfPropertyView extends PropertyViewElement {
         this.changed = new Map(left);
         for (const key of [...this.inputErrors.keys()]) {
             if (left.has(key)) continue;
-            this.inputErrors.delete(key);
-            this.controlErrors.delete(key);
-            this.askedErrors.delete(key);
+            this._forgetEntry(key);
         }
         this.errors.clear();
         this.conflict = null;

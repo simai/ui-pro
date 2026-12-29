@@ -37,24 +37,25 @@ function open({wide}, {tag, says}) {
   Object.defineProperty(one, 'showRare', {get: () => rare});
   one.toggleAttribute = (_name, on) => { rare = on; };
   const control = (isRendered) => ({localName: tag, isConnected: true, isRendered, querySelectorAll: () => [], addEventListener() {},
-    get said() { return this.isRendered ? says(one.changed.get('one') ?? 0) : ''; },
+    // A value typed is judged at once, drawn or not.
+    get said() { return this.isRendered || this.typed ? says(one.changed.get('one') ?? 0) : ''; },
     get validity() { return {valid: !this.said}; }, get validationMessage() { return this.said; }, sfFormValue: () => String(one.changed.get('one') ?? ''),
     whenRendered(done) { waiting.push(done); }});
   let drawn = control(true);
   one._fieldRoot = (key) => (key === 'one' ? drawn : null);
   // The card draws first; the controls in it draw themselves after.
-  const render = async () => {
+  const render = async ({stuck = false} = {}) => {
     const shown = rare && one.selectedSection === 's1' && (one.wide || one.phoneSection === 's1');
     if (!shown && drawn) { drawn.isConnected = false; drawn = null; }
     if (shown && !drawn) drawn = control(false);
     for (const done of after.splice(0)) done();
     const between = one.inputErrors.get('one') ?? null;
-    if (drawn) drawn.isRendered = true;
-    for (const done of waiting.splice(0)) done();
+    if (drawn && !stuck) drawn.isRendered = true;
+    if (!stuck) for (const done of waiting.splice(0)) done();
     await later();
     return between;
   };
-  return {one, field, render, shows: () => one.templateContext().errors.get('one') ?? null};
+  return {one, field, render, control: () => drawn, lose: () => { drawn = {localName: tag, isConnected: true, querySelectorAll: () => []}; }, shows: () => one.templateContext().errors.get('one') ?? null};
 }
 
 for (const [way, [size, away, back]] of Object.entries(WAYS)) for (const [name, kind] of Object.entries(KINDS)) {
@@ -62,7 +63,7 @@ for (const [way, [size, away, back]] of Object.entries(WAYS)) for (const [name, 
     const {one, field, render, shows} = open(size, kind);
     one.createTemplateContext = (context) => context;
     const said = kind.says(kind.typed);
-    one.changeField(field, kind.typed);
+    one._typeField(field, kind.typed);
     assert.equal(shows(), null, 'nothing is said early');
     away(one);
     await render();
@@ -71,7 +72,7 @@ for (const [way, [size, away, back]] of Object.entries(WAYS)) for (const [name, 
     back(one);
     assert.equal(await render(), said, 'before the control has drawn itself');
     assert.equal(shows(), said, 'at the field');
-    one.changeField(field, kind.right);
+    one._typeField(field, kind.right);
     assert.equal(shows(), null, 'right');
   });
 }
@@ -97,7 +98,7 @@ test('a phone half typed stays at the field the same way', async () => {
     const {one, field, render, shows} = open(size, {tag: 'sf-input', says: () => ''});
     one.createTemplateContext = (context) => context;
     one.reportFieldError(field, 'not whole');
-    one.changeField(field, '+7 9');
+    one._typeField(field, '+7 9');
     away(one);
     await render();
     back(one);
@@ -116,6 +117,80 @@ test('the wait of a control for a record that is gone says nothing of the next o
   one.whenRendered = () => {};
   one._clearInputs();
   one.changed.clear();
+  await render();
+  assert.equal(shows(), null);
+});
+
+// sf-view-properties 1.42.26.
+const NUMBER = KINDS['a number over its maximum'];
+const [TAB, AWAY, BACK] = WAYS['another tab and back'];
+async function awayWithMistake() {
+  const card = open(TAB, NUMBER);
+  card.one.createTemplateContext = (context) => context;
+  card.one._typeField(card.field, 500);
+  AWAY(card.one);
+  await card.render();
+  await card.one.saveAll();
+  assert.equal(card.shows(), 'at most 100');
+  return card;
+}
+
+test('a control that never finishes drawing keeps the mistake, and it is typed right or left all the same', async () => {
+  const {one, field, render, shows, control} = await awayWithMistake();
+  BACK(one);
+  await render({stuck: true});
+  assert.equal(shows(), 'at most 100');
+  assert.equal((await one.saveAll())?.reason, 'input_invalid');
+  AWAY(one);
+  await render({stuck: true});
+  assert.equal(one.selectedSection, 's2', 'left');
+  BACK(one);
+  await render({stuck: true});
+  control().typed = true;
+  one._typeField(field, 700);
+  assert.equal(shows(), 'at most 100', 'typed wrong again');
+  one._typeField(field, 50);
+  assert.equal(shows(), null, 'typed right');
+});
+
+test('a control whose component did not load keeps the mistake', async () => {
+  const {one, field, render, shows, lose} = await awayWithMistake();
+  BACK(one);
+  lose();
+  await render({stuck: true});
+  assert.equal(shows(), 'at most 100');
+  assert.equal((await one.saveAll())?.reason, 'input_invalid');
+  one._clearInputs();
+  assert.equal(shows(), null, 'cancelled');
+});
+
+test('a value the page gives while the section is away lets its mistake go; what a control sends as it goes does not', async () => {
+  const {one, field, shows} = await awayWithMistake();
+  one.changeField(field, 500);
+  assert.equal(shows(), 'at most 100', 'the same value');
+  one._typeField(field, 501);
+  assert.equal(shows(), 'at most 100', 'sent late by a control');
+  one.changeField(field, 50);
+  assert.equal(shows(), null);
+  const phone = open(TAB, {tag: 'sf-input', says: () => ''});
+  phone.one.createTemplateContext = (context) => context;
+  phone.one.reportFieldError(phone.field, 'not whole');
+  phone.one._typeField(phone.field, '+7 9');
+  AWAY(phone.one);
+  await phone.render();
+  phone.one.changeField(phone.field, '+7 900 000-00-00');
+  assert.equal(phone.shows(), null, 'a phone');
+});
+
+test('a value the page gives to a field on screen is judged once the control has it', async () => {
+  const {one, field, render, shows, control} = await awayWithMistake();
+  BACK(one);
+  await render();
+  let has = 500;
+  Object.defineProperty(control(), 'said', {get: () => NUMBER.says(has)});
+  one.changeField(field, 50);
+  assert.equal(shows(), 'at most 100');
+  has = 50;
   await render();
   assert.equal(shows(), null);
 });

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.25",
+  "version": "1.42.26",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1935,6 +1935,13 @@
         "changes": [
           "version 1.42.25 (2026-12-29): a patch. What a field refuses (a number over its maximum, a date out of its bounds, a text of a wrong form) stays said at it after another section, the phone's list of the sections or the hidden rare fields and back, until the value is right. The field drawn anew was asked before its control had judged the value, so the mark went and the save was open again"
         ]
+      },
+      {
+        "from": "1.42.25",
+        "to": "1.42.26",
+        "changes": [
+          "A held mistake goes when its value is put right by typing before the control has drawn itself, or by the page while the field is off screen."
+        ]
       }
     ]
   },
@@ -1944,7 +1951,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "829fc9215939994a1b9371a9704e9d0633008c45b82cd12faf5f6f2cd7a72671"
+        "sha256": "9c1805c7af85a6ce3486862df180eb400f739069ee60f43f830b35a5e1ec0057"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -1964,7 +1971,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-validity.js",
-        "sha256": "f6ccf4377a70e4fe224bb582cabc141a938b8ea144be6755e348434da2096cfb"
+        "sha256": "542b2c5219766ae819e41374d4d5b21b2cd37faf3be3b79ef979f7b2b643baa1"
       },
       {
         "path": "src/smart/view-properties/js/conditions.js",
@@ -1972,7 +1979,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-value.js",
-        "sha256": "76ab23330813ee3eb046318910a10d381ac3c3f36d203ccc1a786fac592eae4a"
+        "sha256": "b9bd9234224f6a08cc0206799285713dfcc2e5a7bfc35597d1f7f6680a057fa3"
       },
       {
         "path": "src/smart/view-properties/js/requisites.js",

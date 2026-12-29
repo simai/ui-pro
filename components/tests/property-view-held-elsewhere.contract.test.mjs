@@ -88,7 +88,7 @@ test('a phone half typed and hidden by its condition holds no save, and holds it
   one._fieldRoot = () => null;
   one._raiseSave = async (intent, {values}) => { sent.push([intent, values]); return null; };
   one.reportFieldError(PHONE, 'not whole');
-  one.changeField(PHONE, '+7 9');
+  one._typeField(PHONE, '+7 9');
   assert.equal((await one.saveAll())?.reason, 'input_invalid');
   one.changeField(KIND, 'x');
   await one.saveAll();

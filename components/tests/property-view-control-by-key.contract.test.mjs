@@ -71,7 +71,7 @@ test('the mistake of a half-typed date goes with its control, and holds the save
       selectedSection: 's1', record: {}, wide: true, hostPort: {version: '1.24.0'}, _readShownGroups() {}, _sectionChanged() {}, whenRendered: (done) => { drawnThen = done; }});
     Object.defineProperty(one, 'openAll', {value: true});
     one._fieldRoot = (key) => (one._fieldsOnScreen().here.some((field) => field.key === key) ? {} : null);
-    const control = {isConnected: true, addEventListener() {}};
+    const control = {localName: 'sf-input-date', isConnected: true, addEventListener() {}};
     one.askedErrors.hold('from', {control, message: 'no such date'});
     one.askedErrors.askAll = () => {};
     return {one, control, draw: () => { const done = drawnThen; drawnThen = null; done?.(); }, held: () => [...one.inputErrors.keys()]};

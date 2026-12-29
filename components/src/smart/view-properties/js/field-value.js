@@ -25,7 +25,7 @@ export function renderFieldValue(context, field, editing, {disabled = false} = {
     const still = context.component.drawnFor?.() ?? (() => true);
     const own = (send) => (...given) => (still() ? send(...given) : null);
     const editHost = {
-        setFieldValue: own((target, value) => context.component.changeField(target, value)),
+        setFieldValue: own((target, value) => context.component._typeField(target, value)),
         // A control that knows its entry is not a value yet says so here (port
         // 1.16.0: a masked string that does not fill its mask); the view holds
         // both saves until it is completed or cleared.

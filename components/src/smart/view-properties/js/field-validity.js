@@ -73,19 +73,25 @@ export class FieldAsking {
         for (const field of fields) this.ask(field);
     }
 
-    ask(field) {
+    // `changed`: the value was changed just now, "typed" in the control or "given" by the page.
+    ask(field, {changed = null} = {}) {
         const {reported, rootOf, fieldOf, isOff, isChanged} = this.surface;
         const key = String(field?.key ?? "");
         if (!key || reported.has(key)) return;
         const root = rootOf(key);
         if (!root) return;
-        // A control judges its value as it draws itself. Until then it refuses nothing,
-        // and that is no answer: what was refused before stands, and it is asked again.
         const before = this.held.get(key);
-        const fresh = before && controls(root).find((control) => control.localName === before.localName && control.isRendered === false);
-        if (fresh) {
-            fresh.whenRendered(() => { if (this.held.get(key) === before) this.ask(fieldOf(key)); });
-            return;
+        if (before) {
+            // A control judges its value as it draws itself. Until then it refuses nothing,
+            // and that is no answer: what was refused before stands, and it is asked again.
+            // One that never gets there, or has no component, keeps it. Typed into all the
+            // same, it judges what is typed at once.
+            const fresh = [...(root.querySelectorAll?.("*") ?? []), root].find((node) => node.localName === before.localName && (node.isRendered === false || !node.validity));
+            const again = () => { if (this.held.get(key) === before) this.ask(fieldOf(key)); };
+            if (fresh) fresh.whenRendered?.(again);
+            // Given by the page, the value reaches the control as it draws itself again.
+            else if (changed === "given") before.whenRendered?.(again, {next: true});
+            if (fresh && !(changed === "typed" && fresh.validity)) return;
         }
         this.hold(key, field.readonly === true || isOff(field) ? null : fieldRefusal(root, {changed: isChanged(key)}));
     }
