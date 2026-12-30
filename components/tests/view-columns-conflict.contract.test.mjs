@@ -290,6 +290,19 @@ test('the order changed in both windows: this person\'s as one, whatever the oth
   assert.deepEqual([one.order(), two.order()], ['acb', 'acb']);
 });
 
+// Column by column it would be an order nobody chose: of «bac» over «abc» two numbers are
+// changed, and beside the third of «cab» they read «bca».
+test('the order of this window is taken as one, not by the columns whose numbers changed', async () => {
+  const [one, two] = await pair({a: {order: 0}, b: {order: 1}, c: {order: 2}});
+  one.table.applyColumnOrder(['c', 'a', 'b'], {});
+  await settle();
+  two.table.applyColumnOrder(['b', 'a', 'c'], {});
+  await settle();
+  assert.deepEqual([one.order(), two.order()], ['cab', 'bac']);
+  await two.edit('a', {width: '90px'});
+  assert.deepEqual([...KEYS].sort((x, y) => one.layer.columns[x].order - one.layer.columns[y].order).join(''), 'bac');
+});
+
 test('the order changed in the other window alone is the other window\'s', async () => {
   const [one, two] = await pair();
   one.table.applyColumnOrder(['b', 'c', 'a'], {});

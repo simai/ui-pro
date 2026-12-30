@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {SaveKeys} from '../src/smart/view-properties/js/client-key.js';
-import {cardClass} from './fixtures/class-harness.mjs';
+import {cardClass, fromSource} from './fixtures/class-harness.mjs';
 
 // What a person enters while a save is on its way is not lost with its answer
 // (View's sf-view-properties 1.42.0, here without its busy buttons). The real
@@ -277,5 +277,33 @@ test('Cancel during a save of a whole record that is made: only what was typed s
     one.waiting[0].answer(applied({name: 'A'}));
     await first;
     assert.deepEqual([Object.fromEntries(one.changed), field(one, 'name').value], [values, 'A']);
+  }
+});
+
+// The bar as the card draws it, from the card's own context.
+const bar = fromSource('src/smart/view-properties/js/templates/default.js', 'renderActions');
+const bound = (one, name) => {
+  if (Array.isArray(one)) return one.map((part) => bound(part, name)).find((value) => value !== undefined);
+  const at = one?.strings?.findIndex((text) => text.endsWith(`?${name}=`)) ?? -1;
+  return at >= 0 ? one.values[at] : one?.strings ? bound(one.values, name) : undefined;
+};
+
+test('«Создать» shows its loading from the press to the answer, and is drawn again with each', async () => {
+  const ends = [(one) => one.answer(applied({name: 'A'})), (one) => one.answer({answer: 'refused', message: 'No'}), (one) => one.answer({answer: 'unavailable'}), (one) => one.answer(undefined),
+    (one) => one.fail(new TypeError('Failed to fetch'))];
+  for (const [at, end] of [...ends, null].entries()) {
+    const one = card('create');
+    one.createTemplateContext = (context) => context;
+    const drawn = [];
+    one.requestComponentUpdate = (reason) => { if (reason === 'saving') drawn.push(bound(bar({hasHostSlot: () => false, ...one.templateContext()}), 'loading')); };
+    type(one, 'name', 'A');
+    assert.equal(bound(bar({hasHostSlot: () => false, ...one.templateContext()}), 'loading'), false);
+    const first = save(one);
+    assert.deepEqual(drawn, [true], `${at}: drawn with the press`);
+    if (end) {
+      end(one.waiting[0]);
+      await first;
+    } else one.cancelEdit();
+    assert.deepEqual(drawn, [true, false], `${at}: drawn once it is over`);
   }
 });
