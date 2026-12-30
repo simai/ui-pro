@@ -11,6 +11,9 @@
 // field holds none when the answer comes and there is nothing to lose: over such a build a
 // scene ends there and says SKIPPED. That is told by the version of the build, not by the
 // missing text, which is a failure from 1.19.0 on.
+// The scenes: the field was empty; it held a day; it held one of its own and the save puts the
+// inherited day back, by a tick the answer has no more (Larena, over 1.47.1: the day before the
+// answer came back and was saved over the one of the host).
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -21,16 +24,17 @@ if (!/^\d+\.\d+\.\d+$/u.test(dateField)) throw new Error(`sf-input-date of the b
 const [major, minor] = dateField.split('.').map(Number);
 const keepsText = major > 1 || (major === 1 && minor >= 19);
 
-const body = `<main><sf-view-properties id="c" aria-label="Запись" collection="orders" record-id="r1" mode="edit" panel></sf-view-properties></main>
+const BODY = ({name}) => `<main><sf-view-properties id="c" aria-label="Запись" collection="orders" record-id="r1" mode="edit" panel></sf-view-properties></main>
 <script>
 (function(){
   window.sent=[];window.closes=[];window.answered=0;var card=document.getElementById('c');
-  var held={name:'Заказ',day:null,due:null};
+  var held={name:'Заказ',day:${name === 'empty' ? 'null' : "'2026-03-04'"},due:null};
   var record=function(){return {record_id:'r1',collection:'orders',revision:String(window.answered+1),actions:['record.edit'],sections:[
     {key:'s',label:'Основное',groups:[{key:'g',label:'Группа',columns:1,fields:[
       {key:'name',label:'Название',propertyType:'string',value:held.name},
       {key:'day',label:'Дата оплаты',propertyType:'date',value:held.day,when:{visible:{field:'due',op:'empty'}}},
-      {key:'due',label:'Дата отмены',propertyType:'date',value:held.due}]}]}]}};
+      {key:'due',label:'Дата отмены',propertyType:'date',value:held.due}]
+        .concat(${name === 'inherited'}&&!window.answered?[{key:'reset',label:'Вернуть унаследованную дату',propertyType:'boolean',value:false}]:[])}]}]}};
   card.addEventListener('sf-view-properties-close',function(event){event.preventDefault();window.closes.push(event.detail)});
   customElements.whenDefined('sf-view-properties').then(function(){card.setHostPort({version:'1.18.0',capabilities:[],raise:function(intent,p){
     if(intent==='record.load')return Promise.resolve({answer:'applied',record:record()});
@@ -42,8 +46,8 @@ const body = `<main><sf-view-properties id="c" aria-label="Запись" collect
 })();
 </script>`;
 
-const scenes = [{width: 1440, theme: 'light', loads: 3}, {width: 390, theme: 'light', loads: 3}];
-await probe({ok: 'PROPERTY_VIEW_DATE_HIDES_NEIGHBOUR_OK', body, scenes, steps: async ({page, scene, want, press}) => {
+const scenes = ['empty', 'date', 'inherited'].flatMap((name) => [1440, 390].map((width) => ({name, width, theme: 'light', loads: 3})));
+await probe({ok: 'PROPERTY_VIEW_DATE_HIDES_NEIGHBOUR_OK', body: BODY, scenes, steps: async ({page, scene, want, press}) => {
   // The panel stands outside the element.
   const field = (key) => page.locator(`[data-field="${key}"]`).filter({visible: true}).last();
   const input = (key) => field(key).locator('input').first();
@@ -55,9 +59,12 @@ await probe({ok: 'PROPERTY_VIEW_DATE_HIDES_NEIGHBOUR_OK', body, scenes, steps: a
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
 
-  await type('name', 'Заказ 2');
+  want(await input('day').inputValue() === (scene.name === 'empty' ? '' : '04.03.2026'), 'the scene tries nothing: the day before is another', await input('day').inputValue());
+  if (scene.name === 'inherited') await input('reset').click({force: true});
+  else await type('name', 'Заказ 2');
   await press(save());
   await page.waitForFunction(() => window.sent.length === 1);
+  want(JSON.stringify((await state()).sent[0]) === (scene.name === 'inherited' ? '{"reset":true}' : '{"name":"Заказ 2"}'), 'the scene tries nothing: the first save is another', (await state()).sent[0]);
   await type('day', '31.1');
   await input('name').focus();
   await page.waitForTimeout(100);
@@ -66,7 +73,7 @@ await probe({ok: 'PROPERTY_VIEW_DATE_HIDES_NEIGHBOUR_OK', body, scenes, steps: a
   await page.waitForTimeout(400);
   const kept = await input('day').inputValue().catch(() => null);
   if (!keepsText && kept !== '31.1') {
-    console.log(`SKIPPED ${scene.width} ${scene.theme}: sf-input-date ${dateField} keeps no refused text`);
+    console.log(`SKIPPED ${scene.name} ${scene.width} ${scene.theme}: sf-input-date ${dateField} keeps no refused text`);
     return;
   }
   want(kept === '31.1', 'the scene tries nothing: the refused text is not in its field', kept);

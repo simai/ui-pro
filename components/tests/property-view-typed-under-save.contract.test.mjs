@@ -434,3 +434,94 @@ for (const part of ['enabled', 'visible']) test(`a field ${part === 'enabled' ? 
     }
   } finally { page.activeElement = null; }
 });
+
+// Larena, hidden date on 1.29.1 (2026-12-30): the day held before is not empty, and the save may be
+// the one that puts the inherited value back (a tick of its own the answer has no more). The
+// neighbour closes the field and is taken back: the day of the answer, never the one before it,
+// which 1.47.1 wrote among the entries under a text not taken.
+// The number says its text itself (setFieldError): a text not taken there is an entry.
+// Drawn as text (a field turned off or read only): its place is on the page, its control is not.
+function asText(one) {
+  one.controls.day.isConnected = false;
+  const rootOf = one._fieldRoot;
+  one._fieldRoot = (key) => rootOf(key) ?? (key === 'day' ? {isConnected: true, contains: () => false, querySelectorAll: () => [], addEventListener() {}, hasAttribute: () => true} : null);
+}
+class Num extends Day {
+  get validity() { return {valid: true, badInput: false}; }
+  type(text) {
+    this.value = text;
+    this.host.setFieldError(this.field, /^\d*$/u.test(text) ? null : `not a number: ${text}`);
+    this.host.setFieldValue(this.field, text);
+  }
+}
+for (const mode of ['edit', 'group']) for (const part of ['visible', 'enabled']) for (const reset of [false, true]) for (const text of ['31.1', 'number', null]) {
+  test(`${mode}: ${reset ? 'the inherited value put back' : 'another field'} saved, ${text ?? 'nothing'} typed meanwhile, the neighbour makes it not ${part} and is taken back`, async () => {
+    const number = text === 'number';
+    const [OWN, SERVER, WORDS] = number ? ['3', '7', '5x'] : [OLD, NEW, text];
+    const one = card(mode);
+    const {fields} = one.record.sections[0].groups[0];
+    for (const list of [fields, one.sections[0].groups[0].fields]) {
+      list[1].value = OWN;
+      list[2].value = null;
+      list[1].when = {[part]: 'no due'};
+      if (reset && !list.some(({key}) => key === 'day:reset')) list.push({key: 'day:reset', value: false});
+    }
+    if (number) one.controls.day = new Num(one, 'day');
+    one.render();
+    assert.equal(one.controls.day.shown, OWN, 'the scene tries nothing');
+    one.enter(reset ? 'day:reset' : 'name', reset ? true : 'Another');
+    save(one);
+    await settle();
+    if (text) one.controls.day.type(WORDS);
+    const given = applied(mode);
+    Object.assign(given.record.sections[0].groups[0].fields[1], {value: SERVER, when: {[part]: 'no due'}});
+    given.record.sections[0].groups[0].fields[2].value = null;
+    await answer(one, given);
+    assert.equal(one.controls.day.shown, text ? WORDS : SERVER);
+    if (one.editing === null && !one.openAll) one.editGroup('s', 'g');
+    // Closed: hidden, or turned off and drawn as text. Its control is off the page either way.
+    one.enter('due', '2026-12-31');
+    if (part === 'visible') one.controls.day.isConnected = false;
+    else asText(one);
+    await settle();
+    one._forgetGoneEntries();
+    await settle();
+    one.enter('due', null);
+    one.controls.day = new (number ? Num : Day)(one, 'day');
+    await settle();
+    one._forgetGoneEntries(); // as after the draw, which whenRendered waits for
+    await settle();
+    assert.equal(one.controls.day.shown, number ? WORDS : SERVER, 'the day of the answer is back');
+    assert.deepEqual([...one.changed], number ? [['day', WORDS]] : [], 'and nothing is an entry');
+    assert.equal(one.inputErrors.size, number ? 1 : 0, 'no words under a right value');
+    if (number) one.controls.day.type(SERVER);
+    one.enter('name', 'A third');
+    save(one);
+    await settle();
+    assert.deepEqual(values(one), {name: 'A third'});
+  });
+}
+
+test('a field one answer closes and the next opens again holds the day of the last', async () => {
+  for (const mode of MODES.filter((one) => one !== 'create')) {
+    const one = card(mode);
+    one.enter('name', 'Another');
+    save(one);
+    await settle();
+    one.controls.day.type('31.1');
+    // Something typed meanwhile keeps the edit open.
+    one.enter('name', 'A third');
+    const given = applied(mode);
+    given.record.sections[0].groups[0].fields[1].readonly = true;
+    await answer(one, given);
+    asText(one);
+    one._forgetGoneEntries();
+    await settle();
+    save(one);
+    await settle();
+    one.enter('name', 'A fourth');
+    one.controls.day = new Day(one, 'day');
+    await answer(one, applied(mode, '2026-11-20'));
+    assert.deepEqual([one.controls.day.shown, [...one.changed]], ['2026-11-20', [['name', 'A fourth']]], mode);
+  }
+});
