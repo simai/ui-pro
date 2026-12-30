@@ -330,6 +330,10 @@ malformed key (`record_invalid`) and a key seen with other values
 
 After a create the card shows the created record with its edit: it takes mode
 `auto` before the new `record-id`, so the read that follows is not a create's.
+A page that writes another `record-id` or another `collection` while it hears
+`sf-view-properties-created` turns the card there, and what was typed meanwhile is
+dropped as with any other record; one that writes the new number itself, or names the
+collection for the first time, changes nothing (since 1.42.32).
 
 ## What is typed while a save is on its way (since 1.42.2)
 

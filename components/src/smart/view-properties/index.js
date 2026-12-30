@@ -3754,9 +3754,15 @@ class SfPropertyView extends PropertyViewElement {
             this._keepEntries(left);
             if (creating) {
                 const id = answer.record_id ?? answer.record?.record_id ?? null;
+                const [collection, recordId] = [this.collection, this.recordId];
                 this.dispatchEvent(new CustomEvent("sf-view-properties-created", {
-                    bubbles: true, composed: true, detail: {record_id: id, collection: this.collection || null},
+                    bubbles: true, composed: true, detail: {record_id: id, collection: collection || null},
                 }));
+                // The page turned the card elsewhere on hearing it: it stays there. It was
+                // turned back by the number alone, and what was typed meanwhile was saved
+                // under that number into the page's new collection. Turned to the record just
+                // made it goes on; so it does where the collection is named for the first time.
+                if ((collection && this.collection !== collection) || (this.recordId !== recordId && this.recordId !== String(id))) return answer;
                 // The new object is shown as any object is: read, with what
                 // this person may do with it.
                 if (id !== null) {

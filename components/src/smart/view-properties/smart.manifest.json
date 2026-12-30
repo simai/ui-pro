@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.31",
+  "version": "1.42.32",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1977,6 +1977,13 @@
         "changes": [
           "The names SIMAI Framework gives its parts now: sf-sortable-move, sf-tag-close, kind of a tag, bordered of a dropdown, ghost and on-surface-variant of an icon button, label of an option. Nothing is drawn differently."
         ]
+      },
+      {
+        "from": "1.42.31",
+        "to": "1.42.32",
+        "changes": [
+          "A page that writes another record-id or another collection while it hears sf-view-properties-created turns the card there: the card no longer goes back to the number of the record just made, and what was typed meanwhile is not saved under that number in the new collection. The new number written by the page itself, or a collection named for the first time, changes nothing."
+        ]
       }
     ]
   },
@@ -1986,7 +1993,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "dde610776a78a293dc7de086b9987534007800bd33f4f6df7b60bfead0ba2135"
+        "sha256": "6ccfa670e1da5a27ebf7d9956826c8324e8a3799a22274f58499659dfa607daf"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2050,7 +2057,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "926dbe19e9b805f845d1e3346b6a338a16325f024885402b3328756b33cac806"
+        "sha256": "4d3fbf2f0929dfa52e913b456d275de9d8d213525aa9b3a5a904f968c81449d7"
       }
     ],
     "generated_runtime": []

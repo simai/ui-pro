@@ -287,3 +287,78 @@ test('a name typed in the arranging for one record is not written into the arran
   await settle();
   assert.deepEqual(one.sent.map(({intent, collection, view}) => [intent, collection, view.fields.name.label]), [['view.save', 'products', 'typed for the first']]);
 });
+
+// The page hears of the record just made and turns the card at once (sf-view-properties
+// 1.42.32). The card went back to the new number, in the collection the page had chosen,
+// and the next Save wrote what was typed meanwhile into whatever has that number there.
+const makes = async ({turn, typed = false, given, collection = 'orders', before = () => {}}) => {
+  const one = card('create', {collection});
+  const heard = [];
+  one.dispatchEvent = (event) => { if (event.type === 'sf-view-properties-created') { heard.push(event.detail.record_id); turn?.(one); } return true; };
+  one.changeField(NAME, 'sent');
+  one.saveGroup();
+  await settle();
+  if (typed) one.changeField(NAME, 'sent and more');
+  await before(one);
+  await one.waiting.shift()(given ?? {answer: 'applied', record_id: 'new1'});
+  return {one, heard};
+};
+const write = (values) => (one) => { for (const [name, value] of Object.entries(values)) one.setAttribute(name, value); };
+const ANSWERS = {'the number alone': undefined, 'the record': {answer: 'applied', record_id: 'new1', record: record('new1', {collection: 'orders'})}};
+for (const typed of [true, false]) for (const [what, given] of Object.entries(ANSWERS)) {
+  const how = `${typed ? 'typed on' : 'nothing typed'}, answered with ${what}`;
+  test(`the page turns the card to another record on hearing of the new one: it stays there (${how})`, async () => {
+    for (const [values, id, collection] of [
+      [{mode: 'auto', 'record-id': 'r7'}, 'r7', 'orders'],
+      [{mode: 'edit', collection: 'products', 'record-id': 'p5'}, 'p5', 'products'],
+    ]) {
+      const {one, heard} = await makes({turn: write(values), typed, given});
+      assert.deepEqual([heard, one.recordId, one.collection], [['new1'], id, collection]);
+      assert.deepEqual(asked(one), [[id, collection]], 'only the record the page chose is read');
+      empty(Object.assign(one, {sent: []}), 'nothing typed goes over');
+      await one.reads[0].land();
+      assert.equal(one.record.record_id, id);
+      if (one.mode === 'auto') one.editGroup('s', 'g');
+      one.changeField(NAME, 'its own');
+      await save(one);
+      assert.deepEqual(one.sent.map(({record_id: number, collection: where, values: sent}) => [number, where, sent]), [[id, collection, {name: 'its own'}]]);
+    }
+  });
+
+  test(`the page takes another collection on hearing of the new record: nothing is saved there under its number (${how})`, async () => {
+    const {one} = await makes({turn: write({collection: 'products'}), typed, given});
+    assert.deepEqual([one.collection, one.mode, one.recordId], ['products', 'create', '']);
+    await one.reads[0].land();
+    one.sent = [];
+    one.changeField(NAME, 'a product');
+    await save(one);
+    assert.deepEqual(one.sent.map(({intent, collection}) => [intent, collection]), [['record.create', 'products']]);
+  });
+}
+
+test('the page writes the number of the new record itself, or names the collection for the first time: the card goes on', async () => {
+  const number = {mode: 'auto', 'record-id': 'new1'};
+  for (const [collection, values] of [['orders', number], ['', {collection: 'orders'}], ['', {collection: 'orders', ...number}], ['', {...number, collection: 'orders'}]]) {
+    const {one} = await makes({turn: write(values), typed: true, collection});
+    assert.deepEqual([one.recordId, one.collection, Object.fromEntries(one.changed)], ['new1', 'orders', {name: 'sent and more'}], JSON.stringify(values));
+    await one.reads.at(-1).land();
+    one.sent = [];
+    await save(one);
+    assert.deepEqual(one.sent.map(({intent, record_id: id, collection: where}) => [intent, id, where]), [['record.save', 'new1', 'orders']]);
+  }
+});
+
+test('a create refused is not heard of: the card stays a create with what was typed', async () => {
+  const {one, heard} = await makes({turn: write({collection: 'products', 'record-id': 'p5'}), typed: true, given: {answer: 'refused', message: 'No.'}});
+  assert.deepEqual([heard, one.mode, one.recordId, one.collection, Object.fromEntries(one.changed)], [[], 'create', '', 'orders', {name: 'sent and more'}]);
+  assert.deepEqual(asked(one), []);
+});
+
+test('the answer of a create after the card was turned or taken off the page turns nothing', async () => {
+  const other = await makes({turn: write({'record-id': 'p5'}), typed: true, before: async (one) => { write({mode: 'auto', collection: 'products', 'record-id': 'r7'})(one); await settle(); }});
+  assert.deepEqual([other.heard, other.one.recordId, other.one.collection, asked(other.one)], [[], 'r7', 'products', [['r7', 'products']]]);
+  empty(Object.assign(other.one, {sent: []}), 'turned');
+  const gone = await makes({turn: write({collection: 'products', 'record-id': 'p5'}), typed: true, before: (one) => { one.isConnected = false; }});
+  assert.deepEqual([gone.heard, gone.one.recordId, gone.one.collection, gone.one.mode, asked(gone.one)], [[], '', 'orders', 'create', []]);
+  assert.deepEqual(gone.one.sent.map(({intent}) => intent), ['record.create'], 'nothing goes out from off the page');
+});
