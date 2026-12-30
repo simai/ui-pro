@@ -45,6 +45,7 @@ class EventNode {
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   hasAttribute(name) { return this.attributes.has(name); }
   removeAttribute(name) { this.attributes.delete(name); }
+  toggleAttribute(name, on = !this.hasAttribute(name)) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); return on; }
 }
 
 class FakeTable extends EventNode {
@@ -90,7 +91,7 @@ class FakeShadow extends EventNode {
 
 // The light DOM the view writes into: the bulk band and the notice live there,
 // because the Framework's styles do not cross a shadow boundary.
-class FakeChild extends EventNode {
+export class FakeChild extends EventNode {
   constructor(tag = 'div') { super(); this.tagName = tag.toUpperCase(); this.children = []; this.classList = {add() {}, contains: () => false}; }
   append(...nodes) { for (const node of nodes) { node.isConnected = true; node.parent = this; this.children.push(node); } }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }

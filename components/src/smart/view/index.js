@@ -2260,19 +2260,21 @@ class SfDataView extends DataViewElement {
             content.append(body);
         }
         const name = `${this.instanceId}-move`;
+        let places = null;
         if (options) {
-            const list = document.createElement("div");
+            // No place is chosen for the person, not even the only one: a
+            // chance press would move the record (Larena, 2026-12-26).
+            const list = places = document.createElement("div");
             list.setAttribute("role", "radiogroup");
             list.setAttribute("aria-label", title);
             list.className = "flex flex-col gap-1";
             list.style.cssText = "overflow-y: auto; min-block-size: 0; flex: 1 1 auto;";
-            options.forEach((option, index) => {
+            options.forEach((option) => {
                 const radio = document.createElement("sf-radio");
                 radio.setAttribute("name", name);
                 radio.setAttribute("value", option.id === null ? "" : String(option.id));
                 radio.setAttribute("label", String(option.label));
                 if (Array.isArray(option.path) && option.path.length) radio.setAttribute("description", option.path.join(" / "));
-                if (index === 0) radio.setAttribute("checked", "");
                 list.append(radio);
             });
             content.append(list);
@@ -2308,15 +2310,24 @@ class SfDataView extends DataViewElement {
         // read where they are.
         const checked = (radioName) => [...content.querySelectorAll(`sf-radio[name="${radioName}"]`)]
             .find((radio) => radio.checked === true || radio.hasAttribute("checked") && radio.checked !== false);
+        // The place the person chose, or null: by its row in the list, as two
+        // places may carry one value.
+        const chosenPlace = () => options[[...places.querySelectorAll(`sf-radio[name="${name}"]`)].indexOf(checked(name))] ?? null;
+        // The main button is off until a place is chosen; Enter in the window
+        // presses this same button, so it is off with it.
+        if (options) {
+            const follow = () => confirm.toggleAttribute("disabled", chosenPlace() === null);
+            follow();
+            places.addEventListener("change", follow);
+        }
         let chosen = null;
         cancel.addEventListener("click", () => modal.close({reason: "cancelled"}));
         confirm.addEventListener("click", () => {
             if (!options) {
                 chosen = true;
             } else {
-                const parentRadio = checked(name);
-                const value = parentRadio?.getAttribute("value") ?? "";
-                const option = options.find((item) => (item.id === null ? "" : String(item.id)) === value) ?? options[0];
+                const option = chosenPlace();
+                if (!option) return;
                 const place = reorder ? checked(`${name}-place`)?.getAttribute("value") : "last";
                 chosen = {parent: option.id, index: place === "first" ? 0 : null};
             }

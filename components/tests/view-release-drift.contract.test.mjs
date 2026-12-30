@@ -47,7 +47,12 @@ import test from 'node:test';
 // Nothing to port, this copy has no such part: the list head, saved filters, the history entry,
 // board, cards and calendar, the flow, the editor of a text in a cell, sf-bulk-actions and what
 // it says after an action (1.56.4, 1.56.6), menus through SF.menu.open.
-// Left for a later round, none of them on data:
+// On data, missed on this look and at 1.29.0, found 2026-12-30 (the list below said that nothing
+// left was on data):
+// - the move window chose the first place for the person (1.54.3, d4c0f315), sf-view 1.49.15;
+// - a create answered later than ten seconds could be sent twice (sf-view-properties 1.42.0 of
+//   the View set, 554cae15; «the busy save buttons» under Later below): still to port.
+// Left for a later round, read again 2026-12-30, not on data:
 // - move and create by their names in a search over a tree (1.56.3); words of their own for
 //   columns not saved (43067f94); an order or a page size as a change of the view (1.56.3);
 // - every width kept and one edge dragged: the last column takes the room, the others stand

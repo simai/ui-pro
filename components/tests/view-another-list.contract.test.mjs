@@ -27,6 +27,7 @@ class Part {
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   removeAttribute(name) { this.attributes.delete(name); }
   hasAttribute(name) { return this.attributes.has(name); }
+  toggleAttribute(name, on) { if (on) this.setAttribute(name, ''); else this.removeAttribute(name); }
   addEventListener(name, listener) { this.heard[name] = listener; }
   append(...nodes) { this.children.push(...nodes); }
   remove() { this.gone = true; }
