@@ -9,7 +9,7 @@ import {cardClass, fromSource} from './fixtures/class-harness.mjs';
 // After the View set's sf-view-properties 1.47.32, 1.47.34 and 1.47.36; Pro has no form edit.
 const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
 globalThis.document = page;
-const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: (field, values) => ({visible: true, enabled: field?.when?.enabled !== 'off' && !(field?.when?.enabled === 'no due' && values.get('due'))}),
+const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: (field, values) => ({visible: !(field?.when?.visible === 'no due' && values.get('due')), enabled: field?.when?.enabled !== 'off' && !(field?.when?.enabled === 'no due' && values.get('due'))}),
   CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
 const draw = fromSource('src/smart/view-properties/js/field-value.js', 'renderFieldValue', {renderSetField: () => null,
   renderEditField: (field, value, host) => ({field, value, host})});
@@ -403,9 +403,9 @@ test('a field the answer closes is drawn with the record\'s value at once, and n
 
 // The one way a page has to it: the change of a date beside turns the field off and is asked
 // about in the same turn, by Escape, before the card is drawn anew. The field was empty.
-test('a field turned off by a date typed beside it sends nothing', async () => {
+for (const part of ['enabled', 'visible']) test(`a field ${part === 'enabled' ? 'turned off' : 'hidden'} by a date typed beside it sends nothing, then or once it is back`, async () => {
   try {
-    for (const mode of ['edit', 'group']) {
+    for (const mode of ['edit', 'group']) for (const cleared of [false, true]) {
       const one = card(mode);
       one._fieldAt('day').value = null;
       one.controls.day.drawn();
@@ -414,16 +414,23 @@ test('a field turned off by a date typed beside it sends nothing', async () => {
       await settle();
       one.controls.day.type('31.1');
       const given = applied(mode);
-      given.record.sections[0].groups[0].fields[1].when = {enabled: 'no due'};
+      given.record.sections[0].groups[0].fields[1].when = {[part]: 'no due'};
       given.record.sections[0].groups[0].fields[2].value = null;
       await answer(one, given);
       assert.deepEqual([one.controls.day.shown, one._fieldAt('day').value], ['31.1', NEW]);
       typing(one, '2026-12-31', 'due');
       one._commitFocusedEntry();
       assert.deepEqual([...one.changed], [['due', '2026-12-31']], mode);
+      // Drawn anew without its control; the date beside is taken back before any save.
+      if (cleared) {
+        one.controls.day.isConnected = false;
+        one.enter('due', null);
+        assert.deepEqual([[...one.changed], one.standingValue(one._fieldAt('day'))], [[], NEW], mode);
+        one.enter('name', 'A third');
+      }
       save(one);
       await settle();
-      assert.deepEqual(values(one), {due: '2026-12-31'}, mode);
+      assert.deepEqual(values(one), cleared ? {name: 'A third'} : {due: '2026-12-31'}, mode);
     }
   } finally { page.activeElement = null; }
 });

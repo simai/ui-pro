@@ -1871,9 +1871,10 @@ class SfPropertyView extends PropertyViewElement {
         return one?.control.isConnected && !this._closed(field) ? one.value : field.value;
     }
 
-    // Read only, or off by its condition: nothing is typed there any more.
+    // Read only, or off or hidden by its condition: nothing is typed there any more.
     _closed(field) {
-        return this.conditionedField(field).readonly === true;
+        return this.conditionedField(field).readonly === true
+            || Boolean(field?.when) && !fieldConditions(field, this.fieldValues()).visible;
     }
 
     // Another value of the record may come: before it does.
