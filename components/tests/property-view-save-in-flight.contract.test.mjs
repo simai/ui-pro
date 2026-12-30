@@ -204,3 +204,78 @@ test('a host that never answers a create is let go of by Cancel, by closing and 
   stays.closePanel();
   assert.equal(stays._createOnItsWay, true, 'the page kept the card open: the create is still on its way');
 });
+
+// The desk on 04ee4ee7, 2026-12-30: a card without a panel stays after its Cancel, and what
+// was typed there for a second record became an edit of the first.
+const SECOND = {
+  other: [(one) => type(one, 'name', 'B'), {name: 'B'}],
+  'the same value': [(one) => type(one, 'name', 'A'), {name: 'A'}],
+  'another field': [(one) => type(one, 'note', 'mine'), {note: 'mine'}],
+};
+for (const [what, [typed, values]] of Object.entries(SECOND)) test(`Cancel during a create, another record typed (${what}), then the late answer: it stays another record`, async () => {
+  const one = card('create');
+  type(one, 'name', 'A');
+  const first = save(one);
+  one.cancelEdit();
+  typed(one);
+  one.waiting[0].answer(applied({name: 'A'}));
+  await first;
+  assert.deepEqual([one.getAttribute('mode'), one.getAttribute('record-id')], ['create', null]);
+  assert.deepEqual(Object.fromEntries(one.changed), values);
+  assert.deepEqual(one.events.filter(([name]) => name === 'sf-view-properties-created').map(([, detail]) => detail.record_id), ['r9'], 'the page is told');
+  save(one);
+  assert.deepEqual([one.sent.length, one.sent[1].intent, one.sent[1].values], [2, 'record.create', values]);
+});
+
+test('Cancel during a create, then a text its field refuses, or half typed: the late answer leaves it', async () => {
+  for (const typed of [(one) => one.reportFieldError(field(one, 'name'), 'not filled in'), (one) => one.goneWords.set('name', {words: 'not a date'}),
+    (one) => { one._leaveTyped = () => { one._halfTyped = {key: 'name', path: [], entries: one._entries}; }; }]) {
+    const one = card('create');
+    type(one, 'name', 'A');
+    const first = save(one);
+    one.cancelEdit();
+    typed(one);
+    const [errors, words] = [one.inputErrors.size, one.goneWords.size];
+    one.waiting[0].answer(applied({name: 'A'}));
+    await first;
+    assert.deepEqual([one.getAttribute('mode'), one.getAttribute('record-id'), one.changed.size, one.inputErrors.size, one.goneWords.size], ['create', null, 0, errors, words]);
+  }
+});
+
+test('Cancel during a create and nothing typed: the late answer shows the record made, with nothing unsaved', async () => {
+  const one = card('create');
+  type(one, 'name', 'A');
+  const first = save(one);
+  one.cancelEdit();
+  one.waiting[0].answer(applied({name: 'A'}));
+  await first;
+  assert.deepEqual([one.getAttribute('mode'), one.getAttribute('record-id'), one.changed.size], ['auto', 'r9', 0]);
+});
+
+test('Cancel during a save not made: its words and mistakes are not put over what is typed now', async () => {
+  for (const mode of ['create', 'edit']) for (const end of [{answer: 'refused', errors: {name: 'Taken'}}, {answer: 'conflict', message: 'Moved'}, {answer: 'unavailable', message: 'Down'}]) {
+    const one = card(mode);
+    const focused = [];
+    one._focusSwitch = (...given) => focused.push(given);
+    type(one, 'name', 'A');
+    const first = save(one);
+    one.cancelEdit();
+    type(one, 'name', 'B');
+    one.waiting[0].answer(end);
+    await first;
+    assert.deepEqual([Object.fromEntries(one.changed), one.errors.size, one.conflict, focused, one.sent.length], [{name: 'B'}, 0, null, [], 1], `${mode} ${end.answer}`);
+  }
+});
+
+test('Cancel during a save of a whole record that is made: only what was typed since is unsaved', async () => {
+  for (const [typed, values] of [[() => {}, {}], [(one) => type(one, 'note', 'mine'), {note: 'mine'}]]) {
+    const one = card('edit');
+    type(one, 'name', 'A');
+    const first = save(one);
+    one.cancelEdit();
+    typed(one);
+    one.waiting[0].answer(applied({name: 'A'}));
+    await first;
+    assert.deepEqual([Object.fromEntries(one.changed), field(one, 'name').value], [values, 'A']);
+  }
+});

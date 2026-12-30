@@ -3198,6 +3198,13 @@ class SfPropertyView extends PropertyViewElement {
         return answer;
     }
 
+    // A save whose entries Cancel dropped was not made: nothing to say over what is
+    // typed now. As the View set's.
+    _saveLetGo(answer) {
+        if (this.getAttribute("data-state") === "error" && this.record) this._setState("ready");
+        return answer;
+    }
+
     // Which fields in a group are picked from a list the host pages rather than
     // typed. A lookup that brought its list inline is chosen from in place and
     // asks for nothing. A field its condition hides now still has its first page
@@ -3537,13 +3544,15 @@ class SfPropertyView extends PropertyViewElement {
     // while the save was on its way, and one put back to what the record held
     // before it. Read before the record is replaced. This and _keepEntries come
     // from the View set's sf-view-properties 1.42.0: the answer wiped them.
-    _entriesSince(sent, answered = false) {
+    // Of a save whose entries were `dropped` nothing is left: all there is came after it.
+    _entriesSince(sent, answered = false, dropped = false) {
         if (answered) this._leaveTyped();
         else {
             this._halfTyped = null;
             this._commitTyping();
         }
         this._keepStanding();
+        if (dropped) return new Map(this.changed);
         const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
         const left = new Map([...this.changed].filter(([key, value]) => !sent.has(key) || !same(value, sent.get(key))));
         for (const key of sent.keys()) {
@@ -3772,20 +3781,26 @@ class SfPropertyView extends PropertyViewElement {
         this.confirmation = null;
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
+        const {_entries: entries} = this;
         const sent = this._sentEntries = new Map(this.changed);
         this._sentWords = new Set(this.goneWords.values());
         const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
+        // Cancel dropped what was sent, and what is typed by now is another edit's.
+        const dropped = this._entries !== entries;
+        if (dropped && answer.answer !== "applied") return this._saveLetGo(answer);
         // The button that waited was off, and lost the focus.
         if (creating && answer.answer !== "applied") this._focusSwitch(".sf-property-view-actions [data-action='create']", {lost: true});
         // A create is not confirmed: record.create carries no digest.
         if (!creating && this._askedToConfirm(answer)) return answer;
         if (!creating && this._refusedForReason(answer)) return answer;
         if (answer.answer === "applied") {
-            this._resetReason();
-            const left = this._entriesSince(sent, true);
-            this._keepEntries(left);
+            const left = this._entriesSince(sent, true, dropped);
+            if (!dropped) {
+                this._resetReason();
+                this._keepEntries(left);
+            }
             if (creating) {
                 const id = answer.record_id ?? answer.record?.record_id ?? null;
                 const [collection, recordId] = [this.collection, this.recordId];
@@ -3797,6 +3812,8 @@ class SfPropertyView extends PropertyViewElement {
                 // under that number into the page's new collection. Turned to the record just
                 // made it goes on; so it does where the collection is named for the first time.
                 if ((collection && this.collection !== collection) || (this.recordId !== recordId && this.recordId !== String(id))) return answer;
+                // The page is told of the record; another one typed here since Cancel stays.
+                if (dropped && (this.unsavedFields || this._refusedSince)) return answer;
                 // The new object is shown as any object is: read, with what
                 // this person may do with it.
                 if (id !== null) {

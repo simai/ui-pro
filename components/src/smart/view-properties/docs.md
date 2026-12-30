@@ -328,6 +328,9 @@ first save had already moved.
   the button back, with the focus if nothing else took it. A host that never
   answers is let go of by «Отмена», closing the card or another record, and by the
   page with another port (`setHostPort`).
+- An answer that comes after «Отмена» says `sf-view-properties-created` as any
+  does. The card turns to that record unless another one is being typed in it by
+  then: that one stays as it is, still to be created (since 1.42.40).
 
 `client_key` is optional. A host that ignores it behaves as before; a host on
 an earlier edition gets no `client_key` at all (its payloads are closed). A
