@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.9",
+  "version": "1.49.10",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1791,6 +1791,13 @@
         "changes": [
           "Marks of other pages stay where the host gives no total; after an action they go unless the new total says that nothing left. The bulk band is redrawn with every answer. All chosen by one number and the list has another: nothing is sent, the new number is shown, the next press is for it."
         ]
+      },
+      {
+        "from": "1.49.9",
+        "to": "1.49.10",
+        "changes": [
+          "Rows found by a search or a filter over a tree (tree.mode \"flattened\") are not dragged into another order: they are nodes of different parents, and record.reorder went out for them. A flat list and a list without a tree are as before."
+        ]
       }
     ]
   },
@@ -1800,7 +1807,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "a49d428ef321a777399abe55106f377ff9e5ba205a98936d28ed9ccd0dfb41ac"
+        "sha256": "e0d7da93ab6af0c7b176047449e2f46fac068badd315fb98a78caab5f3a73c5d"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

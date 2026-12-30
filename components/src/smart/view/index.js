@@ -2339,7 +2339,8 @@ class SfDataView extends DataViewElement {
             // row's menu, which is the host's row-actions, not this.
             table.setAttribute("settings-menu", this.hostOffers("personal-column-settings") ? "true" : "false");
             table.setAttribute("creatable", this.hostOffers("create-record") && !refused ? "true" : "false");
-            table.setAttribute("row-reorder", this.hostOffers("row-reorder") && this.treeMode !== "tree" ? "true" : "false");
+            // What a search over a tree finds ("flattened") are nodes of different parents.
+            table.setAttribute("row-reorder", this.hostOffers("row-reorder") && !["tree", "flattened"].includes(this.treeMode) ? "true" : "false");
             table.setAttribute("inline-edit", this.hostOffers("inline-edit") ? "true" : "false");
             // A filter template is a saved view the table keeps by itself; in a
             // view it went nowhere, so it is offered where the host keeps views.
