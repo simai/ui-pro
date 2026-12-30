@@ -43,7 +43,7 @@ import test from 'node:test';
 //   to 1.42.31);
 // - ported on this look: a page that turns the card inside the created event (1.47.22, 1.47.26),
 //   sf-view-properties 1.42.32; no order by hand in a search over a tree (1.56.3), sf-view 1.49.10;
-//   a view saved under the name of one there keeps its roles and layout (1.56.3), sf-view 1.49.11.
+//   a view saved under the name of one there keeps its roles and layout (1.56.3), sf-view 1.49.11 and 1.49.12.
 // Nothing to port, this copy has no such part: the list head, saved filters, the history entry,
 // board, cards and calendar, the flow, the editor of a text in a cell, sf-bulk-actions and what
 // it says after an action (1.56.4, 1.56.6), menus through SF.menu.open.

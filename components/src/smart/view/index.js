@@ -2621,10 +2621,10 @@ class SfDataView extends DataViewElement {
             }
             const {roles, layout, settings} = view;
             // Saved in the form under the name of a view there: the form knows its key
-            // and the conditions alone. The revision goes too, as «Сохранить» sends it,
-            // so a view changed elsewhere meanwhile is a conflict and not written over.
+            // and the conditions alone. No revision is sent, as the View set: refused by
+            // the one held, every next press was refused by it too.
             if (stored && view.query === undefined) {
-                return this.saveView({key: view.key, label, revision: view.revision ?? stored.revision, level, roles, layout, settings});
+                return this.saveView({key: view.key, label, revision: view.revision, level, roles, layout, settings});
             }
             return this._saveView({key: view.key, label, revision: view.revision, level, roles, layout, settings}, this.query);
         }));

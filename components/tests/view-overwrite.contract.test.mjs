@@ -136,7 +136,7 @@ test('saved under the name of a view there: its roles, the rest of its layout an
   one.view.query = {...one.view.query, filters: {status: 'done'}};
   delete one.view.query.search;
   const sent = await saveAs(one, 'A');
-  assert.deepEqual([sent.key, sent.revision, sent.roles], ['a', '1', HELD.roles]);
+  assert.deepEqual([sent.key, 'revision' in sent, sent.roles], ['a', false, HELD.roles]);
   assert.deepEqual(sent.layout, {...HELD.layout, columns: copy(one.view.columns)}, 'the columns are those on screen');
   assert.deepEqual([sent.query.group_by, sent.query.x_host, sent.query.filters], ['city', [1], {status: 'done'}]);
   assert.equal('search' in sent.query, false, 'a search the screen does not have is not kept');
@@ -159,19 +159,21 @@ test('a view that may not be written over stays as it is, and the person is told
   ]) for (const level of ['shared', 'system']) {
     const one = await page({more: {a: {...HELD, level}}, save: () => answer});
     const sent = await saveAs(one, 'A');
-    assert.deepEqual([sent.key, sent.revision], ['a', '1'], 'the host is asked by the revision held');
+    assert.deepEqual([sent.key, 'revision' in sent], ['a', false]);
     assert.deepEqual(one.stored, one.before);
     assert.deepEqual(one.told, [told]);
   }
 });
 
-// A host that compares the revision it is given, and takes a write without one.
-test('a view changed elsewhere since it was read is not written over by its name', async () => {
-  const one = await page({more: {a: HELD}, save: (payload, stored) => ([undefined, stored.a.revision].includes(payload.revision) ? null : {answer: 'conflict', current_revision: stored.a.revision})});
-  one.stored.a = {...one.stored.a, revision: '2', query: {filters: {status: 'theirs'}}};
-  const theirs = copy(one.stored.a);
-  await saveAs(one, 'A');
-  assert.deepEqual([one.stored.a, one.told.map(([, kind]) => kind)], [theirs, ['warning']]);
+// The form sends no revision (sf-view 1.49.12, as the View set): by the one held, 1.49.11 was
+// refused at every press until the list was read again. Its answer to a view changed elsewhere
+// comes with the ordinary Save's, in a later round.
+test('a view changed elsewhere since it was read: the form is not left with a revision nobody renews', async () => {
+  const one = await page({more: {a: HELD}, save: (payload, stored) => ([undefined, stored.a.revision].includes(payload.revision) ? null : {answer: 'conflict'})});
+  one.stored.a = {...one.stored.a, revision: '2'};
+  const sent = await saveAs(one, 'A');
+  assert.deepEqual(['revision' in sent, one.told], [false, []]);
+  assert.deepEqual([one.stored.a.roles, one.stored.a.layout.density, one.stored.a.layout.x_host], [HELD.roles, 'compact', {a: 1}]);
 });
 
 // The request as sf-view 1.49.10 sent it, field after field.

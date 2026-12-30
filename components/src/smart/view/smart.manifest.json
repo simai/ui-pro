@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.11",
+  "version": "1.49.12",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1805,6 +1805,13 @@
         "changes": [
           "A view saved under the name of one there, in the form or by saveView() with its key, keeps what the host holds of it and the screen does not show: its roles, the other fields of its layout and of its query. They were written over with nothing. The form sends the revision of the view it writes over, as Save does; the answer to one changed meanwhile is a conflict, said to the person."
         ]
+      },
+      {
+        "from": "1.49.11",
+        "to": "1.49.12",
+        "changes": [
+          "The form that saves a view under the name of one there sends no revision again, as before 1.49.11 and as the View set: a refusal does not renew the revision held, so the person could not save by that name until the list was read again. A view changed elsewhere meanwhile is written over where the host takes a write without a revision. The roles and the other fields of the layout and of the query are kept as in 1.49.11."
+        ]
       }
     ]
   },
@@ -1814,7 +1821,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "a84df9ca79f073e97139a8da9297a0f702040e5899f4a26fb8ed24ca34bbb297"
+        "sha256": "4a4fdefbf2552d8921ac19c45fd569595842347c54ea0d9badd6732510ab81f3"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
