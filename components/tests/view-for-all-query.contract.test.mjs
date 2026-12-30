@@ -45,7 +45,7 @@ async function list({perPage = 25, counts = true} = {}) {
       const found = ALL.filter((row) => !one.gone.has(row.id) && (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
       const from = ((query.page ?? 1) - 1) * perPage;
       return {answer: 'applied', ...(payload.sequence == null ? {} : {sequence: payload.sequence}), data: {records: plain(query.sort?.length ? [...found].reverse() : found).slice(from, from + perPage), ...(counts ? {total: found.length + one.extra} : {has_next: from + perPage < found.length}), columns: [{name: 'title'}],
-        echo: {filters_chosen: query.filters ?? {}, search: query.search ?? '', sort: query.sort ?? [], page: query.page ?? 1, per_page: perPage}}};
+        echo: {filters_chosen: query.filters ?? {}, ...(query.filters?.due ? {filters_rejected: ['due']} : {}), search: query.search ?? '', sort: query.sort ?? [], page: query.page ?? 1, per_page: perPage}}};
     }
     if (intent === 'query.count') return {answer: 'applied', data: {total: ALL.length - one.gone.size}};
     one.sent.push([intent, plain(payload)]);
@@ -99,6 +99,30 @@ test('all chosen, the filter being cleared: gone at once, not with the answer', 
   land();
   await settle();
   assert.deepEqual(stands(one), NOTHING);
+});
+
+// The host leaves `due` out and says so (echo.filters_rejected): its list is the 150
+// of the kind, and the condition was sent with the action and stood in the filter.
+test('a condition the host left out: all are of the filter applied, by its number, whenever they were chosen', async () => {
+  const one = await list();
+  const due = {operator: 'period', value: 'last-7-days'};
+  await one.go({filters: {kind: 'module'}}, 'filter');
+  one.all();
+  let land;
+  one.hold = new Promise((next) => { land = next; });
+  one.view.changeQuery({filters: {kind: 'module', due}}, 'filter');
+  assert.deepEqual(stands(one), NOTHING, 'at once');
+  one.all();
+  assert.deepEqual(await one.apply(), [], 'nothing goes under a condition nobody has answered for');
+  one.all();
+  land();
+  one.hold = null;
+  await settle();
+  assert.deepEqual(plain(one.view.query.filters), {kind: 'module'});
+  // Chosen over the same 150 rows, before their number was sure: it is shown first.
+  assert.deepEqual(await one.apply(), [], 'the first press shows the number');
+  assert.deepEqual([one.band.total, one.band.all], [150, true]);
+  assert.deepEqual(await one.apply(), [['bulk.apply_under_filter', {action_id: 'delete', filters: {kind: 'module'}, confirmed_total: 150, search: ''}]]);
 });
 
 test('another page, another order and more rows keep all chosen: the rows come marked, the action goes to the query chosen', async () => {
