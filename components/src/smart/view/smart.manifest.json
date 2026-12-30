@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.10",
+  "version": "1.49.11",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1798,6 +1798,13 @@
         "changes": [
           "Rows found by a search or a filter over a tree (tree.mode \"flattened\") are not dragged into another order: they are nodes of different parents, and record.reorder went out for them. A flat list and a list without a tree are as before."
         ]
+      },
+      {
+        "from": "1.49.10",
+        "to": "1.49.11",
+        "changes": [
+          "A view saved under the name of one there, in the form or by saveView() with its key, keeps what the host holds of it and the screen does not show: its roles, the other fields of its layout and of its query. They were written over with nothing. The form sends the revision of the view it writes over, as Save does; the answer to one changed meanwhile is a conflict, said to the person."
+        ]
       }
     ]
   },
@@ -1807,7 +1814,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "e0d7da93ab6af0c7b176047449e2f46fac068badd315fb98a78caab5f3a73c5d"
+        "sha256": "a84df9ca79f073e97139a8da9297a0f702040e5899f4a26fb8ed24ca34bbb297"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",

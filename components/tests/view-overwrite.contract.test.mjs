@@ -10,14 +10,17 @@ const Table = tableClass();
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const settle = async () => { for (let turn = 0; turn < 6; turn += 1) await tick(); };
 
-async function page({open = () => ({answer: 'applied'})} = {}) {
+async function page({open = () => ({answer: 'applied'}), save = () => null, more = {}} = {}) {
   const stored = {
     a: {key: 'a', label: 'A', revision: '1', query: {filters: {status: 'new'}}, layout: {columns: [{key: 'status'}]}, settings: {filter_fields: ['status']}},
     b: {key: 'b', label: 'B', revision: '4', query: {filters: {city: 'Kazan'}}, layout: {columns: [{key: 'city'}]}, settings: {filter_fields: ['city']}},
   };
+  for (const [key, fields] of Object.entries(more)) stored[key] = {...stored[key], ...fields};
   const before = copy(stored);
   const sent = [];
+  const told = [];
   const view = new DataView();
+  view.notify = (text, how) => { if (text) told.push([text, how?.kind]); };
   connect(view);
   view.setHostPort({version: '1.18.0', capabilities: ['saved-views'], raise: async (intent, payload) => {
     if (intent !== 'query.change') sent.push([intent, copy(payload)]);
@@ -27,6 +30,8 @@ async function page({open = () => ({answer: 'applied'})} = {}) {
       const answer = await open(payload.key);
       return answer.answer === 'applied' ? {...answer, data: {echo: {filters: stored[payload.key].query.filters}}} : answer;
     }
+    const no = intent === 'view.save' && save(payload, stored);
+    if (no) return no;
     if (intent === 'view.save') stored[payload.key] = {...stored[payload.key], ...copy(payload), revision: `${payload.revision}+`};
     return {answer: 'applied'};
   }});
@@ -43,7 +48,7 @@ async function page({open = () => ({answer: 'applied'})} = {}) {
   table.onEmit = (verb, detail) => view._onEvent({type: `sf-view-table-${verb}`, detail, target: table, currentTarget: null});
   const apply = () => handlers(table.renderFilterSettingsContextMenu({}), 'click', table.text('filterApplyText', 'filter-apply-text'))[0]({});
   const choose = (key) => { table.selectTempFilterTemplate(key); apply(); };
-  return {view, table, stored, before, sent, apply, choose, selected: () => table.getSelectedFilterTemplate().key};
+  return {view, table, stored, before, sent, told, apply, choose, selected: () => table.getSelectedFilterTemplate().key};
 }
 
 test('choosing another view opens it and writes neither', async () => {
@@ -109,4 +114,72 @@ test('Save still writes the conditions on screen into the view on screen', async
   await settle();
   assert.deepEqual(one.stored.a.query.filters, {status: 'done'});
   assert.deepEqual(one.stored.b, one.before.b);
+});
+
+// The form «Сохранить» with a name typed. Under the name of a view there the form knows its
+// key and the conditions alone, and the view lost its roles and the rest of its layout
+// (sf-view 1.49.11; the View set's 1.56.3).
+const HELD = {roles: {status: 'state'}, layout: {columns: [{key: 'status'}], density: 'compact', x_host: {a: 1}},
+  query: {filters: {status: 'new'}, search: 'old words', group_by: 'city', x_host: [1]}};
+async function saveAs(one, name) {
+  const {FormData} = globalThis;
+  one.table.state.filter.templates = one.table.getFilterTemplates();
+  one.table.refs.templateForm.value = {};
+  globalThis.FormData = class { *[Symbol.iterator]() { yield ['template_name', name]; } };
+  try { one.table.saveFilterTemplate(); } finally { globalThis.FormData = FormData; }
+  await settle();
+  return one.sent.filter(([intent]) => intent.startsWith('view.save')).at(-1)?.[1];
+}
+
+test('saved under the name of a view there: its roles, the rest of its layout and of its query stay', async () => {
+  const one = await page({more: {a: HELD}});
+  one.view.query = {...one.view.query, filters: {status: 'done'}};
+  delete one.view.query.search;
+  const sent = await saveAs(one, 'A');
+  assert.deepEqual([sent.key, sent.revision, sent.roles], ['a', '1', HELD.roles]);
+  assert.deepEqual(sent.layout, {...HELD.layout, columns: copy(one.view.columns)}, 'the columns are those on screen');
+  assert.deepEqual([sent.query.group_by, sent.query.x_host, sent.query.filters], ['city', [1], {status: 'done'}]);
+  assert.equal('search' in sent.query, false, 'a search the screen does not have is not kept');
+  assert.deepEqual(one.stored.b, one.before.b);
+});
+
+test('a new name takes nothing from another view, and no revision', async () => {
+  const one = await page({more: {a: HELD}});
+  const sent = await saveAs(one, 'C');
+  assert.equal(['a', 'b'].includes(sent.key), false);
+  assert.deepEqual([sent.revision, sent.roles, sent.layout], [undefined, {}, {columns: copy(one.view.columns)}]);
+  assert.deepEqual([sent.query.group_by, sent.query.x_host], [undefined, undefined]);
+  assert.deepEqual([one.stored.a, one.stored.b], [one.before.a, one.before.b]);
+});
+
+test('a view that may not be written over stays as it is, and the person is told', async () => {
+  for (const [answer, told] of [
+    [{answer: 'refused', message: 'This view is the system\'s.'}, ['This view is the system\'s.', 'error']],
+    [{answer: 'conflict', current_revision: '2'}, ['The data changed. Read the view again and repeat the action.', 'warning']],
+  ]) for (const level of ['shared', 'system']) {
+    const one = await page({more: {a: {...HELD, level}}, save: () => answer});
+    const sent = await saveAs(one, 'A');
+    assert.deepEqual([sent.key, sent.revision], ['a', '1'], 'the host is asked by the revision held');
+    assert.deepEqual(one.stored, one.before);
+    assert.deepEqual(one.told, [told]);
+  }
+});
+
+// A host that compares the revision it is given, and takes a write without one.
+test('a view changed elsewhere since it was read is not written over by its name', async () => {
+  const one = await page({more: {a: HELD}, save: (payload, stored) => ([undefined, stored.a.revision].includes(payload.revision) ? null : {answer: 'conflict', current_revision: stored.a.revision})});
+  one.stored.a = {...one.stored.a, revision: '2', query: {filters: {status: 'theirs'}}};
+  const theirs = copy(one.stored.a);
+  await saveAs(one, 'A');
+  assert.deepEqual([one.stored.a, one.told.map(([, kind]) => kind)], [theirs, ['warning']]);
+});
+
+// The request as sf-view 1.49.10 sent it, field after field.
+test('Save itself sends what it sent before, to the byte', async () => {
+  const one = await page({more: {a: HELD}});
+  one.view.query = {...one.view.query, filters: {status: 'done'}};
+  one.table.saveCurrentFilterTemplateData();
+  await settle();
+  assert.equal(JSON.stringify(one.sent.at(-1)),
+    '["view.save",{"key":"a","label":"A","revision":"1","query":{"filters":{"status":"done"},"search":"","sort":[],"page":1,"per_page":25},"roles":{"status":"state"},"layout":{"columns":[{"key":"status"}],"density":"compact","x_host":{"a":1}},"settings":{"filter_fields":[]}}]');
 });

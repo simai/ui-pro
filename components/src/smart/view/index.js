@@ -2564,7 +2564,16 @@ class SfDataView extends DataViewElement {
         this._renderBulkBand();
     }
 
-    saveView(view = {}) { return this._saveView(view, this.query); }
+    // What the host holds of the view and the screen does not show goes back as it
+    // is: the other fields of its query here, its roles and the rest of its layout
+    // below. Left out, they were written over with nothing. The conditions, the search
+    // and the page are the screen's alone, also where it has none.
+    saveView(view = {}) {
+        const {filters, filters_chosen, saved_filter, search, page, ...how} = this._listedView(view.key)?.query ?? {};
+        return this._saveView(view, {...how, ...this.query});
+    }
+
+    _listedView(key) { return this.savedViews.find((view) => String(view?.key) === String(key)); }
 
     _saveView({key, label, level = "personal", revision, roles, layout, settings} = {}, query) {
         if (!key || !label) throw new TypeError("Saved view needs key and label");
@@ -2575,9 +2584,11 @@ class SfDataView extends DataViewElement {
         if (level === "shared" && !(major > 1 || (major === 1 && minor >= 1))) {
             return Promise.resolve({answer: "unavailable", reason: "saved-view-levels-require-port-1.1.0"});
         }
+        const held = this._listedView(key);
         return this._raise(level === "shared" ? "view.save_shared" : "view.save", {
             key, label, revision, query: copy(query ?? {}),
-            roles: copy(roles ?? {}), layout: copy(layout ?? {columns: this.columns}),
+            roles: copy(roles ?? held?.roles ?? {}),
+            layout: copy(layout ?? {...(held?.layout && typeof held.layout === "object" ? held.layout : {}), columns: this.columns}),
             // With the layout switch the view's list or table rides with it (C31).
             settings: copy(settings ?? {...(this.columnSettings ?? {}),
                 ...(this.table?.hasLayoutSwitch && this.table.chosenLayout ? {layout: this.table.chosenLayout} : {})}),
@@ -2598,7 +2609,7 @@ class SfDataView extends DataViewElement {
         return Promise.all(templates.map((view) => {
             const label = view.label ?? view.name ?? view.key;
             const level = view.level ?? "personal";
-            const stored = this.savedViews.find((candidate) => String(candidate?.key) === String(view.key));
+            const stored = this._listedView(view.key);
             if (changed === "name" && stored) {
                 return this._saveView({key: view.key, label, level, revision: stored.revision ?? view.revision,
                     roles: stored.roles, layout: stored.layout ?? {}, settings: stored.settings ?? {}}, stored.query);
@@ -2608,8 +2619,14 @@ class SfDataView extends DataViewElement {
                 this._unsavedPress = true;
                 return null;
             }
-            return this.saveView({key: view.key, label, revision: view.revision, level,
-                roles: view.roles, layout: view.layout, settings: view.settings});
+            const {roles, layout, settings} = view;
+            // Saved in the form under the name of a view there: the form knows its key
+            // and the conditions alone. The revision goes too, as «Сохранить» sends it,
+            // so a view changed elsewhere meanwhile is a conflict and not written over.
+            if (stored && view.query === undefined) {
+                return this.saveView({key: view.key, label, revision: view.revision ?? stored.revision, level, roles, layout, settings});
+            }
+            return this._saveView({key: view.key, label, revision: view.revision, level, roles, layout, settings}, this.query);
         }));
     }
 
