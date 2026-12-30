@@ -1821,6 +1821,7 @@ class SfPropertyView extends PropertyViewElement {
                 `sf-view-properties requires a declared property-view host port: ${SUPPORTED_PORT_VERSIONS.join(", ")}`,
             );
         }
+        if (host !== this.hostPort) this._letCreateGo();
         this.hostPort = host;
         if (this.isConnected && (this.recordId || this.mode === "create")) this.load("host-connected");
         return this;
@@ -2043,6 +2044,7 @@ class SfPropertyView extends PropertyViewElement {
             // C460, R-B: the reason of the change in the edit (port 1.23.0).
             filesComing: this._filesComing.length > 0,
             awaitsFiles: Boolean(this._filesWait),
+            createOnItsWay: this._createOnItsWay,
             reasonOffered: this.reasonOffered,
             reasonRequired: this.reasonRequired,
             reasonShown: this.reasonShown,
@@ -2651,6 +2653,7 @@ class SfPropertyView extends PropertyViewElement {
         // page decides whether it closes; a listener may refuse it.
         const allowed = this.sfEmit("close", {reason, record_id: this.recordId || null, unsaved_fields: unsaved}, {cancelable: true});
         if (allowed && this._filesWait) this._releaseSave();
+        if (allowed) this._letCreateGo();
         return allowed ? {outcome: "applied"} : {outcome: "refused", reason: "prevented"};
     }
 
@@ -3514,11 +3517,19 @@ class SfPropertyView extends PropertyViewElement {
     // js/client-key.js).
     async _raiseSave(intent, payload, options) {
         const done = this.saveKeys.begin(intent, payload);
+        if (this._createOnItsWay) this.requestComponentUpdate("saving");
         try {
             return await this._raise(intent, payload, options);
         } finally {
             done();
+            if (intent === "record.create") this.requestComponentUpdate("saving");
         }
+    }
+
+    // «Создать» shows the Framework's loading until the host answers: a second
+    // press would make a second record.
+    get _createOnItsWay() {
+        return this.saveKeys.creating;
     }
 
     // What the surface holds that this save did not carry: an entry changed
@@ -3576,6 +3587,14 @@ class SfPropertyView extends PropertyViewElement {
         return null;
     }
 
+    // Left, closed, or given another host: a create that was never answered does not
+    // hold the button of the next one.
+    _letCreateGo() {
+        if (!this._createOnItsWay) return;
+        this.saveKeys.release();
+        this.requestComponentUpdate("saving");
+    }
+
     // The save on its way is known by its promise: a question asked meanwhile
     // waits for it.
     saveGroup(options = {}) {
@@ -3592,6 +3611,7 @@ class SfPropertyView extends PropertyViewElement {
     _releaseSave() {
         this._saving = this._sentEntries = this._filesWait = null;
         this._releases += 1;
+        this._letCreateGo();
     }
 
     _tracked(run) {
@@ -3756,6 +3776,8 @@ class SfPropertyView extends PropertyViewElement {
         const answer = await this._raiseSave(intent, payload, {stale: () => epoch !== this.epoch});
         if (clientKey) this.saveKeys.settle(clientKey, answer);
         if (!answer) return null;
+        // The button that waited was off, and lost the focus.
+        if (creating && answer.answer !== "applied") this._focusSwitch(".sf-property-view-actions [data-action='create']", {lost: true});
         // A create is not confirmed: record.create carries no digest.
         if (!creating && this._askedToConfirm(answer)) return answer;
         if (!creating && this._refusedForReason(answer)) return answer;

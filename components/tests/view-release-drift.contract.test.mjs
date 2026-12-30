@@ -51,7 +51,9 @@ import test from 'node:test';
 // left was on data):
 // - the move window chose the first place for the person (1.54.3, d4c0f315), sf-view 1.49.15;
 // - a create answered later than ten seconds could be sent twice (sf-view-properties 1.42.0 of
-//   the View set, 554cae15; «the busy save buttons» under Later below): still to port.
+//   the View set, 554cae15; «the busy save buttons» under Later below), sf-view-properties
+//   1.42.38. A create alone is held without a clock and shows the loading here; a save of a
+//   record there already keeps its ten seconds, for its revision stops the second one.
 // Left for a later round, read again 2026-12-30, not on data:
 // - move and create by their names in a search over a tree (1.56.3); words of their own for
 //   columns not saved (43067f94); an order or a page size as a change of the view (1.56.3);
@@ -84,7 +86,7 @@ import test from 'node:test';
 // arranging that waits for a save on its way (e2889b31). Nothing to port:
 // 0c4d210a, this copy always waited; aa35dbc1 changes probes only.
 // Later: the toolbar row wrap (sf-view-table
-// 1.45.33), the busy save buttons (sf-view-properties 1.42.33).
+// 1.45.33), the busy save buttons (sf-view-properties 1.42.38).
 // Before: View 1.28.2 (view-56b41129e943, 2026-12-21; sf-view 1.53.0, sf-view-table 1.45.4,
 // sf-view-properties 1.40.1), taken 2026-12-21 (Pro round for
 // simai.dataview-port 1.18.0): the edition is accepted (sf-view 1.47.5, accept

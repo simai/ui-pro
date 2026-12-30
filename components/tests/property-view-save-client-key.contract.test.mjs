@@ -15,7 +15,8 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 //
 // This package's copy of sf-view-properties (1.41.0) took the client key from
 // the View set's sf-view-properties 1.40.0 (View 1.28.0, view-bd27b4d12d83):
-// js/client-key.js is View's file unchanged, and this test is View's
+// js/client-key.js was View's file unchanged (since 1.42.38 a create has no clock,
+// as in View's 1.42.0; the other saves keep theirs), and this test is View's
 // tests/property-view-save-client-key.contract.test.mjs with one more case
 // (the create's mode before record-id). The behaviour on the built bytes, by
 // real presses, is tests/browser/property-view-save-client-key.
@@ -90,11 +91,13 @@ for (const [intent, payload] of [['record.create', create], ['record.save', reco
     assert.equal(keys.pending(intent, {...payload({title: 'A'}), revision: '9', confirm: 'digest'}), true);
     // Another save is not held back.
     assert.equal(keys.pending(intent, payload({title: 'B'})), false);
-    // A host that never answers holds the press no longer than the hold.
+    // A host that never answers holds the press of a save no longer than the hold; a
+    // create, which no revision stops, until it is let go of.
     clock += SAVE_PENDING_HOLD - 1;
     assert.equal(keys.pending(intent, payload({title: 'A'})), true);
     clock += 1;
-    assert.equal(keys.pending(intent, payload({title: 'A'})), false);
+    assert.equal(keys.pending(intent, payload({title: 'A'})), intent === 'record.create');
+    assert.equal(keys.creating, intent === 'record.create');
     clock = 1000;
     done();
     assert.equal(keys.pending(intent, payload({title: 'A'})), false);
@@ -140,7 +143,7 @@ test('the card sends client_key on the three saves, from port 1.24.0 only, and h
   const helper = view.slice(view.indexOf('    _withClientKey(intent, payload) {'), view.indexOf('    saveGroup(options'));
   assert.match(helper, /if \(!versionAtLeast\(this\.hostPort\?\.version, "1\.24\.0"\)\) return \{payload, clientKey: null\};/u);
   assert.match(helper, /return \{payload: \{\.\.\.payload, client_key: clientKey\}, clientKey\};/u);
-  assert.match(helper, /async _raiseSave\(intent, payload, options\) \{\n\s+const done = this\.saveKeys\.begin\(intent, payload\);\n\s+try \{\n\s+return await this\._raise\(intent, payload, options\);\n\s+\} finally \{\n\s+done\(\);/u);
+  assert.match(helper, /async _raiseSave\(intent, payload, options\) \{\n\s+const done = this\.saveKeys\.begin\(intent, payload\);\n[^\n]*\n\s+try \{\n\s+return await this\._raise\(intent, payload, options\);\n\s+\} finally \{\n\s+done\(\);/u);
   const saveGroup = view.slice(view.indexOf('    async _saveGroup('), view.indexOf('    async _saveAll('));
   // The guard comes before the epoch moves: a held press must not make the
   // answer on its way stale.

@@ -326,6 +326,8 @@ test('«Сохранить» and «Создать» can be pressed over a file a
       changed: new Map(), errors: new Map(), recordActions: [], hasHostSlot: () => false, inputsInvalid: false, component: {}});
     assert.deepEqual([bound(drawnBar, 'disabled'), bound(drawnBar, 'loading')], [mode !== 'create' && !filesComing, awaitsFiles], mode);
   }
+  const made = bar({mode: 'create', openAll: true, createOnItsWay: true, awaitsFiles: false, changed: new Map(), errors: new Map(), recordActions: [], hasHostSlot: () => false, component: {}});
+  assert.equal(bound(made, 'loading'), true, 'a create on its way is waited for too');
   const card = readFileSync(new URL('../src/smart/view-properties/index.js', import.meta.url), 'utf8');
   assert.match(card, /filesComing: this\._filesComing\.length > 0,\n\s+awaitsFiles: Boolean\(this\._filesWait\),/u);
 });

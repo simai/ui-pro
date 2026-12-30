@@ -22,9 +22,12 @@
 // host's confirmation, and the owner of the data still checks the revision.
 //
 // A press while the same save is still on its way sends nothing (the busy
-// guard): a double click or Enter twice is one request. A host that never
-// answers does not hold the button for ever: after SAVE_PENDING_HOLD a press
-// goes again, with the same client key.
+// guard): a double click or Enter twice is one request. A save of a record there
+// already is held no longer than SAVE_PENDING_HOLD: a press then goes again, with
+// the same client key and against the same revision. A create has no revision to
+// stop the second one, and in a slow host it made a second record: it is held
+// until the promise raise() gave is settled, or the person lets go of it
+// (release): Cancel, closing, another record.
 //
 // Plain functions and one small class, no rendering, so the unit test runs them
 // without a DOM.
@@ -34,7 +37,7 @@ export const CLIENT_KEY_PATTERN = /^[0-9a-f]{32}$/u;
 // The intents that carry a client key.
 export const CLIENT_KEY_INTENTS = Object.freeze(["record.create", "record.save", "group.save"]);
 
-// How long a save on its way holds a press of the same save back, in ms.
+// How long a save on its way holds a press of the same save back, in ms; a create has no clock.
 export const SAVE_PENDING_HOLD = 10000;
 
 // The answers that say what happened. `unavailable`, a thrown host and an
@@ -100,9 +103,10 @@ export class SaveKeys {
     // The busy guard, for every host edition (a 1.23.0 host gets no key, and
     // a double click wrote twice there too). `begin` marks a save as on its
     // way and returns the function that ends it; `pending` says whether this
-    // same save is on its way and younger than SAVE_PENDING_HOLD.
+    // same save is on its way: a create for as long as it is, any other while
+    // it is younger than SAVE_PENDING_HOLD. `release` lets go of it.
     begin(intent, payload) {
-        const mark = {fingerprint: clientKeyFingerprint(intent, payload), since: this.now()};
+        const mark = {intent, fingerprint: clientKeyFingerprint(intent, payload), since: this.now()};
         this.sending = mark;
         return () => {
             if (this.sending === mark) this.sending = null;
@@ -111,7 +115,15 @@ export class SaveKeys {
 
     pending(intent, payload) {
         if (!this.sending) return false;
-        if (this.now() - this.sending.since >= SAVE_PENDING_HOLD) return false;
+        if (!this.creating && this.now() - this.sending.since >= SAVE_PENDING_HOLD) return false;
         return this.sending.fingerprint === clientKeyFingerprint(intent, payload);
+    }
+
+    get creating() {
+        return this.sending?.intent === "record.create";
+    }
+
+    release() {
+        this.sending = null;
     }
 }

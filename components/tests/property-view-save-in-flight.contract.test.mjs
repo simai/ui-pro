@@ -140,3 +140,67 @@ test('what was entered for one record is not written into the next', async () =>
     assert.deepEqual(one.sent, []);
   }
 });
+
+// Larena, 2026-12-24 (View's 1.42.0): after ten seconds a press went again, for a host that
+// never answers; in a slow one that made a second record.
+test('a create slower than ten seconds: a press sends nothing, the same values or others, and the button waits', async () => {
+  const clock = Date.now;
+  try {
+    for (const edit of [false, true]) {
+      const one = card('create');
+      type(one, 'name', 'A');
+      const first = save(one);
+      if (edit) type(one, 'name', 'AB');
+      Date.now = () => clock() + 60000;
+      assert.equal(await Promise.race([save(one), tick().then(() => 'sent')]), null);
+      assert.equal(one.sent.length, 1, 'one record is asked for');
+      assert.equal(one._createOnItsWay, true);
+      Date.now = clock;
+      one.waiting[0].answer(applied({name: 'A'}));
+      await first;
+      assert.equal(one._createOnItsWay, false);
+      assert.equal(one.getAttribute('record-id'), 'r9');
+      assert.deepEqual(Object.fromEntries(one.changed), edit ? {name: 'AB'} : {});
+    }
+  } finally { Date.now = clock; }
+});
+
+test('a create refused, unanswered or broken off goes again with the next press, and the button has the focus back', async () => {
+  for (const end of [(one) => one.answer({answer: 'refused', message: 'No'}), (one) => one.answer({answer: 'unavailable'}), (one) => one.answer({answer: 'conflict'}), (one) => one.fail(new TypeError('Failed to fetch'))]) {
+    const one = card('create');
+    const focused = [];
+    one._focusSwitch = (selector, more) => focused.push([selector, more]);
+    type(one, 'name', 'A');
+    const first = save(one);
+    end(one.waiting[0]);
+    await first;
+    assert.equal(one._createOnItsWay, false);
+    assert.deepEqual(focused, [[".sf-property-view-actions [data-action='create']", {lost: true}]]);
+    save(one);
+    assert.deepEqual(one.sent.map(({values}) => values), [{name: 'A'}, {name: 'A'}]);
+  }
+});
+
+test('a host that never answers a create is let go of by Cancel, by closing and by another host', () => {
+  const LETS = {
+    cancel: (one) => one.cancelEdit(),
+    close: (one) => { one.sfEmit = () => true; one.closePanel(); },
+    host: (one) => { one.load = () => {}; one.setHostPort({...one.hostPort}); },
+  };
+  for (const [how, let_] of Object.entries(LETS)) {
+    const one = card('create');
+    type(one, 'name', 'A');
+    save(one);
+    let_(one);
+    assert.equal(one._createOnItsWay, false, how);
+    type(one, 'name', 'C');
+    save(one);
+    assert.equal(one.sent.length, 2, how);
+  }
+  const stays = card('create');
+  stays.sfEmit = () => false;
+  type(stays, 'name', 'A');
+  save(stays);
+  stays.closePanel();
+  assert.equal(stays._createOnItsWay, true, 'the page kept the card open: the create is still on its way');
+});

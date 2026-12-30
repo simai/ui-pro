@@ -890,7 +890,7 @@ function renderOpenAllBar(context) {
                     text=${creating ? context.createText : context.saveText}
                     data-action=${creating ? 'create' : 'save'}
                     ?disabled=${(!creating && context.changed.size === 0 && !context.filesComing) || context.inputsInvalid}
-                    ?loading=${context.awaitsFiles}
+                    ?loading=${context.createOnItsWay || context.awaitsFiles}
                     @click=${() => context.component.saveAll()}
             ></sf-button>
             <sf-button

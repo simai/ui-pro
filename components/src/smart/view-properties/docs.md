@@ -316,9 +316,18 @@ first save had already moved.
 - The revision and the confirmation digest are not part of what identifies a
   client key, and the revision check does not change.
 - A press while the same save is still on its way sends nothing: a double
-  click or Enter twice is one request, on every host edition. A host that has
-  not answered within 10 seconds no longer holds the button: a press then goes
-  again, with the same client key.
+  click or Enter twice is one request, on every host edition. A «Сохранить» the
+  host has not answered within 10 seconds is no longer held: a press then goes
+  again, with the same client key and the same revision.
+- «Создать» has no clock (since 1.42.38): no revision stops a second create, and
+  in a slow host it made a second record. Until the host answers, the button
+  shows the Framework's loading and a press sends nothing, whatever was edited
+  meanwhile. So **the promise `raise()` gives must settle**: a request that is cut
+  off rejects, and a host that wants a limit sets it on its request and answers
+  `unavailable`. A refusal, a conflict, `unavailable` and a raise that throws give
+  the button back, with the focus if nothing else took it. A host that never
+  answers is let go of by «Отмена», closing the card or another record, and by the
+  page with another port (`setHostPort`).
 
 `client_key` is optional. A host that ignores it behaves as before; a host on
 an earlier edition gets no `client_key` at all (its payloads are closed). A

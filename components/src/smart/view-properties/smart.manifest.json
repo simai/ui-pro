@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.37",
+  "version": "1.42.38",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1993,6 +1993,13 @@
           "The second refused cell of a field of rows keeps its text when another answer comes.",
           "A field that an answer makes read only, or its condition turns off, is drawn with what the record holds. A date field that was empty and held a refused text, turned off by a date typed beside it and closed with Escape, no longer sends an empty value over the date the host wrote."
         ]
+      },
+      {
+        "from": "1.42.37",
+        "to": "1.42.38",
+        "changes": [
+          "«Создать» is held until the host answers, with no clock: a press after ten seconds, the same values or others, made a second record in a slow host. The button shows the Framework's loading meanwhile, and has the focus back after an answer that made nothing. Cancel, closing, another record and another host port let go of a host that never answers. The promise of raise() must settle. A save of a record there already is held as before."
+        ]
       }
     ]
   },
@@ -2002,11 +2009,11 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "255a81aaa1f849d00db987d6fcf9f7b3e3011fb583f2f721ebe5d41960619364"
+        "sha256": "e7669061a9c7191975ad9f0fb46ba85029d0ddd73956166cbd65d0e99dda1658"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
-        "sha256": "38b5fe1eea2d904ca50101053e114984e7ac9e5f0aba673eb0117cb0f387fd0a"
+        "sha256": "0dfb077488c19d8d0bb977bf6fac4d15aae762cb972b9644c649b08ef21246c5"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.css",
@@ -2014,7 +2021,7 @@
       },
       {
         "path": "src/smart/view-properties/js/client-key.js",
-        "sha256": "244f83aed29689993962bab94b3bec1e046c5d102baa0dc9e258ad0610ddca52"
+        "sha256": "5199eca544a9e6a68135a0b71b02003d8f5dea74134a12926fe35a0688278539"
       },
       {
         "path": "src/smart/view-properties/js/field-error.js",
@@ -2066,7 +2073,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "4d3fbf2f0929dfa52e913b456d275de9d8d213525aa9b3a5a904f968c81449d7"
+        "sha256": "1fafaa44dee5abf2c357fa66454b231afc126baff4bbbdf6d28fad9be5e9fb4a"
       }
     ],
     "generated_runtime": []
