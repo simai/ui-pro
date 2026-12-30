@@ -1867,16 +1867,25 @@ class SfPropertyView extends PropertyViewElement {
 
     standingValue(field) {
         const one = this.standing.get(String(field.key ?? ""));
-        return one?.control.isConnected ? one.value : field.value;
+        return one?.control.isConnected && !this._closed(field) ? one.value : field.value;
+    }
+
+    // Read only, or off by its condition: nothing is typed there any more.
+    _closed(field) {
+        return this.conditionedField(field).readonly === true;
     }
 
     // Another value of the record may come: before it does.
     _keepStanding() {
         if (!this.askedErrors.held.size) return;
         const values = this.fieldValues();
-        for (const [key, control] of this.askedErrors.held) {
-            if (control.isConnected && values.has(key) && this.standing.get(key)?.control !== control) this.standing.set(key, {control, value: values.get(key)});
-        }
+        for (const [key, control] of this.askedErrors.held) if (control.isConnected && values.has(key)) this._stand(key, control);
+    }
+
+    // Another cell of the same rows is drawn in the rows that stand already.
+    _stand(key, control) {
+        const held = this.standing.get(key);
+        this.standing.set(key, {control, value: held?.control.isConnected ? held.value : this.fieldValues().get(key)});
     }
 
     // The text put right to the value the field stood with: its control says no change, and
@@ -1885,7 +1894,7 @@ class SfPropertyView extends PropertyViewElement {
         for (const [key, {control, value}] of [...this.standing]) {
             if (this.askedErrors.has(key) || this._halfTyped?.control === control || !control.isConnected || String(control.sfFormValue?.() ?? "") !== String(control.value ?? "")) continue;
             const field = this._fieldAt(key);
-            if (field) this.changeField(field, value ?? null);
+            if (field && !this._closed(field)) this.changeField(field, value ?? null);
         }
     }
 
@@ -2406,6 +2415,8 @@ class SfPropertyView extends PropertyViewElement {
             this.requestComponentUpdate("group-reading");
             return answer;
         }
+        // What was typed since this group was asked for is left to the person.
+        this._leaveTyped();
         const revision = answer.revision ?? answer.record?.revision ?? this.record?.revision ?? null;
         this.record = {...this.record, ...(answer.record ?? {}), revision};
         this._takeChangeReason(answer);
@@ -2685,7 +2696,7 @@ class SfPropertyView extends PropertyViewElement {
             const control = path.slice(0, at + 1).findLast((node) => node.localName?.startsWith("sf-") && node.validity);
             if (!control) continue;
             this._halfTyped = {entries: this._entries, key, control, path};
-            if (this.standing.get(key)?.control !== control) this.standing.set(key, {control, value: this.fieldValues().get(key)});
+            this._stand(key, control);
             break;
         }
         // A box no control answers for says its text now, or it is drawn over. Where nothing

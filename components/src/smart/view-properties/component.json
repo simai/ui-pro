@@ -2,7 +2,7 @@
   "$comment": "sf-property-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/property-view; every x-todo decided in x-decisions.",
   "id": "smart.view-properties",
   "tag": "sf-view-properties",
-  "version": "1.42.32",
+  "version": "1.42.37",
   "kind": "leaf",
   "family": "record",
   "implements": [
@@ -2104,6 +2104,15 @@
           "to": "1.42.32",
           "changes": [
             "A page that writes another record-id or another collection while it hears sf-view-properties-created turns the card there: the card no longer goes back to the number of the record just made, and what was typed meanwhile is not saved under that number in the new collection. The new number written by the page itself, or a collection named for the first time, changes nothing."
+          ]
+        },
+        {
+          "from": "1.42.32",
+          "to": "1.42.37",
+          "changes": [
+            "What is typed while a group is read again after a conflict stays in its field.",
+            "The second refused cell of a field of rows keeps its text when another answer comes.",
+            "A field that an answer makes read only, or its condition turns off, is drawn with what the record holds. A date field that was empty and held a refused text, turned off by a date typed beside it and closed with Escape, no longer sends an empty value over the date the host wrote."
           ]
         }
       ]

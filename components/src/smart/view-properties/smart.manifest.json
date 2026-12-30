@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.32",
+  "version": "1.42.37",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -1984,6 +1984,15 @@
         "changes": [
           "A page that writes another record-id or another collection while it hears sf-view-properties-created turns the card there: the card no longer goes back to the number of the record just made, and what was typed meanwhile is not saved under that number in the new collection. The new number written by the page itself, or a collection named for the first time, changes nothing."
         ]
+      },
+      {
+        "from": "1.42.32",
+        "to": "1.42.37",
+        "changes": [
+          "What is typed while a group is read again after a conflict stays in its field.",
+          "The second refused cell of a field of rows keeps its text when another answer comes.",
+          "A field that an answer makes read only, or its condition turns off, is drawn with what the record holds. A date field that was empty and held a refused text, turned off by a date typed beside it and closed with Escape, no longer sends an empty value over the date the host wrote."
+        ]
       }
     ]
   },
@@ -1993,7 +2002,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "6ccfa670e1da5a27ebf7d9956826c8324e8a3799a22274f58499659dfa607daf"
+        "sha256": "255a81aaa1f849d00db987d6fcf9f7b3e3011fb583f2f721ebe5d41960619364"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",

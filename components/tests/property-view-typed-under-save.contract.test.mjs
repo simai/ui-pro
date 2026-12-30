@@ -9,7 +9,7 @@ import {cardClass, fromSource} from './fixtures/class-harness.mjs';
 // After the View set's sf-view-properties 1.47.32, 1.47.34 and 1.47.36; Pro has no form edit.
 const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
 globalThis.document = page;
-const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: () => ({visible: true, enabled: true}),
+const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: (field, values) => ({visible: true, enabled: field?.when?.enabled !== 'off' && !(field?.when?.enabled === 'no due' && values.get('due'))}),
   CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
 const draw = fromSource('src/smart/view-properties/js/field-value.js', 'renderFieldValue', {renderSetField: () => null,
   renderEditField: (field, value, host) => ({field, value, host})});
@@ -318,5 +318,112 @@ test('a field only entered during the save is not left and entered again', async
     await answer(one, applied('edit', 7));
     const {day} = one.controls;
     assert.deepEqual([page.activeElement === day.box, day.left, day.shown, one.changed.size], [true, 0, 7, 0]);
+  } finally { page.activeElement = null; }
+});
+
+// A host that reads by group (group-load) is asked for the group after a conflict.
+async function readsGroup(mode) {
+  const one = card(mode);
+  one.hostPort.capabilities = ['group-load'];
+  one._shownGroups = () => [{section: 's', group: 'g'}];
+  one.groupReads.set('g', one.revision);
+  one.enter('name', 'Another');
+  save(one);
+  await settle();
+  one.waits.shift()({answer: 'conflict', revision: '2'});
+  await settle();
+  assert.equal(one.sent.at(-1)[0], 'group.load');
+  return one;
+}
+for (const mode of ['edit', 'group']) test(`${mode}: a text typed while the group is read after a conflict stays`, async () => {
+  try {
+    const left = await readsGroup(mode);
+    left.controls.day.type('31.1');
+    await answer(left, {answer: 'applied', revision: '2', record: record('r1', NEW)});
+    assert.deepEqual([left.controls.day.shown, left.inputErrors.get('day'), left.controls.due.shown, left._fieldAt('day').value], ['31.1', 'not a date: 31.1', NEW, NEW]);
+    const one = await readsGroup(mode);
+    const box = typing(one, '31.1');
+    await answer(one, {answer: 'applied', revision: '2', record: record('r1', NEW)});
+    assert.deepEqual([page.activeElement === box, one.controls.day.value, one.inputErrors.size], [true, OLD, 0], 'not left, not drawn anew');
+    box.blur();
+    await settle();
+    assert.deepEqual([one.controls.day.shown, one.inputErrors.get('day')], ['31.1', 'not a date: 31.1']);
+  } finally { page.activeElement = null; }
+});
+
+test('a field of rows, two cells half typed, the first put back: a second answer leaves the other', async () => {
+  const rows = (day) => [{day}, {day}];
+  const given = (day) => { const it = applied('edit', day); it.record.sections[0].groups[0].fields[1].value = rows(day); return it; };
+  for (const typed of [false, true]) {
+    const one = card('edit');
+    one._fieldAt('day').value = rows(OLD);
+    one.controls.day.drawn();
+    one.enter('name', 'Another');
+    save(one);
+    await settle();
+    one.controls.day.text = '31.1';
+    await answer(one, given(NEW));
+    // The other cell of the same rows holds the text now, left or being typed.
+    const second = Object.assign(new Day(one, 'day'), {value: OLD, text: '5.'});
+    if (typed) {
+      one.controls.day = second;
+      typing(one, '5.');
+      one._leaveTyped();
+    } else {
+      one.askedErrors.hold('day', {control: second, message: 'not a date: 5.'});
+      one._keepStanding();
+    }
+    assert.deepEqual([one.standing.get('day').control === second, one.standingValue(one._fieldAt('day'))], [true, rows(OLD)]);
+    page.activeElement = null;
+  }
+});
+
+// The control is held here longer than a page holds it: drawn anew, a closed date is a text.
+test('a field the answer closes is drawn with the record\'s value at once, and nothing of it is sent', async () => {
+  for (const mode of MODES) for (const closed of ['readonly', 'off']) {
+    const one = card(mode);
+    one.enter('name', 'Another');
+    save(one);
+    await settle();
+    one.controls.day.type('31.1');
+    const given = applied(mode);
+    if (closed === 'readonly') given.record.sections[0].groups[0].fields[1].readonly = true;
+    else given.record.sections[0].groups[0].fields[1].when = {enabled: 'off'};
+    await answer(one, given);
+    const field = one._fieldAt('day');
+    assert.equal(one.standingValue(one.conditionedField(field)), NEW, `${mode} ${closed}`);
+    assert.equal(one.standingValue(field), NEW, `${mode} ${closed}: asked with the host's own field`);
+    // Put back to what it held, with the control on the page still.
+    one.controls.day.text = null;
+    one.askedErrors.hold('day', null);
+    one._settleStanding();
+    assert.deepEqual([one.changed.size, one.inputErrors.size], [0, 0], `${mode} ${closed}`);
+  }
+});
+
+// The one way a page has to it: the change of a date beside turns the field off and is asked
+// about in the same turn, by Escape, before the card is drawn anew. The field was empty.
+test('a field turned off by a date typed beside it sends nothing', async () => {
+  try {
+    for (const mode of ['edit', 'group']) {
+      const one = card(mode);
+      one._fieldAt('day').value = null;
+      one.controls.day.drawn();
+      one.enter('name', 'Another');
+      save(one);
+      await settle();
+      one.controls.day.type('31.1');
+      const given = applied(mode);
+      given.record.sections[0].groups[0].fields[1].when = {enabled: 'no due'};
+      given.record.sections[0].groups[0].fields[2].value = null;
+      await answer(one, given);
+      assert.deepEqual([one.controls.day.shown, one._fieldAt('day').value], ['31.1', NEW]);
+      typing(one, '2026-12-31', 'due');
+      one._commitFocusedEntry();
+      assert.deepEqual([...one.changed], [['due', '2026-12-31']], mode);
+      save(one);
+      await settle();
+      assert.deepEqual(values(one), {due: '2026-12-31'}, mode);
+    }
   } finally { page.activeElement = null; }
 });
