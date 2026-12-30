@@ -172,3 +172,47 @@ export const createReferenceHost = (state = {}) => {
       })[intent] ?? null,
   };
 };
+
+// The same host on simai.dataview-port 1.20.0, beside the one above, which stays
+// what a server of an earlier edition does. It reads the search wherever it reads
+// the filters, so the number, the rows and an action for all are of one set; and it
+// refuses a query with a filter it does not understand, whole, with a sentence for
+// the person (kit 1.20.0: query-rejects-unknown-filter, bulk-under-filter-search).
+// applied: what was done, with the ids of the records it was done to.
+export const createReferenceHost120 = (state = {}) => {
+  const former = createReferenceHost(state);
+  const records = (state.records ?? []).map(clone);
+  const supported = state.filters_supported ?? ['status', 'owner'];
+  const values = (entry) => [Array.isArray(entry) ? entry : entry?.values ?? entry?.value ?? entry].flat().map(String);
+  const found = ({ filters = {}, search = '' }) => records.filter((record) =>
+    Object.entries(filters ?? {}).every(([key, entry]) => values(entry).includes(String(record[key])))
+    && (!search || Object.values(record).some((value) => typeof value === 'string' && value.includes(search))));
+  // A case of the kit names the numbers and no records.
+  const totalOf = (asked) => (state.total_under_filter === undefined ? found(asked).length
+    : asked.search ? state.total_under_filter_and_search : state.total_under_filter);
+  const refusal = (filters) => {
+    const unknown = Object.keys(filters ?? {}).filter((key) => !supported.includes(key));
+    return unknown.length ? { answer: 'refused', reason: 'filters_invalid', message: `The list cannot be filtered by: ${unknown.join(', ')}.` } : null;
+  };
+  return {
+    ...former,
+    version: '1.20.0',
+    raise(intent, payload = {}) {
+      const asked = ['query.change', 'query.count'].includes(intent) ? payload.query ?? {} : intent === 'bulk.apply_under_filter' ? payload : null;
+      if (!asked || (state.store ?? 'up') === 'down') return former.raise(intent, payload);
+      const needs = former.capabilityOf(intent);
+      if (needs && !former.capabilities.includes(needs)) return { answer: 'unavailable', reason: 'capability-not-provided' };
+      const refused = refusal(asked.filters);
+      if (refused) return { ...refused, ...(payload.sequence === undefined ? {} : { sequence: payload.sequence }) };
+      const total = totalOf(asked);
+      if (intent === 'query.count') return { answer: 'applied', data: { total } };
+      if (intent === 'query.change') {
+        const answer = former.raise(intent, payload);
+        return { ...answer, data: { ...answer.data, records: clone(found(asked)), ...('total' in answer.data ? { total } : {}) } };
+      }
+      if (payload.confirmed_total !== total) return { answer: 'conflict', reason: 'total-changed', current_total: total };
+      former.applied.push({ intent, action: payload.action_id, filters: clone(payload.filters), search: payload.search ?? '', ids: found(asked).map((record) => record.id) });
+      return { answer: 'applied' };
+    },
+  };
+};

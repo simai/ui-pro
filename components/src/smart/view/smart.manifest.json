@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.12",
+  "version": "1.49.13",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1812,6 +1812,14 @@
         "changes": [
           "The form that saves a view under the name of one there sends no revision again, as before 1.49.11 and as the View set: a refusal does not renew the revision held, so the person could not save by that name until the list was read again. A view changed elsewhere meanwhile is written over where the host takes a write without a revision. The roles and the other fields of the layout and of the query are kept as in 1.49.11."
         ]
+      },
+      {
+        "from": "1.49.12",
+        "to": "1.49.13",
+        "changes": [
+          "Port 1.20.0 is an edition of the Framework (ui-source 9a2558d5c), no draft. Nothing to change for a host: one that declares it reads search in bulk.apply_under_filter, and one that does not stays on 1.19.0.",
+          "A condition the host names in echo.filters_rejected leaves the query and the filter of the table and is named to the person, by the message of the host's answer or by the words notice-filter-left-out and notice-filters-left-out (en, ru). The message is closed by the person, or by the answer to their own change of the query; no other read closes it."
+        ]
       }
     ]
   },
@@ -1821,7 +1829,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "4a4fdefbf2552d8921ac19c45fd569595842347c54ea0d9badd6732510ab81f3"
+        "sha256": "f32abafa620e2356df9bf9617bb6b1e55c93769372b86e3aaabe919a42b67ef9"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1829,7 +1837,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "942b01e15521edd309d2bf27f68fb66d56760c2a2374f41b9fdfbd756ff075b6"
+        "sha256": "5e77c3f3ccd36b47ad65871766b43de03d75dd4fbfa573091c3cb89f6f5ea385"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

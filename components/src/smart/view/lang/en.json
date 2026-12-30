@@ -38,6 +38,8 @@
     "notice-conflict": "The data changed. Read the view again and repeat the action.",
     "notice-failed": "The action was not carried out.",
     "notice-fetch-failed": "The data could not be fetched. Try again.",
+    "notice-filter-left-out": "The filter {filters} was not applied. The records are shown without it.",
+    "notice-filters-left-out": "Filters not applied: {filters}. The records are shown without them.",
     "notice-forbidden": "You may not do this.",
     "notice-load-failed": "The data could not be loaded.",
     "notice-no-base-revision": "The settings cannot be saved yet: the view has no current version of them. Read the view again.",

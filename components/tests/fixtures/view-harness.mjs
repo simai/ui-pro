@@ -116,7 +116,8 @@ class FakeElement extends EventNode {
 // Where the view sends the reader when it follows an address itself.
 export const location = {assign() {}};
 const elements = new Map();
-vm.runInNewContext(source, {
+// The page's own globals, for a test that gives it SF.
+export const page = {
   HTMLElement: FakeElement,
   customElements: {get: (name) => elements.get(name), define: (name, value) => elements.set(name, value)},
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
@@ -136,7 +137,8 @@ vm.runInNewContext(source, {
   // The tree model is a module of plain functions, supplied the same way.
   ...treeModel,
   document: {createElement: (tag) => new FakeChild(tag)},
-});
+};
+vm.runInNewContext(source, page);
 export const DataView = elements.get('sf-view');
 export const connect = (view) => { view.isConnected = true; view.connectedCallback(); };
 export const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

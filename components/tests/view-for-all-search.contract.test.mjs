@@ -5,7 +5,7 @@ import {DataView, connect, tick} from './fixtures/view-harness.mjs';
 
 // «Для всех (N)» under a search (sf-view 1.49.0, 2026-12-28): the payload had the
 // filters alone, the host answered with the number of the whole list, and the next
-// press acted on all of it. simai.dataview-port 1.20.0 (a draft) adds the search.
+// press acted on all of it. simai.dataview-port 1.20.0 adds the search.
 const VERSIONS = JSON.parse(readFileSync(new URL('../src/smart/view/index.js', import.meta.url), 'utf8').match(/const SUPPORTED_PORT_VERSIONS = (\[[^\]]+\]);/u)[1]);
 const EARLIER = VERSIONS.filter((one) => one !== '1.20.0');
 const settle = async () => { for (let turn = 0; turn < 6; turn += 1) await tick(); };

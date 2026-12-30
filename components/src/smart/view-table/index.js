@@ -2512,6 +2512,26 @@ class SfTable extends TableElement {
         this.closeContextMenu();
     }
 
+    // The conditions sf-view's host did not apply leave the filter; their fields
+    // stay in it. No event: the list on screen is already without them.
+    _dropFilterValues(keys = []) {
+        const held = this.getCurrentFilterValues();
+        if (!keys.some((key) => held[key] !== undefined)) return;
+        this.set((prevState) => {
+            const filter = prevState.filter || {};
+            const values = this.getCurrentFilterValues(filter);
+            const tags = this.getCurrentFilterTags(filter);
+            for (const key of keys) {
+                delete values[key];
+                if (tags[key]) {
+                    tags[key] = {...tags[key]};
+                    delete tags[key].count;
+                }
+            }
+            return {filter: this.patchFilterTemplateData(filter, {tags, values})};
+        });
+    }
+
     getChangedFilterTemplates(prevFilter = {}, nextFilter = {}, keys = []) {
         const prevTemplates = new Map(
             this.getFilterTemplates(prevFilter).map((template) => [

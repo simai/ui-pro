@@ -195,6 +195,30 @@ function hasValue(value) {
     return true;
 }
 
+// Every reason the list is read for: a change the person made to what is asked,
+// and a read of the list's own. Only the first, once answered, takes away the
+// message on a condition the host left out; a reason in neither leaves it. The
+// same rule as the View set's sf-view.
+const READS = Object.freeze({
+    person: Object.freeze(["search", "filter", "sort", "page-change", "page-size-change", "query-change", "view-switch"]),
+    // The same question again, or the next part of it.
+    list: Object.freeze(["connected", "host-connected", "refresh", "retry", "after-write", "record-unknown", "show-more",
+        "table-context", "settings-late", "settings-conflict", "settings-reset"]),
+});
+
+// Whether a condition of the filter narrows anything: «yes», «no», «not set» and a
+// condition that takes no value do.
+function conditionActive(entry) {
+    if (entry === null || entry === undefined) return false;
+    if (typeof entry !== "object") return entry !== "";
+    if (Array.isArray(entry)) return entry.length > 0;
+    if (Array.isArray(entry.values)) return entry.values.length > 0;
+    if (Array.isArray(entry.value)) return entry.value.some((one) => one !== "" && one != null);
+    if (entry.value === undefined || entry.value === null) return Boolean(entry.operator) && !VALUED.has(entry.operator);
+    return String(entry.value).trim() !== "";
+}
+const VALUED = new Set(["eq", "neq", "in", "any", "contains", "not_contains", "starts_with", "ends_with", "gt", "gte", "lt", "lte", "between", "period"]);
+
 // sf-view from its component.json (standard simai.smart-component 1.3.8
 // §3, §4, §8, §11): a leaf over plain HTMLElement (it draws into its own
 // shadow root), its settings and values made by core/js/element-manifest.js,
@@ -521,7 +545,8 @@ class SfDataView extends DataViewElement {
 
     // Shown over the card, not in it. `role` follows what happened: an error is
     // an alert, a refusal is a message.
-    notify(text, {kind = "error", code = ""} = {}) {
+    // stays: a condition the host left out (_tellRefused), beside the last message.
+    notify(text, {kind = "error", code = "", stays = false} = {}) {
         // The page's one notification area (SF.notify, Framework
         // ui-82fc0ba882ba): the view's messages go where every other message
         // goes, and a notification centre records them from sf-notification
@@ -533,19 +558,24 @@ class SfDataView extends DataViewElement {
                 this._notifyHandle = null;
                 return this;
             }
-            this._notifyHandle = globalThis.SF.notify({
+            const shown = globalThis.SF.notify({
                 status: kind === "error" ? "error" : "warning",
                 title: text,
                 // Long enough to read a sentence, as the band's was.
-                duration: 7000,
+                duration: stays ? 0 : 7000,
                 source: code ? `sf-view:${code}` : "sf-view",
                 key: code ? `sf-view:${code}` : undefined,
             });
+            // One the person alone closes is not the view's last message.
+            if (stays) this._refusedNotice = shown;
+            else this._notifyHandle = shown;
             return this;
         }
         const band = this.noticeBand;
-        band.replaceChildren();
+        const kept = stays ? null : this._refusedNotice?.toast;
+        band.replaceChildren(...(kept ? [kept] : []));
         if (!text) {
+            if (kept) return this;
             band.remove();
             this._notice = null;
             return this;
@@ -560,13 +590,18 @@ class SfDataView extends DataViewElement {
         // Long enough to read a sentence, and it can be closed at once. A
         // message that stays until it is dismissed ends up covering something,
         // which is how the overlay before it went wrong.
-        toast.setAttribute("duration", "7000");
+        toast.setAttribute("duration", stays ? "0" : "7000");
         // The code is for the people who read codes, and they read it in the
         // inspector: shown as a second line it was a raw identifier under a
         // sentence, which the owner read as noise (2026-10-12).
         if (code) toast.setAttribute("data-sf-code", code);
         // Closed, not asked to close: sf-toast-close is the cancelable request now.
-        toast.addEventListener("sf-toast-closed", () => this.notify(""));
+        const close = () => {
+            if (this._refusedNotice?.toast === toast) this._refusedNotice = null;
+            this.notify("");
+        };
+        toast.addEventListener("sf-toast-closed", stays ? close : () => this.notify(""));
+        if (stays) this._refusedNotice = {toast, close};
         band.append(toast);
         return this;
     }
@@ -753,6 +788,8 @@ class SfDataView extends DataViewElement {
         // otherwise be asked another question (stand 27 D2). Without a printed
         // query it asks what the view would have asked.
         if (!this._seedPrintedQuery({answer: data})) this.query = asked;
+        // What it says was not applied is not asked again.
+        this._dropRefused(data.echo);
         // A printed skeleton the server sent as well goes with the first
         // answer, in the same frame.
         this.removeAttribute("data-sf-awaiting");
@@ -1162,6 +1199,9 @@ class SfDataView extends DataViewElement {
     // sending is forbidden by it (OF_THE_LIST in _raise), and the table asks for
     // it (left) where it draws its rows, also one put back into the view later.
     _leaveList() {
+        // What was said of the old list goes with the first answer of the new one.
+        this._byPerson = true;
+        this._takenOff = null;
         if (!this.hostPort) return;
         this._rowsLeft = true;
         this._letGo();
@@ -1438,6 +1478,16 @@ class SfDataView extends DataViewElement {
             }
             if (query && answer.sequence != null && answer.sequence !== sequence) return null;
             if (query) this.pending = null;
+            // A view the person pressed for; one the page opens is not (READS).
+            if (intent === "view.open") {
+                if (this._openPressed && answer.answer === "applied") this._byPerson = true;
+                this._openPressed = false;
+            }
+            // Refused whole: an answer to the person's change all the same.
+            if (query && this._byPerson && answer.answer === "refused" && !this.continuing) {
+                this._byPerson = false;
+                this._closeRefused();
+            }
             // Opened or marked over the old rows while the new list was on its way.
             if (this._rowsLeft && answer.answer === "applied" && (query || (intent === "view.open" && Array.isArray(answer.data?.records)))) this._takeList();
             // Refused for access: «no access», without the toolbar. Refused for
@@ -1476,9 +1526,16 @@ class SfDataView extends DataViewElement {
                 if (ANSWER_ONLY.has(intent)) {
                     // nothing to project
                 } else if (!query && this._isRecordPatch(answer.data)) this._applyRecordPatch(answer.data.records);
-                else if (answer.data) this.applyProjection(given);
+                else if (answer.data) {
+                    this._queryApplied = query ? hostMessage(answer) : "";
+                    try {
+                        this.applyProjection(given);
+                    } finally {
+                        this._queryApplied = "";
+                    }
+                }
                 if (query && !answer.data) throw new TypeError("Applied query has no data");
-                if (intent === "view.open") this.refresh("view-switch");
+                if (intent === "view.open") this._byItself(() => this.refresh("view-switch"));
                 // A write that changed no record cannot have changed the rows.
                 // Column settings — order, width, visibility, pinning — used to
                 // fall into this branch and re-query the whole page, so moving a
@@ -1627,6 +1684,7 @@ class SfDataView extends DataViewElement {
         const sequence = ++this.sequence;
         this.pending = sequence;
         this._queryReason = reason;
+        if (!this._ownAct && READS.person.includes(reason)) this._byPerson = true;
         // Show more continues the list; every other reason replaces it. The
         // answer carries no reason of its own, so it is remembered here.
         this.continuing = reason === "show-more";
@@ -1665,6 +1723,8 @@ class SfDataView extends DataViewElement {
         this._seeMarks();
         const choice = this._choiceKey();
         this.query = {...this.query, ...copy(patch)};
+        // A condition set again is the person's to try again.
+        for (const key of Object.keys(patch.filters ?? {})) this._takenOff?.delete(key);
         if (choice !== this._choiceKey()) this._dropChoice();
         if (!["page-change", "page-size-change", "show-more"].includes(reason)) this.query.page = 1;
         return this.refresh(reason);
@@ -1690,7 +1750,9 @@ class SfDataView extends DataViewElement {
                 // Only what the port itself brings is drawn: its capabilities
                 // (row actions, settings), when they differ from the ones the
                 // printed answer was drawn without.
-                if (this._capabilitiesKey !== capabilitiesKey(this.knownPort)) this._renderProjection();
+                const refused = this._dropRefused(data.echo);
+                if (refused || this._capabilitiesKey !== capabilitiesKey(this.knownPort)) this._renderProjection();
+                this._tellRefused(refused, true);
                 return;
             }
             inPlace = Boolean(printed);
@@ -1767,13 +1829,18 @@ class SfDataView extends DataViewElement {
         // A list given another port (_askPortAgain) whose host names no
         // columns: they are the browser's again.
         if (this._columnLayer === null) this.table?._releaseHostColumns?.();
+        let refused = "";
         if (data.echo) {
             const echo = data.echo;
+            const asked = this.query.filters;
             this.query = {
                 ...this.query, filters: copy(echo.filters_chosen ?? echo.filters ?? {}),
                 search: echo.search ?? "", sort: copy(echo.sort ?? []),
                 page: echo.page ?? 1, per_page: echo.per_page ?? 25,
             };
+            refused = this._dropRefused(echo, asked);
+            // One the host applies now, another view's say, is the table's again.
+            for (const key of [...this._takenOff ?? []]) if (conditionActive(this.query.filters[key])) this._takenOff.delete(key);
         }
         if (Number.isSafeInteger(data.total)) this._totalOf = this._countKey();
         // The list on screen is this query's from here on. What was chosen of
@@ -1792,8 +1859,94 @@ class SfDataView extends DataViewElement {
         this._restoreOpenedView();
         // The empty result is shown by the table, in its own body. The view only
         // announces it, so a search that finds nothing moves nothing.
+        const stood = this.shadowRoot.querySelector('[part="status"]')?.textContent === this._refusedSaid;
         this._setState(this.records.length ? "populated" : "empty", this.records.length ? "" : pageText(DATA_VIEW_TEXT, "emptyText", this));
         this.notify("");
+        this._tellRefused(refused, stood);
+    }
+
+    // The conditions a host says it did not apply (echo.filters_rejected): the list
+    // is shown without them, so they leave the query and the table's filter, and
+    // nothing asks for them again nor acts under them. The rule and the words are
+    // those of the View set's sf-view 1.57.22. Returns the sentence that names
+    // them: the host's own where the answer has one.
+    _dropRefused(echo, asked = this.query.filters) {
+        const chosen = {...(asked ?? {}), ...(this.query.filters ?? {})};
+        const keys = [...new Set((Array.isArray(echo?.filters_rejected) ? echo.filters_rejected : []).map(String))]
+            .filter((key) => conditionActive(chosen[key]));
+        if (!keys.length) return "";
+        // Over a read of the list's own, what was left out before stays named.
+        const left = this._refusedLeft = {...(this._refusedSaid && !this._byPerson ? this._refusedLeft : {}),
+            ...Object.fromEntries(keys.map((key) => [key, chosen[key]]))};
+        const named = Object.keys(left).map((key) => {
+            const label = this.table?.getFilterField?.(key)?.label
+                ?? (this.columns ?? []).find((one) => one?.key === key)?.label ?? key;
+            const words = this._conditionWords(key, left[key]);
+            return `«${words ? `${label}: ${words}` : label}»`;
+        });
+        const filters = {...this.query.filters};
+        for (const key of keys) delete filters[key];
+        this.query = {...this.query, filters};
+        // Taken off the table where it is drawn (_renderProjection): a saved view
+        // brings its conditions there with every drawing.
+        this._takenOff ??= new Set();
+        for (const key of keys) this._takenOff.add(key);
+        return this._queryApplied
+            || pageText(DATA_VIEW_TEXT, named.length > 1 ? "noticeFiltersLeftOut" : "noticeFilterLeftOut", this).replace("{filters}", () => named.join(", "));
+    }
+
+    // A condition in words: the Framework's where its filter window is on the page,
+    // else the values as their options are called. One nobody has words for is not
+    // said by its name in the query.
+    _conditionWords(key, entry) {
+        const field = this.table?.getFilterField?.(key) ?? {key};
+        try {
+            const words = globalThis.SF?.fieldRenderers?.filterWindow?.summary?.(field, entry, this)?.words;
+            if (words) return String(words);
+        } catch {
+            // the values follow
+        }
+        const plain = entry && typeof entry === "object" && !Array.isArray(entry);
+        if (plain && ![undefined, "in", "any", "eq", "contains"].includes(entry.operator)) return "";
+        const values = [plain ? entry.values ?? entry.value : entry].flat();
+        if (!values.length || values.some((one) => !["string", "number"].includes(typeof one))) return "";
+        const options = this.table?.getFilterOptions?.(field) ?? [];
+        return values.map((one) => options.find((option) => String(option?.value) === String(one))?.label ?? one).join(", ");
+    }
+
+    // Said until the person changes what is asked or closes it: the condition is
+    // out of the query, so no later read would name it again (desk, 2026-12-30).
+    // stood: the status says it still. It is announced once.
+    _tellRefused(text, stood = false) {
+        const stands = this._refusedSaid && !this._byPerson && (!text || text === this._refusedSaid);
+        this._byPerson = false;
+        if (stands) {
+            if (stood) this._setState(this._dataState, this._refusedSaid);
+            return;
+        }
+        this._closeRefused();
+        this._refusedSaid = text;
+        if (!text) return;
+        this._setState(this._dataState, text);
+        this.notify(text, {kind: "warning", stays: true});
+    }
+
+    _closeRefused() {
+        this._refusedSaid = "";
+        const notice = this._refusedNotice;
+        this._refusedNotice = null;
+        notice?.close?.();
+    }
+
+    // What the list does with no press of the person's (READS).
+    _byItself(act) {
+        const held = this._ownAct;
+        this._ownAct = true;
+        try {
+            return act();
+        } finally {
+            this._ownAct = held;
+        }
     }
 
     // What a count belongs to. Search, filters and page size change what the
@@ -2469,6 +2622,7 @@ class SfDataView extends DataViewElement {
             const first = this.query.sort[0];
             table.setSort?.(first?.key ?? null, first?.direction ?? null);
             table.setTemplates?.(Object.fromEntries(this.savedViews.map((view) => [view.key, view])));
+            if (this._takenOff?.size) table._dropFilterValues?.([...this._takenOff]);
         }
         const pagination = this.pagination;
         // Before the first answer there is no count to write. Writing one anyway
@@ -2637,6 +2791,7 @@ class SfDataView extends DataViewElement {
         const key = String(detail.key ?? "");
         if (this._awaitedView == null) this._leftView = table?._leftTemplateKey ?? null;
         this._awaitedView = key;
+        this._openByPerson();
         const answer = await this._raise("view.open", detail);
         const opened = answer?.answer === "applied";
         if (this._awaitedView !== key) {
@@ -2656,6 +2811,13 @@ class SfDataView extends DataViewElement {
         if (this._rowsLeft && this._viewOfList(key)) return this._raise("view.open", {key});
         this._openedView = key;
         return this._raise("view.open", {key});
+    }
+
+    // Chosen by the person, and not opened by the page (openView): the message on
+    // a condition left out goes with the answer, and its conditions are tried again.
+    _openByPerson() {
+        this._openPressed = true;
+        this._takenOff = null;
     }
 
     // The part of a saved view that belongs to the table rather than to the
@@ -3132,7 +3294,10 @@ class SfDataView extends DataViewElement {
         // An event crossing the shadow boundary is observed once, at the shadow root.
         if (event.currentTarget === this && this.shadowRoot.contains(event.target)) return;
         if (event.type === "change" && event.target.matches?.("[data-search]")) return this.changeQuery({search: event.target.value}, "search");
-        if (event.type === "change" && event.target.matches?.("[data-view]")) return event.target.value && this.openView(event.target.value);
+        if (event.type === "change" && event.target.matches?.("[data-view]")) {
+            if (event.target.value) this._openByPerson();
+            return event.target.value && this.openView(event.target.value);
+        }
         if (event.type === "click" && event.target.matches?.("[data-show-all]")) return this.openList("row-cap");
         if (event.type === "click" && event.target.matches?.("[data-save]")) {
             const label = this.shadowRoot.querySelector("[data-view-name]")?.value?.trim();

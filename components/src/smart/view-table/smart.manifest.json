@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.31",
+  "version": "1.45.32",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2959,6 +2959,13 @@
         "changes": [
           "Rows marked, one by one or a page whole, keep their marks with their records over another page, order, page size and more rows, and an action over the selection goes to all of them; another search, filter, saved filter or view ends the whole choice at once."
         ]
+      },
+      {
+        "from": "1.45.31",
+        "to": "1.45.32",
+        "changes": [
+          "The conditions sf-view's host did not apply leave the filter without an event; their fields stay in it."
+        ]
       }
     ]
   },
@@ -2968,7 +2975,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "9daa431fc8fdb2ac9ce53150e5ee8b3251d251e34543f019028237fb80654d2e"
+        "sha256": "c94b594691858b509be9cafaa6d1aada85262ed5feaa502db53d4142ec37aaae"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
