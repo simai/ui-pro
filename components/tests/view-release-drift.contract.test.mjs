@@ -32,8 +32,32 @@ import {existsSync} from 'node:fs';
 import {dirname, isAbsolute, join, resolve} from 'node:path';
 import test from 'node:test';
 
-// view-24e6695ce876: `git -C ui-view rev-parse view-24e6695ce876:package/src/smart/<folder>`.
-// View 1.29.1 (sf-view 1.56.2, sf-view-table 1.46.8; sf-view-properties did not
+// view-e75569bc3251: `git -C ui-view rev-parse view-e75569bc3251:package/src/smart/<folder>`.
+// View 1.30.1 (sf-view 1.57.17, sf-view-table 1.46.31, sf-view-properties 1.47.32; 1.30.0 was
+// not taken by itself), looked at 2026-12-30 by its repaired faults, against its CHANGELOG.
+// Data, or an act on the wrong records:
+// - ported before the release: another list under the view, the search in an action under the
+//   filter, the columns of each view, marks and «for all» by their query (sf-view 1.48.3 to
+//   1.49.9, sf-view-table 1.45.13 to 1.45.31); a record turned, a file or a save on its way, a
+//   control by its key, a mistake kept, what is typed under a save (sf-view-properties 1.42.5
+//   to 1.42.31);
+// - ported on this look: a page that turns the card inside the created event (1.47.22, 1.47.26),
+//   sf-view-properties 1.42.32; no order by hand in a search over a tree (1.56.3), sf-view 1.49.10;
+// - left: a view saved under the name of one there loses its roles and the rest of its layout (1.56.3).
+// Nothing to port, this copy has no such part: the list head, saved filters, the history entry,
+// board, cards and calendar, the flow, the editor of a text in a cell, sf-bulk-actions and what
+// it says after an action (1.56.4, 1.56.6), menus through SF.menu.open.
+// Left for a later round, none of them on data:
+// - move and create by their names in a search over a tree (1.56.3); words of their own for
+//   columns not saved (43067f94); an order or a page size as a change of the view (1.56.3);
+// - every width kept and one edge dragged: the last column takes the room, the others stand
+//   (1.46.9, 1.46.12);
+// - the values just sent, shown until the record made is read (1.47.17); the saves of the
+//   arranging bar drawn off while the record is on its way (1.47.15; pressed, they do nothing);
+//   the question at the foot where its group is not drawn (1.47.14);
+// - the host's code shown, or nothing, where it refused without a message (1.47.3, 1.47.4); a
+//   cross in the question over unsaved entries (1.47.2).
+// Before: View 1.29.1 (view-24e6695ce876; sf-view 1.56.2, sf-view-table 1.46.8; sf-view-properties did not
 // move), looked at 2026-12-27; the commits named are ui-view's. Ported before
 // the release: the key of a new view, 969c36c8 in 97b56d8a and 0617c02a in
 // 1659c84f (sf-view-table 1.45.11 and 1.45.12). Ported after it: the columns of
@@ -76,12 +100,12 @@ import test from 'node:test';
 // with sf-view-table 1.45.3 (fix/sf-view-table-focus-ring). Before: View
 // 1.27.1 (view-63bb9e2a06d7), taken 2026-12-16.
 const TAKEN = {
-  release: 'view-24e6695ce876',
-  version: '1.29.1',
+  release: 'view-e75569bc3251',
+  version: '1.30.1',
   trees: {
-    'view': 'f2e0b863887ca3627a01f7a3ed95d41743babf0b',
-    'view-table': '13667fdc222fea2bdccc2cb6e0038995756ce0b3',
-    'view-properties': '65bf31fbcc42808765703efa1a5ad37199b2c071',
+    'view': '86dfd2c6c2ab5dda7d18b6e68689dc6dd3b2acc9',
+    'view-table': '0dd2040a1da3c2811d20eb5bc066da868b506749',
+    'view-properties': '50f0cca071a731c71a6dfccd622f7f74c90c1ea2',
   },
 };
 const FOLDERS = Object.keys(TAKEN.trees);
