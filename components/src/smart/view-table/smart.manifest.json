@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.34",
+  "version": "1.45.35",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2980,6 +2980,13 @@
         "changes": [
           "A marked row draws the tick in its box, as the box in the head does; it was a filled square alone."
         ]
+      },
+      {
+        "from": "1.45.34",
+        "to": "1.45.35",
+        "changes": [
+          "A column held by the mouse, its edge or its heading, while the page puts another list under the view is let go of with the list before: the drop is not saved in the columns the host of the new list keeps."
+        ]
       }
     ]
   },
@@ -2989,7 +2996,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "4726a4b9fd2b3addb746702842d7d417c2db910fd2f1fffbbe8946fed412ffa5"
+        "sha256": "688e8b716dc1594a75c9165fe4e21737ae789ae24fe457cfeaf10834f9672d4a"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

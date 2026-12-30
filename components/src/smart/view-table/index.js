@@ -5994,7 +5994,7 @@ class SfTable extends TableElement {
         if (!th || !column || column.system || column.resizable === false) return null;
         const table = this.refs.table?.value;
         const col = table?.querySelector(`col[data-key="${this.escapeColumnKey(key)}"]`);
-        const state = {key, th, col, frozenWidths: null, dragging: false};
+        const state = {key, th, col, frozenWidths: null, dragging: false, turn: this._listTurns};
         const clear = () => {
             this._columnResizeState = null;
             th.style.width = '';
@@ -6026,6 +6026,7 @@ class SfTable extends TableElement {
             commit: (width) => {
                 const frozen = state.frozenWidths ?? {};
                 clear();
+                if (this._takenOfLeft(state.turn)) return void this.applyColumnWidths();
                 this.applyColumnResizeWidths(key, width, frozen);
             },
             end: () => {
@@ -6336,7 +6337,8 @@ class SfTable extends TableElement {
             label: this.text('settingsColumnLabel'),
             groupOf: (th) => this.headerColumnGroup(th.dataset.key),
             canStart: (event, th) => !this._columnResizeState && !this.getColumnResizeHandle(event.target)
-                && ['pinned', 'loose'].includes(this.headerColumnGroup(th.dataset.key)),
+                && ['pinned', 'loose'].includes(this.headerColumnGroup(th.dataset.key))
+                && this._headerTaken(),
             cellsOf: (th) => [...table.rows].map((tr) => tr.cells[th.cellIndex]).filter(Boolean),
             onIntent: (detail) => this.onHeaderColumnIntent(detail),
         });
@@ -6357,6 +6359,18 @@ class SfTable extends TableElement {
         return this.isColumnPinned(column) ? 'pinned' : 'loose';
     }
 
+    // A column taken in one list and dropped in another: the change was meant for the list
+    // before, and here it would be saved in the columns the host of the new one keeps.
+    _takenOfLeft(turn) {
+        return this._hostColumns === true && turn !== this._listTurns;
+    }
+
+    // Of which list a heading is taken: told at the press.
+    _headerTaken() {
+        this._headerTurn = this._listTurns;
+        return true;
+    }
+
     // The order a heading drop asks for: the column at its place among the
     // shown columns of its group, the others where they are.
     onHeaderColumnIntent({item, index, group}) {
@@ -6364,6 +6378,7 @@ class SfTable extends TableElement {
         const shown = [...(table?.tHead?.rows?.[0]?.cells ?? [])]
             .map((cell) => cell.dataset?.key)
             .filter((key) => key && ['pinned', 'loose', 'fixed'].includes(this.headerColumnGroup(key)));
+        if (this._takenOfLeft(this._headerTurn)) return this;
         const peers = shown.filter((key) => key !== item && this.headerColumnGroup(key) === group);
         const rest = shown.filter((key) => key !== item);
         const before = peers[index];
