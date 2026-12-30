@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.32",
+  "version": "1.45.33",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2966,6 +2966,13 @@
         "changes": [
           "The conditions sf-view's host did not apply leave the filter without an event; their fields stay in it."
         ]
+      },
+      {
+        "from": "1.45.32",
+        "to": "1.45.33",
+        "changes": [
+          "The columns of another window, named by a conflict, are drawn under what the person changed here and has not saved: a width, visibility and pinning by the column, the order as one. Widths frozen beside a dragged column are not the person's. Under a drag nothing is redrawn, the drop goes over the new layer; a list replaced under a drag takes nothing of the old one's columns."
+        ]
       }
     ]
   },
@@ -2975,7 +2982,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "c94b594691858b509be9cafaa6d1aada85262ed5feaa502db53d4142ec37aaae"
+        "sha256": "4726a4b9fd2b3addb746702842d7d417c2db910fd2f1fffbbe8946fed412ffa5"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

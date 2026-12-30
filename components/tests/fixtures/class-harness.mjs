@@ -51,9 +51,11 @@ const supplied = {
   BundledPreferences: {read: () => null, write: quiet, subscribe: () => quiet},
   canonicalTag: (tag) => tag, isEditableTarget: () => false, requestAnimationFrame: quiet, CSS: {escape: String},
 };
+// A page with no drag on it, for a test that supplies no document of its own.
+const page = {documentElement: {hasAttribute: () => false}};
 const scopeOf = (more) => new Proxy({...supplied, ...more}, {
   has: (_held, name) => typeof name === 'string',
-  get: (held, name) => (name === Symbol.unscopables ? undefined : name in held ? held[name] : name in globalThis ? globalThis[name] : quiet),
+  get: (held, name) => (name === Symbol.unscopables ? undefined : name in held ? held[name] : name in globalThis ? globalThis[name] : name === 'document' ? page : quiet),
 });
 
 /** What `name` is in the source file at `path`, its imports being the stand-ins and `more`. */

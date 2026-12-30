@@ -311,14 +311,14 @@ test('a list that does not name the layer is asked once, and the save goes as be
   assert.deepEqual(page.said, []);
 });
 
-test('bare saves: another tab\'s change is a conflict; the person\'s stays on screen and goes with the next', async () => {
+test('bare saves: another tab\'s change is a conflict; it is drawn, the person\'s stays over it and both go with the next', async () => {
   const page = await open(server(), {shape: bareSave});
   await page.edit('a', HIDE);
   page.layers[''] = {revision: 3, columns: copy(elsewhere)};
   await page.edit('b', HIDE);
   assert.deepEqual([page.layers[''].columns, page.said.length, page.sent.length, page.hidden()], [elsewhere, 1, 1, 'a,b']);
   await page.edit('c', {order: 1});
-  assert.deepEqual([page.layers[''].columns, page.said.length], [{a: HIDE, b: HIDE, c: {order: 1}}, 1]);
+  assert.deepEqual([page.layers[''].columns, page.said.length], [{a: HIDE, b: HIDE, c: {width: '300px', order: 1}}, 1]);
 });
 
 test('bare saves: a change that comes between the read and the save is a conflict too', async () => {

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.13",
+  "version": "1.49.14",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1820,6 +1820,13 @@
           "Port 1.20.0 is an edition of the Framework (ui-source 9a2558d5c), no draft. Nothing to change for a host: one that declares it reads search in bulk.apply_under_filter, and one that does not stays on 1.19.0.",
           "A condition the host names in echo.filters_rejected leaves the query and the filter of the table and is named to the person, by the message of the host's answer or by the words notice-filter-left-out and notice-filters-left-out (en, ru). The message is closed by the person, or by the answer to their own change of the query; no other read closes it. Its words are the page's language and the Framework's words of the condition, whenever they come."
         ]
+      },
+      {
+        "from": "1.49.13",
+        "to": "1.49.14",
+        "changes": [
+          "One list in two windows: a save of the columns that meets a conflict naming the host's layer (data.column_settings), or that finds another window's columns read after a save answered «applied» alone, shows that layer with what this person changed and has not saved over it, and the next change saves both. Before, it wrote over the other window's columns. A conflict without column_settings is as before; nothing for a host to change."
+        ]
       }
     ]
   },
@@ -1829,7 +1836,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "d92851d31541a633371cbe053b21199364b45df0ad04a78940f8da61ded36e79"
+        "sha256": "cddb67cb7af8d3c6250d58a3fc3161f7f5a9ca3507a109154333b61ead9cc82d"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
@@ -1837,7 +1844,7 @@
       },
       {
         "path": "src/smart/view/docs.md",
-        "sha256": "5e77c3f3ccd36b47ad65871766b43de03d75dd4fbfa573091c3cb89f6f5ea385"
+        "sha256": "0433b5721ef16063ba96401a642d03ba709510076a5c1e510fb7cfb3a1893d4f"
       },
       {
         "path": "tests/fixtures/data-view-composite-lab.html",

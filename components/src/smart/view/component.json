@@ -2,7 +2,7 @@
   "$comment": "sf-data-view from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/data-view; every x-todo decided in x-decisions.",
   "id": "smart.view",
   "tag": "sf-view",
-  "version": "1.49.13",
+  "version": "1.49.14",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -1683,6 +1683,13 @@
           "changes": [
             "Port 1.20.0 is an edition of the Framework (ui-source 9a2558d5c), no draft. Nothing to change for a host: one that declares it reads search in bulk.apply_under_filter, and one that does not stays on 1.19.0.",
             "A condition the host names in echo.filters_rejected leaves the query and the filter of the table and is named to the person, by the message of the host's answer or by the words notice-filter-left-out and notice-filters-left-out (en, ru). The message is closed by the person, or by the answer to their own change of the query; no other read closes it. Its words are the page's language and the Framework's words of the condition, whenever they come."
+          ]
+        },
+        {
+          "from": "1.49.13",
+          "to": "1.49.14",
+          "changes": [
+            "One list in two windows: a save of the columns that meets a conflict naming the host's layer (data.column_settings), or that finds another window's columns read after a save answered «applied» alone, shows that layer with what this person changed and has not saved over it, and the next change saves both. Before, it wrote over the other window's columns. A conflict without column_settings is as before; nothing for a host to change."
           ]
         }
       ]
