@@ -9,6 +9,8 @@
 // - no rows otherwise → no data, «Создать» when the table may create, and the
 //   create intent is the toolbar's;
 // - a standalone table knows only no data and could not load.
+// - the reset pressed from the keyboard hands the focus to the search of a table
+//   without a filter, and to «Фильтр» of one with it (sf-view-table 1.45.36).
 import {resolve, join} from 'node:path';
 import {chromium} from 'playwright';
 
@@ -94,6 +96,25 @@ try {
   const cleared = await page.evaluate(() => ({search: document.getElementById('v').query.search, last: window.raised.filter((one) => one.intent === 'query.change').pop()?.search}));
   const afterReset = await brick('t');
   if (cleared.search !== '' || cleared.last !== '' || afterReset?.kind !== 'no-data') note({case: 'the reset empties the search', got: {cleared, afterReset}});
+
+  // The reset by a real key: first with no filter offered, then with one.
+  for (const filter of [false, true]) {
+    if (filter) await page.evaluate(() => document.getElementById('t').setFilterFields([{key: 'name', label: 'Название', filter: {control: 'text'}}]));
+    await page.evaluate(() => document.getElementById('v').changeQuery({search: 'zz'}, 'search'));
+    await settle();
+    const reset = page.locator('#t sf-empty-state sf-button button');
+    await reset.focus();
+    if (!await reset.evaluate((node) => node === document.activeElement)) note({case: 'the reset did not take the focus', filter});
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+    const on = await page.evaluate(() => {
+      const at = document.activeElement;
+      if (!at?.closest('#t .sf-table-toolbar')) return at?.localName ?? null;
+      return at.localName === 'input' ? 'search' : (at.getAttribute('aria-label') || at.textContent).trim();
+    });
+    const right = filter ? /Фильтр/u.test(on) : on === 'search';
+    if (!right || await page.evaluate(() => document.getElementById('v').query.search) !== '') note({case: 'the focus after the reset', filter, on});
+  }
 
   await answerWith('unavailable');
   await page.evaluate(() => document.getElementById('v').refresh('probe'));

@@ -186,6 +186,10 @@ function rowsWouldMove(current, next) {
         return was !== undefined && was !== index;
     });
 }
+
+// «Фильтр» of the table's toolbar: a phone's, then the wide one's.
+const FILTER_BUTTON = ".sf-table-list-filter button, .sf-table-toolbar-start > div:first-child > sf-button button";
+
 class SfTable extends TableElement {
     static get sfPorts() {
         return SF_TABLE_PORTS;
@@ -373,7 +377,7 @@ class SfTable extends TableElement {
             const id = event.detail?.id;
             if (id === "retry") { event.stopPropagation(); this.requestRetry(); }
             else if (id === "create") { event.stopPropagation(); this.requestCreateIntent(); }
-            else if (id === "reset-query") { event.stopPropagation(); this.resetQuery(this._emptyContext?.reset ?? "both"); }
+            else if (id === "reset-query") { event.stopPropagation(); this._resetByPress(event); }
         });
         this._portalContainer = null;
         // The prefix stays sf-table (rename plan R2): an unkeyed table's preference
@@ -5377,9 +5381,22 @@ class SfTable extends TableElement {
         const now = page?.activeElement;
         if (!holds || (now && now !== held && now !== page.body)) return;
         const tag = id ? this.getCurrentFilterTags()?.[id] : null;
-        const next = tag && tag.active !== false ? pressed.querySelector("button")
-            : bar.querySelector(".sf-table-list-filter button, .sf-table-toolbar-start > div:first-child > sf-button button");
+        const next = tag && tag.active !== false ? pressed.querySelector("button") : bar.querySelector(FILTER_BUTTON);
         next?.focus({preventScroll: true});
+    }
+
+    // «Очистить фильтры» and the like of the empty state, pressed: the button goes
+    // with the state it stands in. A focus that stood on it is handed on before it
+    // goes, to «Фильтр», or to the search of a table that offers no filter.
+    _resetByPress(event) {
+        const page = globalThis.document;
+        const held = page?.activeElement;
+        const holds = Boolean(held && event?.target?.contains?.(held));
+        this.resetQuery(this._emptyContext?.reset ?? "both");
+        const now = page?.activeElement;
+        if (!holds || (now && now !== held && now !== page.body)) return;
+        const bar = this.querySelector(":scope > .sf-table > .sf-table-toolbar");
+        (bar?.querySelector(FILTER_BUTTON) ?? bar?.querySelector(".sf-search-input input, input[name=\"sf_table_search\"]"))?.focus({preventScroll: true});
     }
 
     removeFilterTag(id = null) {

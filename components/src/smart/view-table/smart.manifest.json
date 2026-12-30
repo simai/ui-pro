@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.35",
+  "version": "1.45.36",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2987,6 +2987,13 @@
         "changes": [
           "A column held by the mouse, its edge or its heading, while the page puts another list under the view is let go of with the list before: the drop is not saved in the columns the host of the new list keeps."
         ]
+      },
+      {
+        "from": "1.45.35",
+        "to": "1.45.36",
+        "changes": [
+          "The empty state's reset («Очистить поиск», «Сбросить фильтры»), pressed with the focus on it, hands the focus to «Фильтр», or to the search of a table that offers no filter: it fell to the page with the button. A focus elsewhere is left."
+        ]
       }
     ]
   },
@@ -2996,7 +3003,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "688e8b716dc1594a75c9165fe4e21737ae789ae24fe457cfeaf10834f9672d4a"
+        "sha256": "0f94c92cfe97bdcc73988434d9c6a4e95b4b76049844d5f321472e00fc879ceb"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
@@ -3016,7 +3023,7 @@
       },
       {
         "path": "src/smart/view-table/docs/smart-table-guide.md",
-        "sha256": "1de1cadd3aed7415cb2ad4ce7194d8b0e6675dcb8e5bc1fc1bd29b51e81949ba"
+        "sha256": "182a875f29a943c35f6f124d37ab164b70f2cc785a3fb340da83767f1a67f13b"
       },
       {
         "path": "src/smart/pagination/index.js",

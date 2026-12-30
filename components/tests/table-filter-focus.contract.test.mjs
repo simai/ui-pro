@@ -86,3 +86,60 @@ test('a page that keeps the field: its own button', (t) => {
   press.cross({currentTarget: at});
   assert.equal(page.activeElement, at.first);
 });
+
+// The reset of the empty state goes with the state it stands in (sf-view-table 1.45.36).
+// By real presses: tests/browser/table-empty-states.browser.mjs.
+function empty(t, {scope = 'both', filter = true} = {}) {
+  const body = {name: 'page'};
+  const page = {activeElement: body, body};
+  const button = (name) => ({name, focus() { page.activeElement = this; }});
+  const reset = button('reset');
+  const listeners = {};
+  const Table = tableClass();
+  Table.prototype.addEventListener = (type, listener) => { listeners[type] = listener; };
+  const one = new Table();
+  one.closeContextMenu = () => {};
+  one.emptyContext = {kind: 'nothing-found', reset: scope};
+  const bar = {querySelector: (selector) => (selector.includes('sf-search-input') ? button('search') : filter && selector.includes('.sf-table-list-filter button') ? button('filter') : null)};
+  one.querySelector = (selector) => (selector === ':scope > .sf-table > .sf-table-toolbar' ? bar : null);
+  const was = globalThis.document;
+  globalThis.document = page;
+  t.after(() => { globalThis.document = was; });
+  const press = () => listeners['sf-empty-state-action']({detail: {id: 'reset-query'}, target: {contains: (node) => node === reset}, stopPropagation() {}});
+  const asked = () => one.events.map(([name]) => name);
+  return {one, page, body, button, reset, press, asked};
+}
+
+for (const [scope, asks] of [['search', ['search-change']], ['filters', ['filter-change']], ['both', ['filter-change', 'search-change']]]) {
+  test(`the empty state’s reset, ${scope}: the focus on it is handed to «Фильтр»`, (t) => {
+    const {page, reset, press, asked} = empty(t, {scope});
+    page.activeElement = reset;
+    press();
+    assert.equal(page.activeElement.name, 'filter');
+    assert.deepEqual(asked(), asks);
+  });
+}
+
+test('the empty state’s reset of a table that offers no filter: to the search', (t) => {
+  const {page, reset, press} = empty(t, {scope: 'search', filter: false});
+  page.activeElement = reset;
+  press();
+  assert.equal(page.activeElement.name, 'search');
+});
+
+test('the empty state’s reset: a focus that stands elsewhere is left, none is made, and the page’s own is not overruled', (t) => {
+  for (const name of ['other', 'page']) {
+    const {page, body, button, press} = empty(t);
+    const place = name === 'page' ? body : button(name);
+    page.activeElement = place;
+    press();
+    assert.equal(page.activeElement, place);
+  }
+  const {one, page, button, reset, press} = empty(t);
+  const own = button('own');
+  page.activeElement = reset;
+  const emit = one.emitTableEvent.bind(one);
+  one.emitTableEvent = (...args) => { page.activeElement = own; return emit(...args); };
+  press();
+  assert.equal(page.activeElement, own);
+});
