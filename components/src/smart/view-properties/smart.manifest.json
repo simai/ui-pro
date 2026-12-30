@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.40",
+  "version": "1.42.41",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -2014,6 +2014,13 @@
         "changes": [
           "An answer that comes after «Отмена» leaves what is typed since: in a card without a panel another new record stays one, and does not become an edit of the record the first create made; a save not made says nothing over it; what a save of a whole record carried is not unsaved again."
         ]
+      },
+      {
+        "from": "1.42.40",
+        "to": "1.42.41",
+        "changes": [
+          "A save the host confirms first: the question is about the save it was asked over; with the card turned to a new record meanwhile it is not asked and sends nothing, where the confirmed save of a group went out as record.create."
+        ]
       }
     ]
   },
@@ -2023,7 +2030,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "f7aab60461d9e3d00e029057c9085dd6a24e2b1e56b0a76614a7ea4d99261069"
+        "sha256": "e50fffb75ff9955a079326886f1f4b84bff988880218daf43ed0471c53495ff9"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2087,7 +2094,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "1612baac2a9512aefd5983b42eb2961f81976cb1edfc1436345ba5dbc7d4a15b"
+        "sha256": "df1a80cfd9aa464c93fbed7265fc284e32bfd64986430ca4047ae332d3f12012"
       }
     ],
     "generated_runtime": []

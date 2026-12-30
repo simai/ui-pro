@@ -874,6 +874,25 @@ class SfPropertyView extends PropertyViewElement {
         return this.mode === "create" || (this.mode === "edit" && this.mayEdit);
     }
 
+    // Which save a press makes now: the create, the whole record or one group, and of
+    // which record.
+    _saveKind() {
+        const create = this._pressedAs ? this._pressedAs === "create" : this.mode === "create";
+        const at = this.openAll ? null : this.editing;
+        return JSON.stringify([create ? "create" : at ? [at.section, at.group] : "save", this.recordId || null]);
+    }
+
+    // The host's question is about the save it was asked over. Where the page turned the
+    // card to something else, it is not asked and confirms nothing; back there it stands.
+    get confirmation() {
+        const asked = this._confirmation;
+        return asked && asked.of === this._saveKind() ? asked : null;
+    }
+
+    set confirmation(asked) {
+        this._confirmation = asked;
+    }
+
     // What the drawer is told to be. `size` is a ladder and its widest step short
     // of full measured 391px on a consumer's screen, which is too narrow for two
     // columns -- labels wrapped and a record title broke over three lines. `width`
@@ -3665,6 +3684,7 @@ class SfPropertyView extends PropertyViewElement {
         // click or Enter twice is one request, and the first answer is kept.
         if (this.saveKeys.pending("group.save", request)) return null;
         this.confirmation = null;
+        this._savedAs = this._saveKind();
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey("group.save", request);
         const target = this.editing;
@@ -3779,6 +3799,7 @@ class SfPropertyView extends PropertyViewElement {
         if (this.saveKeys.pending(intent, creating ? this._createSent ?? request : request)) return null;
         if (creating) this._createSent = request;
         this.confirmation = null;
+        this._savedAs = this._saveKind();
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
         const {_entries: entries} = this;
@@ -3896,13 +3917,14 @@ class SfPropertyView extends PropertyViewElement {
             || !confirm || typeof confirm.digest !== "string" || !confirm.digest) return false;
         this.conflict = null;
         this.confirmation = {
+            of: this._savedAs,
             text: String(confirm.summary || answer.message || ""),
             digest: confirm.digest,
             // A host that asks the reason only at confirmation (port 1.23.0
             // confirm.reason): the field opens above the question.
             reason: confirm.reason && typeof confirm.reason === "object" && confirm.reason.offered === true ? {...confirm.reason} : null,
         };
-        if (this.confirmation.reason) this.reasonOpen = true;
+        if (this.confirmation?.reason) this.reasonOpen = true;
         this.requestComponentUpdate("confirmation");
         return true;
     }
