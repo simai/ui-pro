@@ -3684,9 +3684,9 @@ class SfPropertyView extends PropertyViewElement {
         // click or Enter twice is one request, and the first answer is kept.
         if (this.saveKeys.pending("group.save", request)) return null;
         this.confirmation = null;
-        this._savedAs = this._saveKind();
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey("group.save", request);
+        this._savedAs = this._saveKind();
         const target = this.editing;
         const sent = this._sentEntries = new Map(this.changed);
         this._sentWords = new Set(this.goneWords.values());
@@ -3799,9 +3799,9 @@ class SfPropertyView extends PropertyViewElement {
         if (this.saveKeys.pending(intent, creating ? this._createSent ?? request : request)) return null;
         if (creating) this._createSent = request;
         this.confirmation = null;
-        this._savedAs = this._saveKind();
         const epoch = ++this.epoch;
         const {payload, clientKey} = this._withClientKey(intent, request);
+        this._savedAs = this._saveKind();
         const {_entries: entries} = this;
         const sent = this._sentEntries = new Map(this.changed);
         this._sentWords = new Set(this.goneWords.values());
