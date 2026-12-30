@@ -27,9 +27,9 @@ const answerTo = (query, more = {}) => {
 
 async function list({version = '1.19.0', message = '', printed = null, views = [], open = {}} = {}) {
   const shown = [];
-  page.SF = {notify: ({title, status}) => {
+  page.SF = {notify: ({title, status, duration}) => {
     const same = shown.find((one) => one.title === title && one.open);
-    const one = same ?? {title, status, open: true, times: 0};
+    const one = same ?? {title, status, duration, open: true, times: 0};
     if (!same) shown.push(one);
     one.times += 1;
     return {close() { one.open = false; }};
@@ -150,6 +150,36 @@ test('the person\'s own change closes it, with its answer', async () => {
   await one.view._openTemplate({key: 'mine'});
   await settle();
   assert.deepEqual(one.standing(), [], 'a view the person chose');
+});
+
+test('the message does not go by time, and any other of the list does', async () => {
+  const one = await list();
+  await one.choose({filters: {due: DUE}}, 'filter');
+  one.view.notify('Another');
+  assert.deepEqual(one.shown.map(({title, duration}) => [title, duration]), [[ONE, 0], ['Another', 7000]]);
+  // The Framework without SF.notify: the view's own toasts.
+  page.SF = undefined;
+  const own = await list();
+  page.SF = undefined;
+  await own.choose({filters: {due: DUE}}, 'filter');
+  own.view.notify('Another');
+  assert.deepEqual(own.view._notice.children.map((each) => [each.getAttribute('heading'), each.getAttribute('duration')]), [[ONE, '0'], ['Another', '7000']]);
+});
+
+test('the person\'s change the host refused whole closes it; a refused read of the list\'s own does not', async () => {
+  const refuse = (payload) => ({answer: 'refused', reason: 'too_many_rows', message: 'Too many records.', sequence: payload.sequence});
+  const one = await list();
+  await one.choose({filters: {due: DUE}}, 'filter');
+  one.host.next = refuse;
+  await one.view.refresh('after-write');
+  await settle();
+  assert.ok(one.standing().includes(ONE), 'the list\'s own read');
+  await one.choose({search: 'a'}, 'search');
+  assert.ok(!one.standing().includes(ONE), 'the person\'s');
+  one.host.next = null;
+  await one.view.refresh('retry');
+  await settle();
+  assert.deepEqual(one.standing(), [], 'it does not come back');
 });
 
 test('a change overtaken by a read of the list\'s own is the person\'s still; one that did not come leaves the message', async () => {
