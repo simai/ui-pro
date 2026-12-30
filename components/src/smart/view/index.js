@@ -673,6 +673,8 @@ class SfDataView extends DataViewElement {
     connectedCallback() {
         this._readPrintedPageSize();
         super.connectedCallback();
+        // The page's words come in files of their own, after the first draw.
+        this._languageOff ??= globalThis.SF?.language?.onChange?.(() => this._sayRefusedAgain());
         if (this.getAttribute("data-sf-instance")) this._ownParts();
         this._askForParts(["sf-view-table", "sf-pagination"]);
         // Dated aliases (§16.20), installed once per element as the Smart base does.
@@ -1037,6 +1039,8 @@ class SfDataView extends DataViewElement {
     }
 
     disconnectedCallback() {
+        this._languageOff?.();
+        this._languageOff = null;
         this.epoch += 1;
         // Once per connection, so an element moved in the DOM asks again. Without
         // this reset a list re-attached into a different host would sit portless
@@ -1878,12 +1882,18 @@ class SfDataView extends DataViewElement {
         // Over a read of the list's own, what was left out before stays named.
         const left = this._refusedLeft = {...(this._refusedSaid && !this._byPerson ? this._refusedLeft : {}),
             ...Object.fromEntries(keys.map((key) => [key, chosen[key]]))};
-        const named = Object.keys(left).map((key) => {
-            const label = this.table?.getFilterField?.(key)?.label
-                ?? (this.columns ?? []).find((one) => one?.key === key)?.label ?? key;
-            const words = this._conditionWords(key, left[key]);
-            return `«${words ? `${label}: ${words}` : label}»`;
-        });
+        const own = this._queryApplied;
+        // Said again when the renderers or the language come (_sayRefusedAgain).
+        this._refusedWords = () => {
+            const named = Object.keys(left).map((key) => {
+                const label = this.table?.getFilterField?.(key)?.label
+                    ?? (this.columns ?? []).find((one) => one?.key === key)?.label ?? key;
+                const words = this._conditionWords(key, left[key]);
+                return `«${words ? `${label}: ${words}` : label}»`;
+            });
+            return own
+                || pageText(DATA_VIEW_TEXT, named.length > 1 ? "noticeFiltersLeftOut" : "noticeFilterLeftOut", this).replace("{filters}", () => named.join(", "));
+        };
         const filters = {...this.query.filters};
         for (const key of keys) delete filters[key];
         this.query = {...this.query, filters};
@@ -1891,8 +1901,13 @@ class SfDataView extends DataViewElement {
         // brings its conditions there with every drawing.
         this._takenOff ??= new Set();
         for (const key of keys) this._takenOff.add(key);
-        return this._queryApplied
-            || pageText(DATA_VIEW_TEXT, named.length > 1 ? "noticeFiltersLeftOut" : "noticeFilterLeftOut", this).replace("{filters}", () => named.join(", "));
+        // The Framework's words of a condition come with its field renderers.
+        const {SF} = globalThis;
+        if (!own && !SF?.fieldRenderers?.filterWindow && !this._renderersAsked && typeof SF?.whenFieldRenderers === "function") {
+            this._renderersAsked = true;
+            Promise.resolve(SF.whenFieldRenderers()).then(() => this._sayRefusedAgain()).catch(() => { this._renderersAsked = false; });
+        }
+        return this._refusedWords();
     }
 
     // A condition in words: the Framework's where its filter window is on the page,
@@ -1931,11 +1946,25 @@ class SfDataView extends DataViewElement {
         this.notify(text, {kind: "warning", stays: true});
     }
 
+    // Whether there was one to close: the person may have closed it.
     _closeRefused() {
         this._refusedSaid = "";
         const notice = this._refusedNotice;
         this._refusedNotice = null;
-        notice?.close?.();
+        return Boolean(notice) && notice.close?.() !== false;
+    }
+
+    // The same sentence once its words are here: a list opened by a reload is
+    // answered before the renderers and the page's language have come.
+    _sayRefusedAgain() {
+        const was = this._refusedSaid;
+        if (!was || !this.isConnected) return;
+        const text = this._refusedWords();
+        if (text === was) return;
+        const status = this.shadowRoot?.querySelector('[part="status"]');
+        if (status?.textContent === was) status.textContent = text;
+        if (this._closeRefused()) this.notify(text, {kind: "warning", stays: true});
+        this._refusedSaid = text;
     }
 
     // What the list does with no press of the person's (READS).

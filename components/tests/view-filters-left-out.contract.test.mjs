@@ -219,6 +219,85 @@ test('a saved view that holds the condition does not bring it back to the table;
   assert.deepEqual(one.table.dropped.slice(1), [], 'it stays in the table');
 });
 
+// A list opened by a reload is answered before the Framework's words of a condition and the
+// page's language are here (the View set's 1.57.22): the name in the query stood for good.
+const PERIOD = 'The filter «Due: in the last 7 days» was not applied. The records are shown without it.';
+const WORDS = {summary: () => ({words: 'in the last 7 days'})};
+
+test('the words of the condition come after the answer: the message says them, once', async () => {
+  const one = await list();
+  let come;
+  let asked = 0;
+  page.SF.whenFieldRenderers = () => { asked += 1; return new Promise((done) => { come = done; }); };
+  await one.choose({filters: {due: DUE}}, 'filter');
+  assert.deepEqual([one.standing(), one.status()], [[ONE], ONE]);
+  page.SF.fieldRenderers = {filterWindow: WORDS};
+  come();
+  await settle();
+  assert.deepEqual([one.standing(), one.status()], [[PERIOD], PERIOD]);
+  assert.deepEqual([asked, one.shown.length], [1, 2]);
+  await one.view.refresh('after-write');
+  await settle();
+  assert.deepEqual([one.standing(), one.shown.length], [[PERIOD], 2], 'the list\'s own read leaves it');
+  await one.choose({search: 'a'}, 'search');
+  assert.deepEqual([one.standing(), one.status()], [[], '']);
+  one.view._sayRefusedAgain();
+  assert.deepEqual(one.standing(), [], 'gone, it is not said again');
+});
+
+test('the page\'s language comes after the answer: the message is said in it; off the page nobody listens', async () => {
+  const one = await list();
+  const heard = new Set();
+  page.SF.language = {onChange: (listener) => { heard.add(listener); return () => heard.delete(listener); }};
+  one.view.disconnectedCallback();
+  connect(one.view);
+  await settle();
+  assert.equal(heard.size, 1);
+  one.table.getFilterField = (key) => ({key, label: 'Due'});
+  await one.choose({filters: {due: DUE}}, 'filter');
+  const say = () => { for (const listener of [...heard]) listener(); };
+  say();
+  assert.equal(one.shown.length, 1, 'the same words are not said twice');
+  one.table.getFilterField = (key) => ({key, label: 'Срок'});
+  say();
+  const said = ONE.replace('Due', 'Срок');
+  assert.deepEqual([one.standing(), one.status()], [[said], said]);
+  one.view.disconnectedCallback();
+  assert.equal(heard.size, 0);
+});
+
+test('closed by the person, or the host\'s own sentence: words that come later show nothing', async () => {
+  const one = await list();
+  await one.choose({filters: {due: DUE}}, 'filter');
+  one.view._refusedNotice.close = () => false;
+  one.shown[0].open = false;
+  page.SF.fieldRenderers = {filterWindow: WORDS};
+  one.view._sayRefusedAgain();
+  assert.deepEqual([one.standing(), one.shown.length, one.status()], [[], 1, PERIOD]);
+  const own = await list({message: 'This period is not known here.'});
+  let asked = 0;
+  page.SF.whenFieldRenderers = async () => { asked += 1; };
+  await own.choose({filters: {due: DUE}}, 'filter');
+  page.SF.fieldRenderers = {filterWindow: WORDS};
+  own.view._sayRefusedAgain();
+  assert.deepEqual([own.standing(), own.shown.length, asked], [['This period is not known here.'], 1, 0]);
+});
+
+test('without the page\'s notices the words that come later take the place of the first', async () => {
+  const one = await list();
+  page.SF = undefined;
+  await one.choose({filters: {due: DUE}}, 'filter');
+  const said = () => (one.view._notice?.children ?? []).map((each) => each.getAttribute('heading'));
+  assert.deepEqual(said(), [ONE]);
+  page.SF = {fieldRenderers: {filterWindow: WORDS}};
+  one.view._sayRefusedAgain();
+  assert.deepEqual(said(), [PERIOD]);
+  one.view._notice.children[0].dispatchEvent({type: 'sf-toast-closed'});
+  page.SF = undefined;
+  one.view._sayRefusedAgain();
+  assert.deepEqual(said(), []);
+});
+
 test('without the page\'s notices: beside the view\'s own message, and by its cross', async () => {
   const one = await list();
   page.SF = undefined;

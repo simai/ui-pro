@@ -1818,7 +1818,7 @@
         "to": "1.49.13",
         "changes": [
           "Port 1.20.0 is an edition of the Framework (ui-source 9a2558d5c), no draft. Nothing to change for a host: one that declares it reads search in bulk.apply_under_filter, and one that does not stays on 1.19.0.",
-          "A condition the host names in echo.filters_rejected leaves the query and the filter of the table and is named to the person, by the message of the host's answer or by the words notice-filter-left-out and notice-filters-left-out (en, ru). The message is closed by the person, or by the answer to their own change of the query; no other read closes it."
+          "A condition the host names in echo.filters_rejected leaves the query and the filter of the table and is named to the person, by the message of the host's answer or by the words notice-filter-left-out and notice-filters-left-out (en, ru). The message is closed by the person, or by the answer to their own change of the query; no other read closes it. Its words are the page's language and the Framework's words of the condition, whenever they come."
         ]
       }
     ]
@@ -1829,7 +1829,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "f32abafa620e2356df9bf9617bb6b1e55c93769372b86e3aaabe919a42b67ef9"
+        "sha256": "d92851d31541a633371cbe053b21199364b45df0ad04a78940f8da61ded36e79"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
