@@ -163,6 +163,20 @@ function contentStep(width) {
     return Math.ceil((Math.ceil(width) + 1) / 4) * 4;
 }
 
+// While the columns are measured (sf-table-measuring: each cell on one line) the
+// table is shorter. The browser brought the page's scroll back inside the shorter
+// page, and it stayed there: with an icon font that came late a page scrolled to its
+// pager jumped, and the next press landed on a row. The table keeps the height it
+// has for that moment; the widths do not depend on it. Answers what lets go of it.
+function holdBlockSize(table) {
+    const held = table.style.getPropertyValue("min-block-size");
+    table.style.setProperty("min-block-size", `${table.getBoundingClientRect().height}px`);
+    return () => {
+        if (held) table.style.setProperty("min-block-size", held);
+        else table.style.removeProperty("min-block-size");
+    };
+}
+
 const TableElement = elementFromManifest(manifest, {
     base: SfBaseElement,
     lang: {en, ru},
@@ -761,6 +775,15 @@ class SfTable extends TableElement {
     }
 
     handleSearchKeyDown(event) {
+        // Enter says the search now: what is typed does not wait for the pause.
+        if (event?.key === "Enter" && !event.isComposing && this._searchPendingProps) {
+            const pendingProps = this._searchPendingProps;
+            this._searchPendingProps = null;
+            this._searchHoldKey = '';
+            this.clearSearchDebounce();
+            this.updateSearchState(pendingProps);
+            return this;
+        }
         if (!this.isSearchHoldKey(event?.key)) {
             return this;
         }
@@ -1184,6 +1207,11 @@ class SfTable extends TableElement {
         ));
     }
 
+    isRowButtonTarget(target) {
+        if (!(target instanceof Element)) return false;
+        return Boolean(target.closest('button, [role="button"], sf-button, sf-button-icon'));
+    }
+
     // A single click makes the row the current one — wherever in the row it
     // lands. It does not mark it: marking is the box's job, and a click that did
     // both would let a stray click destroy a selection the person had built up.
@@ -1196,9 +1224,12 @@ class SfTable extends TableElement {
     // takes nothing away from that. Only opening the record stays off limits
     // from a control.
     handleRowClick(event, row, index = -1) {
-        // A list row's own buttons keep the focus a press gives them: the menu
-        // they open goes back to them.
-        this.focusRow(this.getRowKey(row, index), {focus: !(this.isList && this.isRowControlTarget(event?.target))});
+        // A list row's own controls, and a table row's buttons, keep the focus a
+        // press gives them: the menu a «≡» opens takes the focus and gives it back
+        // to the button. The row took it after the menu had opened, and the arrows
+        // and Escape went to the row.
+        this.focusRow(this.getRowKey(row, index), {focus: !(this.isList
+            ? this.isRowControlTarget(event?.target) : this.isRowButtonTarget(event?.target))});
         this.openReferenceFromCell(event, row);
         // row-open="row" (C31): a press anywhere in the row but its controls
         // opens the record, as the title link and Enter do. A press that
@@ -3087,6 +3118,7 @@ class SfTable extends TableElement {
         for (const cell of heads) {
             if (SYSTEM_COLUMN_KEYS.has(cell.dataset.key)) systemWidths.set(cell, cell.getBoundingClientRect().width);
         }
+        const letGo = holdBlockSize(table);
         table.classList.add('sf-table-measuring');
         // Measured before the table's own stylesheet has come, the measuring
         // class does nothing, the fixed layout squeezes every column to a
@@ -3095,6 +3127,7 @@ class SfTable extends TableElement {
         // the stylesheet's arrival measures again.
         if (getComputedStyle(table).tableLayout !== 'auto') {
             table.classList.remove('sf-table-measuring');
+            letGo();
             return false;
         }
         try {
@@ -3107,6 +3140,7 @@ class SfTable extends TableElement {
             }
         } finally {
             table.classList.remove('sf-table-measuring');
+            letGo();
         }
         // The columns' own width together, each at the one it is drawn at
         // (columnStyle): the person's or the declared one, else its content's (as

@@ -60,7 +60,7 @@ function stand(t, {content, columns = {}, box = 600, cap = 320, floor = 0, syste
   one.refs.table.value = Object.setPrototypeOf({
     isConnected: true, parentElement: {clientWidth: box},
     classList: {add: () => { measuring = true; }, remove: () => { measuring = false; }, toggle() {}},
-    style: {setProperty: (name, value) => vars.set(name, value), removeProperty: (name) => vars.delete(name)},
+    style: {getPropertyValue: (name) => vars.get(name) ?? '', setProperty: (name, value) => vars.set(name, value), removeProperty: (name) => vars.delete(name)},
     getBoundingClientRect: () => ({width: sum(layout())}),
     querySelector: (selector) => (selector === 'tbody tr td' ? {} : null),
     querySelectorAll: (selector) => shown().map(selector.startsWith('thead') ? cell : col),

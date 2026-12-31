@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.36",
+  "version": "1.45.37",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2994,6 +2994,15 @@
         "changes": [
           "The empty state's reset («Очистить поиск», «Сбросить фильтры»), pressed with the focus on it, hands the focus to «Фильтр», or to the search of a table that offers no filter: it fell to the page with the button. A focus elsewhere is left."
         ]
+      },
+      {
+        "from": "1.45.36",
+        "to": "1.45.37",
+        "changes": [
+          "The table keeps its height while its columns are measured: a page scrolled to the pager jumped when a font came late, and the press landed on a row.",
+          "The button of a table's row keeps the focus a press gives it, so the arrows and Escape go to the menu it opens; the row took it back.",
+          "Enter in the search sends what is typed at once."
+        ]
       }
     ]
   },
@@ -3003,7 +3012,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "0f94c92cfe97bdcc73988434d9c6a4e95b4b76049844d5f321472e00fc879ceb"
+        "sha256": "69405ecadd5ca66afc73f2721025e0a9559d6e4facbaf90691c5a36408e45e39"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

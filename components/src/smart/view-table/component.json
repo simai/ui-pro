@@ -2,7 +2,7 @@
   "$comment": "sf-table from its component.json (standard simai.smart-component 1.3.8, vocabulary 1.1.5), migrated from ui-control control/smart-architecture/migration/out/table (convert-1.3.8.mjs over ui-pro 9cbe061); every x-todo decided in x-decisions.",
   "id": "smart.view-table",
   "tag": "sf-view-table",
-  "version": "1.45.36",
+  "version": "1.45.37",
   "kind": "leaf",
   "family": "table",
   "settings": {
@@ -2641,6 +2641,15 @@
           "to": "1.45.36",
           "changes": [
             "The empty state's reset («Очистить поиск», «Сбросить фильтры»), pressed with the focus on it, hands the focus to «Фильтр», or to the search of a table that offers no filter: it fell to the page with the button. A focus elsewhere is left."
+          ]
+        },
+        {
+          "from": "1.45.36",
+          "to": "1.45.37",
+          "changes": [
+            "The table keeps its height while its columns are measured: a page scrolled to the pager jumped when a font came late, and the press landed on a row.",
+            "The button of a table's row keeps the focus a press gives it, so the arrows and Escape go to the menu it opens; the row took it back.",
+            "Enter in the search sends what is typed at once."
           ]
         }
       ]
