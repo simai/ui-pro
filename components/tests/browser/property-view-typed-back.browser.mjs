@@ -3,7 +3,7 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. What a field did not take is there again when the person comes back to it
+// What a field did not take is there again when the person comes back to it
 // (sf-view-properties 1.42.48), by real typing and presses in Chromium,
 // Firefox and WebKit. A date («31.12», «31.02.2027», one past the limit), a date with a time
 // («05.11.2026») and a time off the step («10:20») are typed and left, then the person goes
@@ -184,7 +184,8 @@ await probe({ok: 'PROPERTY_VIEW_TYPED_BACK_OK', body: BODY, scenes, engines, ste
   if (late) await page.evaluate((ms) => {
     const proto = customElements.get('sf-input-date').prototype;
     const ready = proto.whenRenderedStylesReady;
-    proto.whenRenderedStylesReady = async function (...given) { await ready.apply(this, given); await new Promise((done) => { setTimeout(done, ms); }); };
+    // Before the gate is opened, as sheets that come late: until then the date is held out of sight.
+    proto.whenRenderedStylesReady = async function (...given) { await new Promise((done) => { setTimeout(done, ms); }); await ready.apply(this, given); };
   }, LATE);
 
   for (const turn of [1, 2]) {
