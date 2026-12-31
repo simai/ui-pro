@@ -3,10 +3,12 @@
 // anew, its console held clean. A probe gives the page's markup and its steps.
 import {resolve, join, extname, sep} from 'node:path';
 import {existsSync, readFileSync, statSync} from 'node:fs';
-import {chromium} from 'playwright';
+import {chromium, firefox, webkit} from 'playwright';
 
 const TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.html': 'text/html', '.png': 'image/png'};
+
+const ENGINES = {chromium, firefox, webkit};
 
 /** 1440, 768 and 390 light, three loads each; 1440 and 390 dark. */
 export const SCENES = [
@@ -32,8 +34,11 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', preloader: {
  * a function of the scene. `delay(path, scene)` holds a file back by that many ms.
  * `known`: [{text, why}], a message of the console that is not the package's, by its
  * whole text and with its reason; it is counted and printed as skipped.
+ * `engines` are the browsers the scenes run in, Chromium alone when not given; a
+ * scene's `engines` narrows them. Firefox has no phone of its own: its narrow scene
+ * is a narrow window with touch. `scene.engine` names the browser of this run.
  */
-export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0, known = []}) {
+export async function probe({ok, body, steps, scenes: given = SCENES, delay = () => 0, known = [], engines = ['chromium']}) {
   if (!process.argv[2]) throw new Error('Build output root is required');
   const out = resolve(process.argv[2]);
   // The package's own name, from its rule file.
@@ -51,13 +56,15 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0, 
   };
   const failures = [];
   const skipped = new Map();
-  const browser = await chromium.launch({headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
+  for (const engine of engines) {
+  const scenes = given.filter((scene) => !scene.engines || scene.engines.includes(engine)).map((scene) => ({...scene, engine}));
+  const browser = await ENGINES[engine].launch(engine !== 'chromium' ? {headless: true} : {headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
     ...(process.env.PROBE_CHANNEL ? {channel: process.env.PROBE_CHANNEL} : {})});
   try {
     for (const scene of scenes) for (let load = 1; load <= scene.loads; load += 1) {
       const phone = scene.width < 600;
-      const want = (good, check, got = null) => { if (!good) failures.push({scene: `${scene.name ?? ''} ${scene.width} ${scene.theme} load ${load}`.trim(), check, got}); };
-      const context = await browser.newContext({viewport: {width: scene.width, height: phone ? 844 : 900}, colorScheme: scene.theme, hasTouch: phone, isMobile: phone});
+      const want = (good, check, got = null) => { if (!good) failures.push({scene: `${engine === 'chromium' ? '' : engine} ${scene.name ?? ''} ${scene.width} ${scene.theme} load ${load}`.trim(), check, got}); };
+      const context = await browser.newContext({viewport: {width: scene.width, height: phone ? 844 : 900}, colorScheme: scene.theme, hasTouch: phone, ...(engine === 'firefox' ? {} : {isMobile: phone})});
       await context.route('http://probe.test/**', async (route) => {
         const path = decodeURIComponent(new URL(route.request().url()).pathname);
         const wait = delay(path, scene);
@@ -75,7 +82,7 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0, 
       page.on('console', (message) => {
         const one = message.type() === 'warning' && known.find(({text}) => text === message.text());
         if (one) return void skipped.set(one, (skipped.get(one) ?? 0) + 1);
-        if (message.type() === 'error' || (message.type() === 'warning' && !/preload/u.test(message.text()))) errors.push(`${message.type()}: ${message.text().slice(0, 300)}`);
+        if (message.type() === 'error' || (engine === 'chromium' && message.type() === 'warning' && !/preload/u.test(message.text()))) errors.push(`${message.type()}: ${message.text().slice(0, 300)}`);
       });
       page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
       try {
@@ -89,6 +96,7 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0, 
     }
   } finally {
     await browser.close();
+  }
   }
   for (const [{text, why}, times] of skipped) console.log(`SKIPPED ${times} times: ${text} -- ${why}`);
   if (failures.length) { console.error(JSON.stringify(failures, null, 2)); process.exit(1); }

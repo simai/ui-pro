@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.47",
+  "version": "1.42.48",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -2063,6 +2063,13 @@
         "changes": [
           "A collection named for the first time while there is no record yet, on its way or not come, reads the record in it; the answer read without a collection was shown and saved under that name."
         ]
+      },
+      {
+        "from": "1.42.47",
+        "to": "1.42.48",
+        "changes": [
+          "A date, a date with a time and a time the field did not take come back as they were typed when the field is drawn anew (another section, another width): the field judges the text itself and Save is held; before, only the words were left under the former date."
+        ]
       }
     ]
   },
@@ -2072,7 +2079,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "0a8dcb1d186affda1a4c0ad27ee34452527d824d4452626f379af7c59ce0e721"
+        "sha256": "4d36470ee808b56e0c8861bc8c528aca68ff41c53c6d8755d1a5ed0593f5ff4f"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2092,7 +2099,7 @@
       },
       {
         "path": "src/smart/view-properties/js/field-validity.js",
-        "sha256": "08c329c56c7c340c2f39dc1595f894a757c163d717428e604f1120b85c05ebfc"
+        "sha256": "6dd115120fe8be36618a4fea5a0180690c3b74b2afadc7a5c7fb7b2e58acaac4"
       },
       {
         "path": "src/smart/view-properties/js/conditions.js",

@@ -358,8 +358,8 @@ class SfPropertyView extends PropertyViewElement {
         // yet (inputErrors). The view's own, so a host's refusal does not
         // replace them; a save waits until they are put right.
         this.inputErrors = new Map();
-        // What a field said of a text that is gone with its control (another section and
-        // back): its words stay under the value shown and hold nothing (_forgetWords).
+        // What a field said of a text that is gone with its control and could not be given
+        // back to it (a date is, FieldAsking): its words stay under the value shown and hold nothing (_forgetWords).
         this.goneWords = new Map();
         // The keys of inputErrors a field control reported itself (port 1.16.0:
         // a masked string that does not fill its mask, through the renderer
@@ -3176,6 +3176,16 @@ class SfPropertyView extends PropertyViewElement {
                 this.goneWords.set(key, {words});
                 // Beside Save it said what held the save.
                 if (this.conflict === `${this._fieldAt(key)?.label ?? key}: ${words}`) this.conflict = null;
+                this.requestComponentUpdate("errors");
+            },
+            back: (key) => {
+                // Beside Save it was named while its field was out of sight.
+                if (this.conflict === `${this._fieldAt(key)?.label ?? key}: ${this.inputErrors.get(key)}`) this.conflict = null;
+                // Drawn anew at once, it still has the value the text stood over: another one
+                // from the record takes the text's place at the next render.
+                const held = this.standing.get(key);
+                const control = this.askedErrors.held.get(key);
+                if (held && control && !held.control.isConnected && String(control.value ?? "") === String(held.value ?? "")) this.standing.set(key, {control, value: held.value});
                 this.requestComponentUpdate("errors");
             },
         });
