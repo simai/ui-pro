@@ -116,7 +116,45 @@ test('the same number in another collection is another record: read once, and no
   }
 });
 
-test('a collection named where nothing was named before, or with no record yet, reads nothing', async () => {
+// 1.42.47: the record read without a collection was shown under the name that came after,
+// and Save wrote it there.
+test('a collection named for the first time with no record here reads the record in it, once', async () => {
+  for (const when of ['on its way', 'refused', 'a new object']) {
+    const one = card(when === 'a new object' ? 'create' : 'edit', {collection: ''});
+    one.record = null;
+    one.sections = [];
+    const read = one.load('connected');
+    await settle();
+    if (when === 'refused') { await one.reads[0].land({answer: 'refused', message: 'No.'}); await read; }
+    one.setAttribute('collection', 'products');
+    await settle();
+    const id = when === 'a new object' ? null : 'r1';
+    assert.deepEqual(asked(one), [[id, null], [id, 'products']], when);
+    if (when !== 'refused') await one.reads[0].land({answer: 'applied', record: record('r1', {collection: 'orders'})});
+    assert.equal(one.record, null, `${when}: the answer read without a collection is not shown`);
+    await one.reads[1].land({answer: 'applied', record: record('r1', {collection: 'products'})});
+    assert.equal(one.record.collection, 'products', when);
+    one.changeField(NAME, 'typed');
+    one.setAttribute('collection', 'products');
+    await settle();
+    assert.deepEqual([one.reads.length, [...one.changed]], [2, [['name', 'typed']]], `${when}: the same name again`);
+  }
+});
+
+test('the next record on its way and its collection named after: read again in it', async () => {
+  const one = card('edit', {collection: ''});
+  one.setAttribute('record-id', 'r2');
+  await settle();
+  one.setAttribute('collection', 'products');
+  await settle();
+  assert.deepEqual(asked(one), [['r2', null], ['r2', 'products']]);
+  await one.reads[0].land();
+  assert.equal(one.recordOnItsWay, true, 'the first answer is dropped');
+  await one.reads[1].land();
+  assert.equal(one.recordOnItsWay, false);
+});
+
+test('a collection named where nothing was named before, over a record that is here, reads nothing', async () => {
   const one = card('edit', {collection: ''});
   one.changeField(NAME, 'typed');
   one.setAttribute('collection', 'orders');

@@ -1555,10 +1555,12 @@ class SfPropertyView extends PropertyViewElement {
         super.attributeChangedCallback?.(name, previous, next);
         if (previous === next) return;
         // The same number in another collection is another record. Named for the
-        // first time, a collection the record did not say is the one it was read in.
+        // first time, a collection the record did not say is the one it was read in;
+        // while there is no record yet, the read without it was of no record.
         const recordSays = String(this.record?.collection ?? "");
         const was = previous || recordSays;
-        const turned = name === "record-id" || (name === "collection" && was !== "" && was !== (next || recordSays)
+        const turned = name === "record-id" || (name === "collection" && was !== (next || recordSays)
+            && (was !== "" || !this.record || this.recordOnItsWay)
             && Boolean(this.recordId || this.mode === "create"));
         // Off the page nothing is read: the entries go when the card is put back.
         if (!this.isConnected) {

@@ -416,7 +416,9 @@ record by then, the same record opened again, or a later edit (since 1.42.12).
 A new `record-id`, or another `collection` with the same `record-id`, is another
 record: what was entered is dropped and the host is asked once, however many of
 `mode`, `collection` and `record-id` the page writes in one go. A `collection`
-named for the first time reads nothing. Until the answer comes the record before
+named for the first time over a record that is here reads nothing; while there is no
+record yet, on its way or not come, it is read in that collection (since 1.42.47).
+Until the answer comes the record before
 stays drawn and is only read: its fields, «Сохранить», «Удалить», the star, «⋯»
 and the choice of a view do nothing, for the card names the other record already.
 A read that failed leaves it so until one succeeds. A view the page itself

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.46",
+  "version": "1.42.47",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -2056,6 +2056,13 @@
         "changes": [
           "«Save» of the question «Save the changes?» over nothing but an entry of a field its condition hides opens what was asked for; it sent nothing and opened nothing."
         ]
+      },
+      {
+        "from": "1.42.46",
+        "to": "1.42.47",
+        "changes": [
+          "A collection named for the first time while there is no record yet, on its way or not come, reads the record in it; the answer read without a collection was shown and saved under that name."
+        ]
       }
     ]
   },
@@ -2065,7 +2072,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "172316b795f833c690d88461df0fa0450ebe7c69d931a0e6c6bc902d3d9987bc"
+        "sha256": "0a8dcb1d186affda1a4c0ad27ee34452527d824d4452626f379af7c59ce0e721"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2129,7 +2136,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "0b3ec2575062a670f36a65c6b4a3c21f728ed21cb3367ccbe9fab24d2246f081"
+        "sha256": "36f3dba9d07b47ab178bb4f9ddde93f7d5562cb1332f3987e4605bdabe19c8f7"
       }
     ],
     "generated_runtime": []
