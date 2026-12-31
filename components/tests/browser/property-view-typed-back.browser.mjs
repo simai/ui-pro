@@ -20,7 +20,11 @@
 // frame of the way back no field takes the focus, no calendar is open, and the former date is
 // not seen. «Сохранить» sends nothing; put right, all of it is sent, once.
 //
-// It must be red on a build of 7a295651 in every scene: «the typed text is not in the field».
+// Red on a build of 7a295651 in every scene: «the typed text is not in the field», and in
+// «fits» the date is not taken. The two «column» scenes are green there too: the card keeps
+// its fields, and they hold that it stays so.
+// In WebKit the «mask» scenes are red with sf-input-date 1.19.0: it hears no change of a masked
+// date there, a right one neither, so nothing is refused and there is nothing to give back.
 // The texts are kept by sf-input-date 1.19.0 and newer.
 // TYPED_BACK_ENGINES=chromium and TYPED_BACK_SCENES=mask narrow a run. Loads: Chromium twice,
 // the others once.
