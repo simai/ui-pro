@@ -64,7 +64,7 @@ await probe({ok: 'EDITOR_CONTENT_MENU_PHONE_OK', body: BODY, scenes, steps: asyn
     want(seen.sheet && Math.abs(seen.bottom - seen.height) <= 1 && seen.left <= 0 && seen.right >= seen.width, `${name}: the menu is not the bottom sheet`, seen);
     want(seen.top >= 0, `${name}: the sheet leaves the screen`, seen);
     if (name === 'grip') {
-      const said = await page.locator('#e .sf-content-editor-quick [data-param="align"] button').allTextContents();
+      const said = await page.locator('#e .sf-content-editor-quick button[data-param="align"]').allTextContents();
       want(JSON.stringify(said.map((one) => one.trim())) === '["К началу","По центру","К концу"]', 'the bar of a block says its alignment in other words', said);
     }
     await page.keyboard.press('Escape');
