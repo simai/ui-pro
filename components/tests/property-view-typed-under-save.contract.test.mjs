@@ -739,3 +739,23 @@ test('a box of the card that is no field is not left for a save, nor a number sa
     assert.deepEqual([values(number).day, number.controls.day.left], [4, 0]);
   } finally { page.activeElement = null; }
 });
+
+// 1.42.46: «Сохранить» of the question was pressed for nothing, and what was asked for never opened.
+for (const mode of ['edit', 'group']) test(`${mode}: something else asked for over a hidden entry alone opens on «Save», and nothing is sent`, async () => {
+  const one = beside(mode, 'visible');
+  one.enter('due', '2026-12-31');
+  one.controls.day.isConnected = false;
+  one.enter('day', '2026-12-01');
+  save(one);
+  await settle();
+  one.enter('name', 'Another');
+  await answer(one, given(mode));
+  one.enter('name', 'A name');
+  assert.deepEqual([...one.changed], [['day', '2026-12-01']], 'the hidden entry alone');
+  let opened = null;
+  one._openAsked = (target) => { opened = target; };
+  one._askOver({configure: true});
+  assert.deepEqual(one.switchAsk, {configure: true}, 'it is asked about');
+  await one.answerSwitch('save');
+  assert.deepEqual([opened, one.sent.length, one.changed.size, one.editing ?? null], [{configure: true}, 1, 0, null]);
+});

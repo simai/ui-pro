@@ -3513,6 +3513,11 @@ class SfPropertyView extends PropertyViewElement {
         // A host's confirmation stands between: the group opens when it applies.
         if (!target || this._switchAfterSave !== target || (this._stillEdited && this.confirmation)) return;
         this._switchAfterSave = null;
+        // Only what no save carries is left, in a field closed by now: it holds nobody.
+        if (this._unsaved.size && !this._sentNow.size && !this._heldEntries.size && !this._filesComing.length && !this._refusedSince) {
+            if (this.openAll) this._dropAll();
+            else if (this.editing) this.cancelEdit();
+        }
         if (this._stillEdited) this._focusSwitch(".sf-property-view-actions [data-action='save']", {lost: true});
         else this._openAsked(target);
     }
