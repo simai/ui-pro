@@ -2551,7 +2551,7 @@ class SfTable extends TableElement {
     // stay in it. No event: the list on screen is already without them.
     _dropFilterValues(keys = []) {
         const held = this.getCurrentFilterValues();
-        if (!keys.some((key) => held[key] !== undefined)) return;
+        if (!keys.some((key) => held[key] !== undefined)) return false;
         this.set((prevState) => {
             const filter = prevState.filter || {};
             const values = this.getCurrentFilterValues(filter);
@@ -2565,6 +2565,16 @@ class SfTable extends TableElement {
             }
             return {filter: this.patchFilterTemplateData(filter, {tags, values})};
         });
+        return true;
+    }
+
+    // The fields of a view chosen in the filter window and unticked there: the
+    // view opens as it was saved, and the list is asked without their conditions.
+    _takeOffFields() {
+        const keys = this._offWhenOpen ?? [];
+        this._offWhenOpen = null;
+        if (!this._dropFilterValues(keys)) return;
+        this.set({filterDataDirty: true}, () => this.emitTableEvent('filter-change', this.filterUpdate()));
     }
 
     getChangedFilterTemplates(prevFilter = {}, nextFilter = {}, keys = []) {
@@ -4609,7 +4619,7 @@ class SfTable extends TableElement {
 
         if (source.type === 'endpoint') {
             const page = this.getEndpointFilterPage(field);
-            const selected = new Set(this.getFilterControlValue(field.key).values || []);
+            const selected = new Set((this.getFilterControlValue(field.key).values || []).map(String));
             const options = new Map();
             for (const option of [...(page?.selected || []), ...(page?.items || [])]) {
                 if (typeof option?.value === 'string' && typeof option?.label === 'string') {
@@ -4931,6 +4941,8 @@ class SfTable extends TableElement {
         const value = option.value ?? option.id ?? option.key ?? option.label ?? option.title;
         const label = option.label || option.title || String(value || '');
         const badge = field.filter?.optionRenderer === 'badge' ? optionBadgeProps(option) : null;
+        // A saved condition may hold the number 1 as the word "1": one value.
+        const held = [...selected].filter((one) => String(one) === String(value));
 
         // An option list is a dense place: its badge keeps the size's own narrow
         // side room (sf-badge tight, sf-badge 1.3.0), as a cell's choice badge does.
@@ -4958,14 +4970,11 @@ class SfTable extends TableElement {
                         size=${this.size}
                         position="end"
                         root-class="content-main-between"
-                        ?checked=${selected.has(value)}
+                        ?checked=${held.length > 0}
                         @change=${(event) => {
                             const nextSelected = new Set(selected);
-                            if (event.target?.checked) {
-                                nextSelected.add(value);
-                            } else {
-                                nextSelected.delete(value);
-                            }
+                            if (!event.target?.checked) held.forEach((one) => nextSelected.delete(one));
+                            else if (!held.length) nextSelected.add(value);
                             this.patchTempFilterValue(field.key, {
                                 values: Array.from(nextSelected),
                                 operator: field.filter?.defaultOperator || 'in',
@@ -5251,8 +5260,13 @@ class SfTable extends TableElement {
                         if (asked && !selectedKey) this.emitTableEvent('filter-change', this.filterUpdate());
                         if (selectedKey) {
                             this._leftTemplateKey = leftKey;
+                            // Its fields unticked in the same window: their conditions go
+                            // once it is open (sf-view _openTemplate), else at once.
+                            const tags = tempFilter.tags || {};
+                            this._offWhenOpen = Object.keys(tags).filter((key) => tags[key]?.active === false);
                             this.emitTableEvent('template-select',
                                     Object.freeze({key: selectedKey}));
+                            if (!this.inView) this._takeOffFields();
                         }
                     });
                 }

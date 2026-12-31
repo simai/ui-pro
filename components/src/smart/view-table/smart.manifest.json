@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.37",
+  "version": "1.45.38",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -3003,6 +3003,13 @@
           "The button of a table's row keeps the focus a press gives it, so the arrows and Escape go to the menu it opens; the row took it back.",
           "Enter in the search sends what is typed at once."
         ]
+      },
+      {
+        "from": "1.45.37",
+        "to": "1.45.38",
+        "changes": [
+          "A condition holding the text of a number ticks the option of the number, and unticking takes it out. A field unticked in the filter window loses its condition when a view is chosen from the window."
+        ]
       }
     ]
   },
@@ -3012,7 +3019,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-table/index.js",
-        "sha256": "69405ecadd5ca66afc73f2721025e0a9559d6e4facbaf90691c5a36408e45e39"
+        "sha256": "cedb1e270f9c83366f8716181b75e084dff94d46bbbb546e67495e3585a77a9e"
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",

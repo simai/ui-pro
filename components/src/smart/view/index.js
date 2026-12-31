@@ -1272,15 +1272,45 @@ class SfDataView extends DataViewElement {
     // several records made the list shorter, or no number tells that it did not,
     // so do the marks of the pages not shown: nothing says which of their records
     // are there. `counted`: the number came with this very answer.
-    _dropGoneMarks(again, counted) {
+    _dropGoneMarks(again, counted, records) {
         const fell = this._actedOf !== undefined && !(counted && this.total >= this._actedOf);
         const none = counted && this.total === 0;
         this._actedOf = undefined;
+        const unfound = new Set(this.treeMode === "tree" ? [] : this._unfound(records, counted ? this.total : null));
         if (!this._marks?.size) return;
         const here = new Set(this.records.map((record) => String(record?.id)));
         for (const id of [...this._marks.keys()]) {
-            if (!here.has(id) && (fell || none || again && this._drawnIds?.has(id))) this._marks.delete(id);
+            if (!here.has(id) && (fell || none || unfound.has(id) || again && this._pageIds?.has(id))) this._marks.delete(id);
         }
+    }
+
+    // The marked records no page of the list holds any more, whoever took them out.
+    // Only the pages tell it: one missed where it stood last may have moved, so it
+    // is gone when every page was read since and none brought it. `total` is the
+    // number that came with this answer, null without one.
+    _unfound(records, total) {
+        const key = JSON.stringify([this._choiceKey(), this.query.sort ?? [], this.query.per_page]);
+        if (this._walk?.key !== key) this._walk = {key, at: 0, pages: new Map(), seen: new Map()};
+        const {pages, seen} = this._walk;
+        const at = this._walk.at += 1;
+        const page = Number(this.query.page) || 1;
+        pages.set(page, {at, rows: records.length});
+        for (const record of records) seen.set(String(record?.id), {page});
+        const marked = [...this._marks?.keys() ?? []];
+        for (const id of marked) {
+            const last = seen.get(id);
+            if (last?.page === page && !records.some((record) => String(record?.id) === id)) last.missed ??= at;
+        }
+        if (total === null) return [];
+        let since = Infinity;
+        let rows = 0;
+        for (let next = 1; rows < total; next += 1) {
+            const read = pages.get(next);
+            if (!read?.rows) return [];
+            rows += read.rows;
+            since = Math.min(since, read.at);
+        }
+        return marked.filter((id) => (seen.has(id) ? seen.get(id).missed : 0) <= since);
     }
 
     // The table draws the rows given to it with the marks of their records. The
@@ -1853,7 +1883,9 @@ class SfDataView extends DataViewElement {
             const listOf = this._choiceKey();
             if (this._listOf !== undefined && this._listOf !== listOf) this._dropChoice();
             this._listOf = listOf;
-            this._dropGoneMarks(this._drawnQuery === canonical(this.query), Number.isSafeInteger(data.total) && this.totalExact);
+            this._dropGoneMarks(this._drawnQuery === canonical(this.query), Number.isSafeInteger(data.total) && this.totalExact, data.records);
+            // The rows of this page alone: a list grown by «Показать ещё» is read again by its last page.
+            this._pageIds = new Set(data.records.map((record) => String(record?.id)));
         }
         // The search box says what the list is searched for, whoever set it: a
         // changeQuery({search}) from page code filtered the rows and left the
@@ -2365,7 +2397,8 @@ class SfDataView extends DataViewElement {
     // rewrites records), or refuses; the row is then drawn from what it said.
     async setCell({id, key, value, revision} = {}) {
         if (id == null || !key) return null;
-        const record = this.records.find((entry) => String(entry.id) === String(id));
+        const byKey = (entry) => String(entry.id ?? entry.value) === String(id);
+        const record = this.records.find(byKey);
         const answer = await this._raise("record.set", {
             record_id: id, key, value,
             revision: revision ?? record?._revision ?? record?.revision ?? null,
@@ -2374,7 +2407,7 @@ class SfDataView extends DataViewElement {
         // Anything but applied leaves the record as it was, and the box shows
         // the value the host still holds.
         if (answer?.answer !== "applied") {
-            const held = this.records.find((entry) => String(entry.id) === String(id));
+            const held = this.records.find(byKey);
             this.table?.resetCellControl?.(String(id), key, held?.[key]);
         }
         return answer;
@@ -2841,6 +2874,7 @@ class SfDataView extends DataViewElement {
         this._awaitedView = null;
         if (answer && !opened && this._leftView) table?._returnToTemplate?.(this._leftView, {dirty: this._unsavedPress === true});
         this._unsavedPress = false;
+        if (opened) table?._takeOffFields?.();
         return answer;
     }
 

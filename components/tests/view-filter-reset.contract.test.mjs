@@ -13,7 +13,7 @@ const holds = (value) => ({operator: 'contains', value});
 const saved = (key, label, more, filters, fields) => ({key, label, level: 'personal', revision: '1', ...more, query: {filters},
   data: {tags: Object.fromEntries(fields.map((one) => [one, {active: true, label: one, control: 'text'}])), values: filters}, settings: {filter_fields: fields}});
 
-async function page() {
+async function page({refuse = false} = {}) {
   const stored = {a: saved('a', 'A', {selected: true}, {sum: holds('5')}, ['sum']), b: saved('b', 'B', {}, {city: holds('Рим'), state: holds('new')}, ['city', 'state'])};
   const before = copy(stored);
   const sent = [];
@@ -23,6 +23,7 @@ async function page() {
     sent.push([intent, copy(payload)]);
     if (intent === 'query.change') return {answer: 'applied', sequence: payload.sequence,
       data: {records: [], columns: [{key: 'title'}], total: 0, saved_views: copy(Object.values(stored)), echo: {filters: payload.query.filters}}};
+    if (intent === 'view.open' && refuse) return {answer: 'refused'};
     if (intent === 'view.open') return {answer: 'applied', data: {echo: {filters: copy(stored[payload.key].query.filters)}}};
     if (intent === 'view.save') stored[payload.key] = {...stored[payload.key], ...copy(payload), revision: `${payload.revision}+`};
     return {answer: 'applied'};
@@ -85,4 +86,44 @@ test('«Сбросить» and «Применить» ask the list once, without
   assert.deepEqual(sent.map(([intent]) => intent), ['query.change']);
   assert.deepEqual(Object.keys(sent[0][1].query.filters), ['sum']);
   same();
+});
+
+// Its condition stayed in the query with no field on screen, and «Сохранить»
+// wrote the view with it (acceptance 6d808ce13, N1).
+test('another view chosen and one of its fields unticked: the view is opened, then asked without that field', async () => {
+  for (const refused of [false, true]) {
+    const {view, table, stored, before, sent, press, same} = await page({refuse: refused});
+    table.selectTempFilterTemplate('b');
+    table.patchTempFilterTagSettings('city', {active: false, label: 'city', control: 'text'});
+    press('fields', 'Применить');
+    await settle();
+    if (refused) {
+      assert.deepEqual([sent.map(([intent]) => intent), Object.keys(view.query.filters)], [['view.open'], ['sum']], 'not opened: the list stays as it was');
+      continue;
+    }
+    assert.equal(sent[0][0], 'view.open');
+    assert.deepEqual(copy(view.query.filters), {state: holds('new')});
+    assert.deepEqual(sent.at(-1)[1].query.filters, {state: holds('new')});
+    same();
+    assert.deepEqual([...table.getActiveFilterFieldKeys()], ['state']);
+    assert.deepEqual(stored, before, 'nothing is written by itself');
+    assert.equal(table.hasUnsavedFilterDataChanges(), true);
+    table.saveCurrentFilterTemplateData();
+    await settle();
+    const [, written] = sent.filter(([intent]) => intent === 'view.save').at(-1);
+    assert.doesNotMatch(JSON.stringify(written), /Рим/u);
+  }
+});
+
+test('a table standing alone says the view chosen, then its conditions without the field', () => {
+  const one = new Table();
+  one.closeContextMenu = () => {};
+  one.setFilterFields(['city', 'state'].map((key) => ({key, label: key, filter: {control: 'text'}})));
+  one.setTemplates({a: saved('a', 'A', {selected: true}, {}, []), b: saved('b', 'B', {}, {city: holds('Рим'), state: holds('new')}, ['city', 'state'])});
+  one.selectTempFilterTemplate('b');
+  one.patchTempFilterTagSettings('city', {active: false, label: 'city', control: 'text'});
+  one._filterTab = 'fields';
+  one.events.length = 0;
+  handlers(one.renderFilterSettingsContextMenu({}), 'click', 'Применить').at(-1)({});
+  assert.deepEqual(one.events.map(([name, detail]) => [name, detail.key ?? Object.keys(detail.values ?? {})]).slice(-2), [['template-select', 'b'], ['filter-change', ['state']]]);
 });

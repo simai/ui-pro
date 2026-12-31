@@ -36,13 +36,13 @@ async function list({perPage = 25, counts = true} = {}) {
   Object.assign(view.shadowRoot, {table, pagination});
   // What the band says, as _renderBulkBand reads it.
   view._renderBulkBand = () => { const marked = view._bulkIds().length; one.band = marked && {marked, total: pagination.countKnown === false ? null : pagination.total, all: pagination.actionForAll}; return view; };
-  const one = {view, table, pagination, sent: [], hold: null, gone: new Set(), extra: 0};
+  const one = {view, table, pagination, sent: [], hold: null, gone: new Set(), extra: 0, came: []};
   connect(view);
   view.setHostPort({version: '1.20.0', capabilities: ['bulk-under-filter', 'row-actions', 'saved-views', 'count-on-request'], raise: async (intent, payload) => {
     if (intent === 'query.change' || intent === 'view.open') {
       if (one.hold) await one.hold;
       const query = intent === 'view.open' ? {search: '', filters: payload.key === 'services' ? {kind: 'service'} : {}, sort: [], page: 1, per_page: perPage} : payload.query;
-      const found = ALL.filter((row) => !one.gone.has(row.id) && (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
+      const found = [...ALL, ...one.came].filter((row) => !one.gone.has(row.id) && (!query.filters?.kind || row.kind === query.filters.kind) && row.title.includes(query.search ?? ''));
       const from = ((query.page ?? 1) - 1) * perPage;
       return {answer: 'applied', ...(payload.sequence == null ? {} : {sequence: payload.sequence}), data: {records: plain(query.sort?.length ? [...found].reverse() : found).slice(from, from + perPage), ...(counts ? {total: found.length + one.extra} : {has_next: from + perPage < found.length}), columns: [{name: 'title'}],
         echo: {filters_chosen: query.filters ?? {}, ...(query.filters?.due ? {filters_rejected: ['due']} : {}), search: query.search ?? '', sort: query.sort ?? [], page: query.page ?? 1, per_page: perPage}}};
@@ -315,4 +315,31 @@ test('all chosen where no number is known: it is asked for, and the action goes 
   assert.equal(one.band.total, 450);
   await one.go({page: 2}, 'page-change');
   assert.deepEqual((await one.apply()).map(([intent, payload]) => [intent, payload.confirmed_total]), [['bulk.apply_under_filter', 450]]);
+});
+
+// A marked record of another page deleted by somebody else: the host refused the whole
+// batch each time, and reading every page again did not help. As many may have come as
+// went, so the number tells nothing; the pages do.
+for (const came of [0, 1]) test(`marked and gone, ${came ? 'as many came as went' : 'the list is shorter'}: its mark goes once every page was read again without it`, async () => {
+  const one = await list({perPage: 150});
+  for (const id of ['r1', 'r7']) one.table.applyRowSelection(id, true);
+  await one.go({page: 2}, 'page-change');
+  one.table.applyRowSelection('r160', true);
+  one.gone.add('r7');
+  if (came) one.came.push({...ALL[0], id: 'new'});
+  await one.go({page: 1}, 'page-change');
+  assert.equal(one.view._bulkIds().length, 3, 'it may stand on another page now');
+  await one.go({page: 2}, 'page-change');
+  await one.go({page: 3}, 'page-change');
+  assert.deepEqual([[...one.view._bulkIds()], one.pagination.selectedCount], [['r1', 'r160'], 2]);
+});
+
+test('«Показать ещё», then the list read again: a mark of the rows above is not taken for gone', async () => {
+  const one = await list();
+  one.table.applyRowSelection('r1', true);
+  await one.go({page: 2}, 'show-more');
+  assert.deepEqual([one.view.records.length, [...one.view._bulkIds()]], [50, ['r1']]);
+  one.view.refresh('after-write');
+  await settle();
+  assert.deepEqual([[...one.view._bulkIds()], one.pagination.selectedCount], [['r1'], 1]);
 });

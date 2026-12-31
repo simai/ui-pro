@@ -188,16 +188,18 @@ test('the open view pressed again, or pinned, keeps what is ticked in the window
   assert.deepEqual(values(), {});
 });
 
-test('a field unticked in the view just chosen, not opened yet, takes no condition: the host opens it whole', () => {
+// Taken off by itself after the view is chosen (acceptance 6d808ce13, N1); inside
+// sf-view once the host has opened it whole (view-filter-reset).
+test('a field unticked in the view just chosen: the view is chosen first, then its condition goes', () => {
   const {one, fields, tick, events, values} = table({templates: TWO()});
   one.selectTempFilterTemplate('late');
   tick('city', false);
   fields('Применить');
-  assert.deepEqual(values(), {city: 'Рим', state: 'new'});
-  assert.deepEqual(events().map(([name]) => name).filter((name) => name === 'filter-change'), []);
+  assert.deepEqual(values(), {state: 'new'});
+  assert.deepEqual(events().map(([name]) => name).slice(-2), ['template-select', 'filter-change']);
   // Open now: unticked here, the field takes it along.
   tick('state', false); fields('Применить');
-  assert.deepEqual(values(), {city: 'Рим'});
+  assert.deepEqual(values(), {});
 });
 
 test('«Сбросить» leaves alone the condition of a field the window does not list', () => {

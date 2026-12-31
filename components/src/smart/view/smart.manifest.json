@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view",
-  "version": "1.49.15",
+  "version": "1.49.16",
   "title": "Data view",
   "summary": "Host-driven data view that composes toolbar, content and pagination around a separate data port.",
   "kind": "composite",
@@ -1834,6 +1834,13 @@
         "changes": [
           "The window of a move chooses no place for the person, not even the only one: the main button is off until a place is chosen, and without a choice node.move is not raised. The first place was chosen and the button was on, so a chance press moved the record there."
         ]
+      },
+      {
+        "from": "1.49.15",
+        "to": "1.49.16",
+        "changes": [
+          "A yes/no change is written to the record whose row was pressed, also where records have only a value. A field unticked in the filter window loses its condition when a view is chosen from the window; a view the host refuses changes nothing. A marked record deleted by another person is no longer counted once every page was read without it."
+        ]
       }
     ]
   },
@@ -1843,7 +1850,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view/index.js",
-        "sha256": "d48649cb7b52adcada7a4ccfc13ae9b8a65b1cddf12cd2c6c9edb4dc68fa6d5b"
+        "sha256": "98d5d829e7954ae45307191c4239bd14935d36a7e0ad5a3ea21aa41b30513320"
       },
       {
         "path": "src/core/contracts/ports/simai.dataview-port/1.5.0/port.json",
