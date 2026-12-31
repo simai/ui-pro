@@ -40,6 +40,9 @@ const BODY = ({keeps, views}) => `<main><sf-view id="v" aria-label="Страни
     raise:function(intent,p){window.raised.push(Object.assign({intent:intent},JSON.parse(JSON.stringify(p))));
       var own=layer();
       if(intent==='settings.save_personal'){localStorage.setItem('probe-host',JSON.stringify({revision:own.revision+1,columns:p.columnSettings}));return Promise.resolve({answer:'applied'})}
+      // The host lists its views with the open one selected. It went on naming the first one,
+      // and the table went back to that one's fields, as it was told.
+      if(intent==='view.open')SAVED.forEach(function(one){one.selected=one.key===p.key});
       if(intent==='view.open')return Promise.resolve({answer:'applied',data:{echo:{filters:SAVED.filter(function(one){return one.key===p.key})[0].query.filters}}});
       if(intent!=='query.change')return Promise.resolve({answer:'applied'});
       var filters=(p.query||{}).filters||{},rows=found(filters);
@@ -53,7 +56,14 @@ const BODY = ({keeps, views}) => `<main><sf-view id="v" aria-label="Страни
 
 const scenes = [{name: 'browser', keeps: false}, {name: 'host', keeps: true}, {name: 'views', views: true}].flatMap((host) => SCENES.map((scene) => ({...scene, ...host})));
 
-await probe({ok: 'TABLE_FILTER_RESET_OK', body: BODY, scenes, steps: async ({page, scene, phone, want, press}) => {
+// Not the package's: the Framework's sf-menu-context listens to the former name on purpose, only
+// to keep that event of its tabs inside the menu. The Framework takes the needless warning away in
+// GB43; this goes when Pro moves to GB43. By the whole text, so any other warning is red.
+const known = [{
+  text: '[SIMAI Framework] sf-tabs: event sf-tab-change was due to leave after 2026-12-01; write sf-tabs-change. See contracts/changes/journal.json.',
+  why: 'sf-menu-context keeps the former event of its tabs inside the menu; the warning leaves with GB43',
+}];
+await probe({ok: 'TABLE_FILTER_RESET_OK', body: BODY, scenes, known, steps: async ({page, scene, phone, want, press}) => {
   const ready = async () => {
     await page.locator('#t').getByText('Страница 1').first().waitFor({state: 'visible', timeout: 20000});
     await page.evaluate(() => document.fonts.ready);
@@ -64,7 +74,8 @@ await probe({ok: 'TABLE_FILTER_RESET_OK', body: BODY, scenes, steps: async ({pag
   const settle = () => page.waitForTimeout(500);
   const chips = () => page.locator('#t .sf-tag:visible').count();
   const rows = () => page.evaluate(() => (document.getElementById('t').getTableData().rows ?? []).length);
-  const hidden = () => page.evaluate(() => document.getElementById('t').getColumns().find((one) => one.key === 'owner')?.visible === false);
+  // getColumns() gives the columns that are drawn: a hidden one is not among them.
+  const hidden = () => page.evaluate(() => { const table = document.getElementById('t'); return table.getColumnSetting('owner')?.visible === false && !table.getColumns().some((one) => one.key === 'owner'); });
   const raised = (intent) => page.evaluate((name) => window.raised.filter((one) => one.intent === name), intent);
   const asked = async () => (await raised('query.change')).length;
   const openFields = async () => { await press(page.locator('#t .sf-table-toolbar').getByRole('button', {name: /Фильтр/u})); await box.waitFor({state: 'visible'}); await settle(); };
@@ -96,7 +107,8 @@ await probe({ok: 'TABLE_FILTER_RESET_OK', body: BODY, scenes, steps: async ({pag
     return;
   }
   // The column goes as the column window takes it: the setting and its save.
-  await page.evaluate(() => { const table = document.getElementById('t'); table.setColumnSettings({owner: {visible: false}}); table.emitColumnSettingsChange(); });
+  // The setting says itself that it changed: said once more here, the host was told twice.
+  await page.evaluate(() => { const table = document.getElementById('t'); table.setColumnSettings({owner: {visible: false}}); });
   await settle();
   want(await hidden(), 'the column is not hidden to begin with');
   const saves = (await raised('settings.save_personal')).length;

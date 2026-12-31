@@ -17,6 +17,11 @@
 // - a column 9rem wide by the host: folded, the rest named by «+N»;
 // - that column widened by hand (by its edge at 1440) shows them all, and
 //   narrowed again folds;
+// - in another window the middle column is as wide as its values are there, which is not the
+//   same number of pixels: from 1440 to 900 the steps of the Framework's spaces get smaller,
+//   and the same three badges take 264 for 320. The probe asked for equal pixels and was red
+//   over a right table (2026-12-29). It asks that all of them stand, in a column between the
+//   floor of 160 and the widest of 320;
 // - a window made narrow and wide again: every column is as wide as it was and
 //   shows as many badges; drawn again while narrow, no column creeps;
 // - a first badge wider than its column ends in an ellipsis inside the cell,
@@ -102,7 +107,9 @@ await probe({ok: 'TABLE_VALUES_FOLD_OK', body: BODY, scenes: [{width: 1440, them
   await settle();
   const small = await look();
   honest(small, 'the other window');
-  want(small.columns.kinds === first.columns.kinds && one(small, 'kinds').shown === 3, 'the other window: the middle column is not as wide and whole as it was', {before: first.columns, after: small.columns, cell: one(small, 'kinds')});
+  const whole = (now, what) => want(one(now, 'kinds').shown === 3 && now.columns.kinds >= 160 && now.columns.kinds <= 320, `${what}: the middle column does not show all its values, or is not between 160 and 320`, {columns: now.columns, cell: one(now, 'kinds')});
+  whole(first, 'at first');
+  whole(small, 'the other window');
   want(Math.abs(small.columns.small - 144) <= 1, 'the other window: the narrow column is not at its 9rem', small.columns);
   if (!phone) tight(small, 'the narrow window');
   for (let turn = 0; turn < 2; turn += 1) { await page.evaluate(() => document.getElementById('t').requestComponentUpdate('probe')); await settle(); }

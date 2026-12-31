@@ -292,6 +292,7 @@ try {
   const section = {before: null, after: null, bound: points?.bound ?? false};
   if (points) {
     section.before = await place('a');
+    section.wrote = await page.evaluate(() => globalThis.__viewWrites ?? 0);
     await page.mouse.move(points.from[0], points.from[1]);
     await page.mouse.down();
     for (let step = 1; step <= 10; step += 1) {
@@ -304,6 +305,19 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(700);
     section.after = await place('a');
+    const writes = () => page.evaluate(() => globalThis.__viewWrites ?? 0);
+    const tabs = () => page.evaluate(() => [...document.getElementById('pv').panelContent().querySelectorAll('.sf-property-view-sections [data-section-tab]')].map((tab) => tab.getAttribute('data-section-tab')));
+    const moved = {mouse: (await writes()) - section.wrote, tabs: [await tabs()], keys: []};
+    for (const way of ['ArrowDown', 'ArrowUp']) {
+      const from = await writes();
+      await page.evaluate(() => document.getElementById('pv').panelContent().querySelector('.sf-property-view-sections [data-section-tab="one"]').focus());
+      for (const key of ['Enter', way, 'Enter']) { await page.keyboard.press(key); await page.waitForTimeout(250); }
+      await page.waitForTimeout(700);
+      moved.tabs.push(await tabs()); moved.keys.push((await writes()) - from);
+    }
+    console.log(JSON.stringify({MOVED: 'card', ...moved}));
+    if (moved.mouse > 1 || moved.keys.some((count) => count > 1)) note({case: 'the order is kept twice', got: moved});
+    if (moved.tabs.map(String).join('|') !== 'one,two|two,one|one,two') note({case: 'keys: a section moved and moved back', got: moved});
   }
   section.released = await page.evaluate(async () => {
     const view = document.getElementById('pv');

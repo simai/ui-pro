@@ -17,13 +17,18 @@
 // - at 768 and 1440 it is the window at its button, not a sheet;
 // - over a list with row selection a press on a field marks that field and no row, with
 //   the views' tabs and without them, in sf-view and in a table by itself, and the rows
-//   chosen before stay chosen (the sheet's boxes had the ids of the list's, 2026-12-29).
+//   chosen before stay chosen (the sheet's boxes had the ids of the list's, 2026-12-29);
+// - a table by itself is asked to be a list where it is narrow (layout="auto", as sf-view
+//   asks): without it a phone has a table, by the default the manifest declares
+//   (src/smart/view-table/component.json, settings.layout: "default": "table"), and its
+//   «Фильтр» opens the window at the button. The scenes waited for a list and got none.
 import {probe, SCENES} from '../fixtures/probe-stand.mjs';
 
 // What stands behind the sheet: a table by itself, or sf-view with bulk actions.
 const BEHIND = {
-  alone: {table: 'selectable="true" filter-templates="false"', chosen: ['p2']},
-  'alone, no selection': {table: 'selectable="false" filter-templates="false"', chosen: []},
+  alone: {table: 'layout="auto" selectable="true" filter-templates="false"', chosen: ['p2']},
+  'alone, no selection': {table: 'layout="auto" selectable="false" filter-templates="false"', chosen: []},
+  'alone, a table': {table: 'selectable="true" filter-templates="false"', stays: true},
   rows: {can: ['row-actions', 'bulk-actions'], chosen: ['p2']},
   'rows and views': {can: ['row-actions', 'bulk-actions', 'personal-column-settings', 'saved-views'], chosen: ['p2'], tabs: true},
 };
@@ -71,7 +76,10 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body, scenes, steps: async ({page, sce
   await page.evaluate(() => document.fonts.ready);
   const filter = page.locator('#t .sf-table-toolbar').getByRole('button', {name: /Фильтр/u});
   const apply = page.getByRole('button', {name: /^Применить/u});
-  if (!phone) {
+  if (BEHIND[scene.name]?.stays) {
+    want(await page.locator('#t .sf-table-list-item:visible').count() === 0 && await page.locator('#t tbody tr:visible').count() === 3, 'without layout="auto" the table is drawn as a list');
+  }
+  if (!phone || BEHIND[scene.name]?.stays) {
     await press(filter);
     await page.locator('.sf-table-context-menu').first().waitFor({state: 'visible'});
     want(await page.locator('[data-sf-drawer-panel]:visible').count() === 0, 'a table opens a sheet');
@@ -101,8 +109,9 @@ await probe({ok: 'TABLE_FILTER_SHEET_OK', body, scenes, steps: async ({page, sce
     await open('over the rows');
     if (tabs) await press(dialog.getByRole('tab').nth(1));
     want(await dialog.getByRole('tab').count() > 0 === Boolean(tabs), 'the tabs of the views are not as the scene has them');
+    // The words of a field, without its box: the tick is a glyph spelt «check», hidden from a reader.
     const marks = () => dialog.locator('sf-checkbox').evaluateAll((all) => all.filter((one) => one.getClientRects().length || one.querySelector('input')?.getClientRects().length)
-      .filter((one) => one.querySelector('input').checked).map((one) => one.textContent.trim()).sort());
+      .filter((one) => one.querySelector('input').checked).map((one) => { const words = one.cloneNode(true); words.querySelectorAll('[aria-hidden="true"]').forEach((glyph) => glyph.remove()); return words.textContent.trim(); }).sort());
     for (const [name, marked] of [['Адрес', ['Адрес']], ['Страница', ['Адрес', 'Страница']]]) {
       await press(dialog.getByText(name, {exact: true}));
       await page.waitForTimeout(300);

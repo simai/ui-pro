@@ -3,7 +3,7 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. sf-view 1.49.0 to 1.49.4, sf-view-table 1.45.19, by real presses
+// sf-view 1.49.0 to 1.49.4, sf-view-table 1.45.19, by real presses
 // (View's view-another-list):
 // 1. an action for all under a search: a host of 1.19.0 is not offered it and is
 //    sent nothing, and is offered it again without the search; a host of 1.20.0
@@ -105,7 +105,8 @@ async function turns({page, scene, phone, want, press}) {
     want(await tag.count() === 1, 'the field of the refused filter is gone', await tag.count());
     if (scene.by === 'window') { await open(tag); await press(button('Сбросить')); }
     else {
-      const gone = scene.by === 'cross' ? tag.locator('sf-button-icon button')
+      // The cross of a tag is an sf-button-close since sf-tag 1.3.5.
+      const gone = scene.by === 'cross' ? tag.locator('sf-button-close button')
         : page.locator('#t').getByRole('button', {name: 'Очистить', exact: true}).filter({visible: true});
       await gone.focus();
       await page.keyboard.press('Enter');
@@ -186,7 +187,8 @@ await probe({ok: 'VIEW_ANOTHER_LIST_OK', body, scenes, steps: async (stand) => {
     await page.evaluate(() => document.getElementById('p').setAction('archive'));
     await press(forAll.locator('label'));
     await settle(300);
-    await press(band.locator('[data-sf-bulk="apply"] button'));
+    // sf-button hands its data attributes to the button it draws, so the mark is on that one.
+    await press(band.locator('button[data-sf-bulk="apply"]'));
     await settle();
     const sent = await asked();
     want(sent.length === 1 && sent[0].intent === 'bulk.apply_under_filter' && sent[0].payload.search === 'Страница 2' && sent[0].payload.confirmed_total === 4, 'the search did not go with the number', sent);

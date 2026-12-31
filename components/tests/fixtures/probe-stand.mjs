@@ -30,8 +30,10 @@ window.SF_BOOT_CONFIG = {cacheVersion: 'p', pluginListVersion: 'p', preloader: {
  * Runs `steps({page, scene, phone, want, press})` over `body` in every scene and
  * exits 1 with what was not as wanted, or prints `ok`. `body` is the markup, or
  * a function of the scene. `delay(path, scene)` holds a file back by that many ms.
+ * `known`: [{text, why}], a message of the console that is not the package's, by its
+ * whole text and with its reason; it is counted and printed as skipped.
  */
-export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0}) {
+export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0, known = []}) {
   if (!process.argv[2]) throw new Error('Build output root is required');
   const out = resolve(process.argv[2]);
   // The package's own name, from its rule file.
@@ -48,6 +50,7 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0})
     return null;
   };
   const failures = [];
+  const skipped = new Map();
   const browser = await chromium.launch({headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
     ...(process.env.PROBE_CHANNEL ? {channel: process.env.PROBE_CHANNEL} : {})});
   try {
@@ -70,6 +73,8 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0})
       const errors = [];
       page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
       page.on('console', (message) => {
+        const one = message.type() === 'warning' && known.find(({text}) => text === message.text());
+        if (one) return void skipped.set(one, (skipped.get(one) ?? 0) + 1);
         if (message.type() === 'error' || (message.type() === 'warning' && !/preload/u.test(message.text()))) errors.push(`${message.type()}: ${message.text().slice(0, 300)}`);
       });
       page.on('response', (response) => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
@@ -85,6 +90,7 @@ export async function probe({ok, body, steps, scenes = SCENES, delay = () => 0})
   } finally {
     await browser.close();
   }
+  for (const [{text, why}, times] of skipped) console.log(`SKIPPED ${times} times: ${text} -- ${why}`);
   if (failures.length) { console.error(JSON.stringify(failures, null, 2)); process.exit(1); }
   console.log(ok);
 }

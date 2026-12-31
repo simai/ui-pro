@@ -3,7 +3,7 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. A date half typed («14.1») is held by its control alone, by real keys at
+// A date half typed («14.1») is held by its control alone, by real keys at
 // 1440 and 390 (sf-view-properties 1.42.17 and 1.42.18):
 // - condition: the date above it goes by its condition: the text stays under its own name,
 //   in the same control, and the next date shows its own value;
@@ -21,9 +21,25 @@
 // sent; in «mask» the same press sends the whole phone, or it proves nothing.
 // In «section» the field is named beside Save, at 390 too, where the way there is the list
 // of the sections (1.42.22).
-// sf-input-date keeps a text it refuses since 1.19.0; over an older one every scene fails
-// at «the text is kept» and says nothing about the card.
+// sf-input-date keeps a text it refuses since 1.19.0: over an older one the scenes of a date
+// («condition», «rows», «section») are skipped, by name; SKIPPED says why.
+import {readFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {probe} from '../fixtures/probe-stand.mjs';
+
+if (!process.argv[2]) throw new Error('Build output root is required');
+// The scenes that say nothing about the card over an older control, by name. A build whose
+// control is of the named version or newer runs them all.
+const SKIPPED = [
+  {names: ['condition', 'rows', 'section'], control: 'input-date', since: '1.19.0', why: 'which puts a half-typed day back at once: there is no text to keep'},
+].filter(({control, since}) => {
+  const {version} = JSON.parse(readFileSync(join(resolve(process.argv[2]), 'smart/smart', control, 'component.json'), 'utf8'));
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) throw new Error(`${control} of the build has no version: ${version}`);
+  const [is, wanted] = [version, since].map((one) => one.split('.').map(Number));
+  const at = is.findIndex((part, index) => part !== wanted[index]);
+  return at >= 0 && is[at] < wanted[at];
+});
+for (const {names, control, since, why} of SKIPPED) console.log(`SKIPPED ${names.join(', ')}: sf-${control} is older than ${since}, ${why}`);
 
 const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collection="orders" sections-as="tabs" mode="edit" record-id="r1"></sf-view-properties></main>
 <script>
@@ -44,7 +60,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
 
 const HALF = '14.1';
 const scenes = [];
-for (const act of ['condition', 'rows', 'section', 'mask']) for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, act, name: act});
+for (const act of ['condition', 'rows', 'section', 'mask'].filter((one) => !SKIPPED.some(({names}) => names.includes(one)))) for (const width of [1440, 390]) scenes.push({width, theme: 'light', loads: 3, act, name: act});
 
 await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: async ({page, scene, phone, want, press}) => {
   const {act} = scene;
@@ -85,12 +101,20 @@ await probe({ok: 'PROPERTY_VIEW_CONTROL_BY_KEY_OK', body: BODY, scenes, steps: a
   const sent = () => page.evaluate(() => window.sent);
   // By the point, for a press through the locator waits until the button is on.
   const pressSave = async () => {
-    const at = await save.evaluate((node) => {
+    const at = await save.evaluate(async (node) => {
       const button = node.querySelector('button') ?? node;
       button.scrollIntoView({block: 'nearest'});
-      const box = button.getBoundingClientRect();
-      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-      return {x, y, hit: node.contains(document.elementFromPoint(x, y))};
+      // The page scrolls smoothly: the press waits until the button stands still under its point.
+      let [last, still, spot] = ['', 0, null];
+      for (const end = performance.now() + 3000; performance.now() < end && still < 5;) {
+        await new Promise(requestAnimationFrame);
+        const box = button.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        spot = {x, y, hit: node.contains(document.elementFromPoint(x, y))};
+        still = spot.hit && last === `${x} ${y}` ? still + 1 : 0;
+        last = `${x} ${y}`;
+      }
+      return {...spot, hit: still >= 5};
     });
     want(at.hit, 'Save is not under the press (else the scene says nothing)', at);
     if (phone) await page.touchscreen.tap(at.x, at.y); else await page.mouse.click(at.x, at.y);

@@ -110,6 +110,17 @@ try {
     const loose = table.getColumns().filter((column) => !column.system).map((column) => column.key);
     return {order: loose.slice(0, 8), saved: window.saved.length};
   });
+  const state = () => page.evaluate(() => ({order: document.getElementById('t').getColumns().filter((one) => !one.system).map((one) => one.key), saved: window.saved.length, last: window.saved.at(-1)}));
+  const mouse = await state();
+  if (mouse.saved !== 1) note({case: 'mouse: kept once', got: mouse});
+  // The item is taken by Enter on the item itself (Space marks it): the list's own rule.
+  await page.locator('sf-menu-context [data-column-key="f7"]').first().focus();
+  for (const key of ['Enter', 'ArrowDown', 'Enter']) { await page.keyboard.press(key); await page.waitForTimeout(250); }
+  await page.waitForTimeout(600);
+  const keys = await state();
+  console.log(JSON.stringify({MOVED: 'table', mouse, keys}));
+  if (keys.order.indexOf('f7') !== mouse.order.indexOf('f7') + 1 || keys.order.indexOf('f8') !== mouse.order.indexOf('f7')) note({case: 'keys: f7 one place down', got: {mouse, keys}});
+  if (keys.saved !== mouse.saved + 1) note({case: 'keys: kept once', got: {mouse, keys}});
   console.log(JSON.stringify({lists, during, after}, null, 1));
   if (lists.length < 1 || !lists.every((list) => /^table-columns-(pinned|loose)$/u.test(list.group))) {
     note({case: 'lists', got: lists, expected: 'the column settings drawn as sf-sortable lists, pinned and loose'});

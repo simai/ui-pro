@@ -3,7 +3,7 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. A mistake once said stays until the value is right (sf-view-properties
+// A mistake once said stays until the value is right (sf-view-properties
 // 1.42.25), with the Framework's own fields and by real keys and presses:
 // - number: 500 where at most 100 is taken; email: an address of a wrong form. Another
 //   section and back, by the tabs at 1440 and by the list of the sections at 390 (straight
@@ -12,19 +12,37 @@
 // - date: a day before the first one is held by its control alone and is not written, so back
 //   in its section the field shows the day the record has. The words it had said stand under
 //   it, as a mistake does, and Save is open. They stand while a new day is being typed, and
-//   go as the field is left with it (sf-view-properties 1.42.28). Asked of sf-input-date 1.19.0 and later: an older one
-//   puts such a day back at once, and the scene says no more than that nothing is sent.
+//   go as the field is left with it (sf-view-properties 1.42.28).
+// The «number» scenes are skipped, by name, over an sf-input-quantity before 1.13.4 and the
+// «date» scenes over an sf-input-date before 1.19.0: SKIPPED says why.
 // Every way is gone twice: as it is, and with the fields drawing themselves 1.5 s late. From
 // the way back until then the state is read at every frame and Save is pressed: at no moment
 // is it open, and nothing is sent. The right value opens Save, and the same press sends it,
 // or the presses before prove nothing.
 //
-// It must be red on a build of fcd2f570 (sf-view-properties 1.42.24), in every "number"
+// It must be red on a build of fcd2f570 (sf-view-properties 1.42.24) over such controls, in every "number"
 // scene: "Save was open on the way back". Or in a copy of a right build: in the bundle of
 // view-properties turn the one «.isRendered===!1» (or «!1===….isRendered») into a comparison
 // with null. The "email" scenes are green there too: its renderer reports the mistake itself.
 // The "date" scenes must be red on 47160d32 and before it: "the words of the typed day are gone".
+import {readFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {probe} from '../fixtures/probe-stand.mjs';
+
+if (!process.argv[2]) throw new Error('Build output root is required');
+// The scenes that say nothing about the card over an older control, by name. A build whose
+// control is of the named version or newer runs them all.
+const SKIPPED = [
+  {names: ['number'], control: 'input-quantity', since: '1.13.4', why: 'which writes «50,00» while 500 is being typed in a number without a step: no wrong value is left'},
+  {names: ['date'], control: 'input-date', since: '1.19.0', why: 'which puts a day before the first one back at once: there is no mistake to keep'},
+].filter(({control, since}) => {
+  const {version} = JSON.parse(readFileSync(join(resolve(process.argv[2]), 'smart/smart', control, 'component.json'), 'utf8'));
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) throw new Error(`${control} of the build has no version: ${version}`);
+  const [is, wanted] = [version, since].map((one) => one.split('.').map(Number));
+  const at = is.findIndex((part, index) => part !== wanted[index]);
+  return at >= 0 && is[at] < wanted[at];
+});
+for (const {names, control, since, why} of SKIPPED) console.log(`SKIPPED ${names.join(', ')}: sf-${control} is older than ${since}, ${why}`);
 
 const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collection="orders" sections-as="tabs" mode="edit" record-id="r1" show-rare></sf-view-properties></main>
 <script>
@@ -32,7 +50,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
   window.sent=[];
   var record=function(){return {record_id:'r1',revision:'1',actions:['record.edit'],sections:[
     {key:'main',label:'Заказ',groups:[{key:'what',label:'Что',columns:1,fields:[{key:'kind',label:'Вид',propertyType:'string',value:''},
-      {key:'number',label:'Количество',propertyType:'number',variant:'stepper',min:0,max:100,value:5,rare:true},
+      {key:'number',label:'Количество',propertyType:'number',template:'stepper',min:0,max:100,value:5,rare:true},
       {key:'email',label:'Почта',propertyType:'email',value:'a@example.com',rare:true},
       {key:'date',label:'Срок',propertyType:'date',min:'2026-01-01',value:'2026-10-14',rare:true}]}]},
     {key:'more',label:'Прочее',groups:[{key:'other',label:'Прочее',columns:1,fields:[{key:'note',label:'Заметка',propertyType:'string',value:'о заказе'}]}]}]}};
@@ -42,18 +60,18 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
 </script>`;
 
 const KINDS = {
-  number: {tag: 'sf-input-quantity', wrong: '500', right: '50', sends: 50},
+  number: {tag: 'sf-input-quantity', wrong: '500', shown: '500,00', right: '50', sends: 50},
   email: {tag: 'sf-input', wrong: 'no-at-sign', right: 'b@example.com', sends: 'b@example.com'},
   date: {tag: 'sf-input-date', wrong: '01.01.2020', sends: '2026-11-15'},
 };
 const WAYS = {tab: 1440, 'rare wide': 1440, list: 390, 'through another section': 390, 'rare narrow': 390};
 const LATE = 1500;
 const scenes = [];
-for (const kind of Object.keys(KINDS)) for (const [way, width] of Object.entries(WAYS)) scenes.push({width, theme: 'light', loads: 2, kind, way, name: `${kind}, ${way}`});
+for (const kind of Object.keys(KINDS).filter((one) => !SKIPPED.some(({names}) => names.includes(one)))) for (const [way, width] of Object.entries(WAYS)) scenes.push({width, theme: 'light', loads: 2, kind, way, name: `${kind}, ${way}`});
 
 await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: async ({page, scene, phone, want, press}) => {
   const {kind, way} = scene;
-  const {tag, wrong, right, sends} = KINDS[kind];
+  const {tag, wrong, shown = wrong, right, sends} = KINDS[kind];
   const seen = (selector) => page.locator(`#c ${selector}`).filter({visible: true});
   const input = (key) => seen(`[data-field="${key}"] input`).first();
   const settle = (ms = 500) => page.waitForTimeout(ms);
@@ -84,7 +102,11 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     const field = [...document.querySelectorAll(`#c [data-field="${key}"]`)].find((node) => node.checkVisibility());
     const control = field?.querySelector(name);
     const box = control?.querySelector('input:not([type="hidden"])');
-    const words = control?.getAttribute('error-message') || field?.querySelector('.sf-property-view-field-error')?.textContent.trim() || '';
+    // What a person reads: the line the control draws (the number and the date of the pair GB41
+    // say their own words and set no attribute), or the card's own under it. Only a line of this
+    // very field, and only one that is seen.
+    const line = [...(control?.querySelectorAll('[data-field-message="error"]') ?? [])].find((node) => node.checkVisibility({visibilityProperty: true, opacityProperty: true}));
+    const words = line?.textContent.trim() || control?.getAttribute('error-message') || field?.querySelector('.sf-property-view-field-error')?.textContent.trim() || '';
     return {marked: box?.getAttribute('aria-invalid') === 'true', words, inSight: Boolean(words) && field.innerText.includes(words), text: box?.value ?? null, drawn: control?.isRendered ?? null};
   }, [kind, tag]);
   const says = (one) => one.marked && one.inSight;
@@ -93,12 +115,20 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
   const sent = () => page.evaluate(() => window.sent);
   // By the point, for a press through the locator waits until the button is on.
   const pressSave = async () => {
-    const spot = await save.evaluate((node) => {
+    const spot = await save.evaluate(async (node) => {
       const button = node.querySelector('button') ?? node;
       button.scrollIntoView({block: 'nearest'});
-      const box = button.getBoundingClientRect();
-      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-      return {x, y, hit: node.contains(document.elementFromPoint(x, y))};
+      // The page scrolls smoothly: the press waits until the button stands still under its point.
+      let [last, still, spot] = ['', 0, null];
+      for (const end = performance.now() + 3000; performance.now() < end && still < 5;) {
+        await new Promise(requestAnimationFrame);
+        const box = button.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        spot = {x, y, hit: node.contains(document.elementFromPoint(x, y))};
+        still = spot.hit && last === `${x} ${y}` ? still + 1 : 0;
+        last = `${x} ${y}`;
+      }
+      return {...spot, hit: still >= 5};
     });
     want(spot.hit, 'Save is not under the press (else the scene says nothing)', spot);
     if (phone) await page.touchscreen.tap(spot.x, spot.y); else await page.mouse.click(spot.x, spot.y);
@@ -130,9 +160,7 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     await input('kind').focus();
     await settle();
     const typed = await at();
-    // An older sf-input-date took the day back: there is no mistake to keep.
-    const none = kind === 'date' && typed.text === stored;
-    want(none || (typed.text === wrong && says(typed)), `${what}: left with a wrong value the field says so (else the scene says nothing)`, typed);
+    want(typed.text === shown && says(typed), `${what}: left with a wrong value the field says so (else the scene says nothing)`, typed);
     await page.evaluate(([name, ms]) => {
       const proto = customElements.get(name).prototype;
       window.ready ??= proto.whenRenderedStylesReady;
@@ -141,7 +169,7 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     await away();
     await settle();
     want(await seen(`[data-field="${kind}"]`).count() === 0, `${what}: the field is still in sight (else the scene says nothing)`);
-    if (!none) want(await shut(), `${what}: away from the field Save is open`);
+    want(await shut(), `${what}: away from the field Save is open`);
     if (kind !== 'date') {
       await watch();
       await back();
@@ -150,14 +178,14 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
       want(log.frames > 10 && (!late || log.undrawn > 10), `${what}: the way back was not watched while the field drew itself (else the scene says nothing)`, log);
       want(log.open === 0, `${what}: Save was open on the way back`, log);
       const kept = await at();
-      want(kept.drawn === true && kept.text === wrong && says(kept), `${what}: back at the field it does not say its mistake`, kept);
+      want(kept.drawn === true && kept.text === shown && says(kept), `${what}: back at the field it does not say its mistake`, kept);
       want(await shut(), `${what}: back at the field Save is open`);
     } else {
       await back();
       await settle(late + 600);
       const kept = await at();
       want(kept.text === stored, `${what}: the day the record has is not shown`, kept);
-      want(none ? !kept.words : kept.inSight && kept.words === typed.words, `${what}: the words of the typed day are gone`, [typed.words, kept]);
+      want(kept.inSight && kept.words === typed.words, `${what}: the words of the typed day are gone`, [typed.words, kept]);
       want(!await shut(), `${what}: Save stays shut by a day that is gone`);
     }
     want((await sent()).length === 0, `${what}: something was sent`, await sent());

@@ -3,7 +3,6 @@
 // Build output root is required: the free output with the set laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET.
 // A person types, and before the focus leaves the field the page puts another record, list
 // or page under it. Chrome says the field's last `change` as the render takes it off, so what
 // was typed for the one before may be written into the next. Typed by keys, the focus never
@@ -153,7 +152,7 @@ await probe({ok: 'TYPED_AND_TURNED_OK', body, scenes, steps: async ({page, scene
   await settle(1000);
   const reads = () => page.evaluate(() => window.reads.filter((one) => one.list === 'Заказ'));
   if (act === 'search') {
-    const box = page.locator('#t input[name="sf_table_search"]').filter({visible: true}).first();
+    const box = page.locator('#t sf-input[name="sf_table_search"] input').filter({visible: true}).first();
     await type(box, 'Стр');
     await page.evaluate((wait) => window.turn(wait), slow);
     await row('Заказ 1').waitFor();
