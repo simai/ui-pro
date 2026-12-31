@@ -96,6 +96,10 @@ const followData = () => {};
 const followFor = () => {};
 const paginationData = () => null;
 const paginationFollower = () => null;
+// sf-pagination of group build 42 (1.11.5) notes the width of its figures and fits
+// again when a font comes late (core/js/overflow-row.js); node draws no words.
+const noteWords = () => null;
+const wordsChanged = () => false;
 `;
 
 let loaded;
@@ -120,7 +124,7 @@ export async function loadPagination() {
       // {en: {runtime: en.json's runtime}}; Russian comes from a language file.
       read('src/smart/pagination/lang/en.json'),
     ]);
-    const element = stripImports(index, 12, 'src/smart/pagination/index.js')
+    const element = stripImports(index, 13, 'src/smart/pagination/index.js')
       .replace(/^SfPagination\.define\("sf-pagination"\);$/mu, 'export default SfPagination;');
     if (!/export default SfPagination;/u.test(element)) {
       throw new Error('src/smart/pagination/index.js: SfPagination.define("sf-pagination") not found');
