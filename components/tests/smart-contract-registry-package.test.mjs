@@ -40,8 +40,9 @@ test("the package composites are generated into the searchable registry beside t
   // sf-admin-menu left for the Admin set (simai/ui-admin, 2026-11-22): 87
   // free and 16 of the package make 103. sf-editor left for the Editor set
   // (simai/ui-editor; pair ui-3963bfe39302 drops it from the pro reference,
-  // 2026-11-25): 87 free and 15 of the package make 102.
-  assert.equal(registry.entries.length, 102);
+  // 2026-11-25): 87 free and 15 of the package make 102. sf-cards (group build 42): 88 free
+  // and 15 of the package make 103.
+  assert.equal(registry.entries.length, 103);
   assert.ok(!registry.entries.some((entry) => entry.id === "smart.editor"), "sf-editor, now the Editor set's");
   assert.ok(!registry.entries.some((entry) => entry.id === "smart.admin-menu"), "sf-admin-menu, now the Admin set's");
   assert.ok(registry.entries.some((entry) => entry.id === "smart.bulk-actions"), "sf-bulk-actions, the Framework's");
