@@ -3,14 +3,17 @@
 // Build output root is required: the free output with the package laid into
 // smart/smart (scripts/run-browser-probes.mjs makes it).
 //
-// NOT RUN YET. The editor's own menu on a phone (390), by touch: the menu of the
-// + (a block's kinds) and of the grip (the block's actions) opens at its button
-// and does not go down as a bottom sheet. Before the press, after it and after
-// Escape; a choice is taken from the menu where it stands.
-// By the code: green over group build 41, whose sf-menu-context has no sheet for
-// a button's menu; expected RED over group build 42 (sf-menu-context 1.30.0), for
-// the released Pro and for the next one alike: the editor's <sf-menu-context popup>
-// has no mark of a component's own menu, only «Ещё» of core/js/overflow-row.js has.
+// The editor's menus on a phone, by touch (owner decision C495, 2026-12-26):
+// - the + (a block's kinds) and the grip (the block's actions) open the bottom
+//   sheet at 390; Escape closes it; a choice does its work and typing goes on in
+//   the block it made;
+// - «Ещё» of the bar over selected words is a component's own menu and opens at its
+//   button. The bar holds its four tools at 390, so that scene is 200 wide.
+// Over group build 41 the menu of the + and of the grip stands at its button: red
+// there, by sf-menu-context before 1.30.0.
+// Red over group build 42 too, by the console alone (2026-12-31): the block's bar has no
+// Russian words for param-align, choice-align-*, param-hidden and param-content, and its
+// align buttons say aria-pressed in a look that does not draw it. Older than build 42.
 import {probe} from '../fixtures/probe-stand.mjs';
 
 const paragraph = (id, value) => ({id, type: 'content.paragraph', data: {content: [{type: 'text', value}]}});
@@ -18,36 +21,57 @@ const DOCUMENT = {schema: 'simai.composition.document', schema_version: 1, id: '
   root: {id: 'root', type: 'content.document', data: {title: 'Страница'}, slots: {default: [paragraph('p1', 'Первый абзац.'), paragraph('p2', 'Второй абзац.')]}}};
 const BODY = `<main><sf-editor-content id="e"></sf-editor-content></main>
 <script>customElements.whenDefined('sf-editor-content').then(function(){document.getElementById('e').document=${JSON.stringify(DOCUMENT)}});</script>`;
-const OPEN = '#e .sf-content-editor-menu .sf-context-menu--open';
+const OPEN = '.sf-context-menu--open';
+const scenes = [{name: 'sheet', width: 390, theme: 'light', loads: 3}, {name: 'sheet', width: 390, theme: 'dark', loads: 1}, {name: 'more', width: 200, theme: 'light', loads: 3}];
 
-await probe({ok: 'EDITOR_CONTENT_MENU_PHONE_OK', body: BODY, scenes: [{width: 390, theme: 'light', loads: 3}, {width: 390, theme: 'dark', loads: 1}], steps: async ({page, want, press}) => {
+await probe({ok: 'EDITOR_CONTENT_MENU_PHONE_OK', body: BODY, scenes, steps: async ({page, scene, want, press}) => {
   const blocks = page.locator('#e .sf-content-editor-blocks > .sf-content-editor-block');
   await blocks.nth(1).waitFor({timeout: 20000});
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
-  for (const name of ['plus', 'grip']) {
-    const button = page.locator(`#e .sf-content-editor-${name} button`);
-    await press(blocks.first().locator('.sf-content-editor-field'));
-    await page.locator('#e .sf-content-editor-gutter.is-shown').waitFor();
-    want(await page.locator(OPEN).count() === 0, `${name}: the scene tries nothing: a menu is open before the press`);
+  const open = async (button) => {
+    want(await page.locator(OPEN).count() === 0, 'the scene tries nothing: a menu is open before the press');
     await press(button);
     await page.locator(OPEN).first().waitFor();
     await page.waitForTimeout(400);
-    const seen = await page.evaluate(([open, own]) => {
-      const box = (node) => { const {left, top, right, bottom} = node.getBoundingClientRect(); return {left, top, right, bottom}; };
-      const menu = document.querySelector(open);
-      return {sheet: menu.hasAttribute('data-sf-sheet'), menu: box(menu.querySelector('.sf-context-menu-content') ?? menu), button: box(document.querySelector(own)), width: innerWidth, height: innerHeight};
-    }, [OPEN, `#e .sf-content-editor-${name} button`]);
-    want(!seen.sheet, `${name}: the menu is the bottom sheet`, seen);
-    const gap = Math.max(seen.menu.top - seen.button.bottom, seen.button.top - seen.menu.bottom);
-    want(gap >= -1 && gap <= 16, `${name}: the menu is not at its button`, {gap, ...seen});
-    want(seen.menu.left < seen.button.right && seen.menu.right > seen.button.left, `${name}: the menu stands beside its button's column`, seen);
-    want(seen.menu.left >= 0 && seen.menu.right <= seen.width && seen.menu.top >= 0 && seen.menu.bottom <= seen.height, `${name}: the menu leaves the screen`, seen);
-    await page.keyboard.press('Escape');
-    await page.waitForFunction((open) => !document.querySelector(open), OPEN);
+    const own = await button.first().boundingBox();
+    return {own, ...await page.evaluate((selector) => {
+      const menu = document.querySelector(selector), {left, top, right, bottom} = menu.getBoundingClientRect();
+      return {sheet: menu.hasAttribute('data-sf-sheet'), left, top, right, bottom, width: innerWidth, height: innerHeight};
+    }, OPEN)};
+  };
+  const closed = () => page.waitForFunction((selector) => !document.querySelector(selector), OPEN);
+  const row = (text) => page.locator(`${OPEN} .sf-context-menu-item`).filter({hasText: text, visible: true}).first();
+  await press(blocks.first().locator('.sf-content-editor-field'));
+  await page.locator('#e .sf-content-editor-gutter.is-shown').waitFor();
+
+  if (scene.name === 'more') {
+    await page.evaluate(() => {
+      const words = document.createTreeWalker(document.querySelector('#e .sf-content-editor-blocks .sf-content-editor-field'), NodeFilter.SHOW_TEXT).nextNode();
+      getSelection().setBaseAndExtent(words, 0, words, 6);
+    });
+    const seen = await open(page.locator('.sf-inline-editor-toolbar button[aria-haspopup="menu"]').filter({visible: true}));
+    want(!seen.sheet, '«Ещё» is the bottom sheet', seen);
+    const gap = Math.max(seen.top - (seen.own.y + seen.own.height), seen.own.y - seen.bottom);
+    want(gap >= -1 && gap <= 16 && seen.left < seen.own.x + seen.own.width && seen.right > seen.own.x, '«Ещё» does not open at its button', {gap, ...seen});
+    want(seen.left >= 0 && seen.right <= seen.width && seen.top >= 0 && seen.bottom <= seen.height, 'the menu leaves the screen', seen);
+    return;
   }
-  await press(page.locator('#e .sf-content-editor-grip button'));
-  await press(page.locator(`${OPEN} .sf-context-menu-item`).filter({hasText: 'Дублировать', visible: true}));
-  await page.waitForFunction(() => document.querySelectorAll('#e .sf-content-editor-blocks > .sf-content-editor-block').length === 3).catch(() => {});
-  want(await blocks.count() === 3, 'the choice in the menu is not taken', await blocks.count());
+
+  const button = (name) => page.locator(`#e .sf-content-editor-${name} button`);
+  // The grip first: Escape gives the + its focus back with its tip shown, and the tip lies over the grip.
+  for (const name of ['grip', 'plus']) {
+    const seen = await open(button(name));
+    want(seen.sheet && Math.abs(seen.bottom - seen.height) <= 1 && seen.left <= 0 && seen.right >= seen.width, `${name}: the menu is not the bottom sheet`, seen);
+    want(seen.top >= 0, `${name}: the sheet leaves the screen`, seen);
+    await page.keyboard.press('Escape');
+    await closed();
+  }
+  const lines = () => blocks.evaluateAll((all) => all.map((block) => block.textContent.trim()));
+  await open(button('plus'));
+  await press(row('Заголовок'));
+  await closed();
+  await page.waitForTimeout(300);
+  await page.keyboard.type('Новый');
+  want(JSON.stringify(await lines()) === '["Первый абзац.","Новый","Второй абзац."]', 'the + made no block below that takes the words typed', await lines());
 }});
