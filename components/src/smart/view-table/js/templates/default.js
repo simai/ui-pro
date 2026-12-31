@@ -669,7 +669,8 @@ function rowStrings(kinds) {
         pieces.push('<td data-key=', ROW_HOLE, ' data-item=', ROW_HOLE, ' data-sf-pinned=', ROW_HOLE, ' style=', ROW_HOLE, '>');
         if (kind === 'box') {
             pieces.push('<label class=', ROW_HOLE, '><span class="sf-checkbox-box transition flex"><input type="checkbox" data-sf-row-box value=', ROW_HOLE,
-                ' .checked=', ROW_HOLE, ' aria-label=', ROW_HOLE, ' @change=', ROW_HOLE, '></span></label>');
+                ' .checked=', ROW_HOLE, ' aria-label=', ROW_HOLE, ' @change=', ROW_HOLE,
+                '><i class="sf-icon sf-icon--weight-regular pointer-events-none" aria-hidden="true" .textContent=', ROW_HOLE, '></i></span></label>');
         } else if (kind === 'menu') {
             pieces.push('<button type="button" class=', ROW_HOLE, ' aria-label=', ROW_HOLE, ' value="menu" data-sf-row-menu @click=', ROW_HOLE,
                 '><i class="sf-icon sf-icon--weight-regular pointer-event-none" aria-hidden="true">menu</i></button>');
@@ -1060,7 +1061,7 @@ export function renderTableTemplate(context) {
                 values.push(column.key, `${row.id}_${column.key}`, pinned[cellIndex], sticky[cellIndex]);
                 if (mark?.kind === 'box') {
                     kinds.push('box');
-                    values.push(`sf-checkbox sf-checkbox--size-${mark.size} flex content-main-between cursor-pointer`, mark.value, mark.checked, mark.label, mark.change);
+                    values.push(`sf-checkbox sf-checkbox--size-${mark.size} flex content-main-between cursor-pointer`, mark.value, mark.checked, mark.label, mark.change, mark.checked ? 'check' : '');
                 } else if (mark?.kind === 'menu') {
                     kinds.push('menu');
                     values.push(`sf-icon-button sf-icon-button--size-${mark.size} sf-icon-button--icon sf-icon-button--ghost flex items-cross-center sf-icon-button--on-surface`, mark.label, mark.click);

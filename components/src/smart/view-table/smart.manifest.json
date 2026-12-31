@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-table",
-  "version": "1.45.33",
+  "version": "1.45.34",
   "title": "Table",
   "summary": "Complete server-backed collection view with search, filters, table preferences, row and bulk actions, and pagination.",
   "kind": "composite",
@@ -2973,6 +2973,13 @@
         "changes": [
           "The columns of another window, named by a conflict, are drawn under what the person changed here and has not saved: a width, visibility and pinning by the column, the order as one. Widths frozen beside a dragged column are not the person's. Under a drag nothing is redrawn, the drop goes over the new layer; a list replaced under a drag takes nothing of the old one's columns."
         ]
+      },
+      {
+        "from": "1.45.33",
+        "to": "1.45.34",
+        "changes": [
+          "A marked row draws the tick in its box, as the box in the head does; it was a filled square alone."
+        ]
       }
     ]
   },
@@ -2986,7 +2993,7 @@
       },
       {
         "path": "src/smart/view-table/js/templates/default.js",
-        "sha256": "f6214e5e26dfcacd32efd97fdf8313a0718c9d80e4a45228e5119d9a11aeedeb"
+        "sha256": "10fb3e713be5dcff85b18baef4ec413720026e25a9676ea22593ddaa98114b3d"
       },
       {
         "path": "src/smart/view-table/js/templates/default.css",
