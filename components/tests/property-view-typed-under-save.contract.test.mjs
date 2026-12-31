@@ -583,3 +583,86 @@ for (const way of ['the page', 'the window', 'the page hides rare fields']) test
     Object.assign(globalThis, {innerWidth: room, addEventListener: listen});
   }
 });
+
+// 1.42.43: a field closed by the one beside it. `due` given a date hides the day, or turns it off.
+function beside(mode, part, control = Day) {
+  const one = card(mode);
+  for (const {groups: [{fields}]} of new Set([...one.sections, ...one.record.sections])) {
+    fields[1].when = {[part]: 'no due'};
+    fields[1].value = control === Num ? '3' : OLD;
+    fields[2].value = null;
+  }
+  one.controls.day = new control(one, 'day');
+  one.render();
+  return one;
+}
+const given = (mode, more) => {
+  const it = applied(mode, OLD);
+  const {fields} = it.record.sections[0].groups[0];
+  Object.assign(fields[1], {when: {visible: 'no due'}}, more);
+  fields[2].value = '2026-12-31';
+  return it;
+};
+test('edit: what was typed into a field hidden by its condition is not sent and is there when it is back', async () => {
+  const one = beside('edit', 'visible');
+  one.controls.day.type('2026-12-01');
+  one.enter('due', '2026-12-31');
+  save(one);
+  await settle();
+  assert.deepEqual(values(one), {due: '2026-12-31'});
+  await answer(one, given('edit'));
+  assert.deepEqual([[...one.changed], one.unsavedFields], [[['day', '2026-12-01']], 1]);
+  one.createTemplateContext = (it) => it;
+  assert.equal(one.templateContext().changed.size, 0, 'Save is dim: there is nothing to send');
+  assert.equal(await save(one), null, 'nothing to send while it is hidden');
+  assert.equal(one.sent.length, 1);
+  one.enter('due', null);
+  save(one);
+  await settle();
+  assert.deepEqual(values(one), {day: '2026-12-01', due: null});
+});
+
+test('group: the edit closes over a hidden entry as before, and keeps it where it goes on', async () => {
+  for (const later of [false, true]) {
+    const one = beside('group', 'visible');
+    one.controls.day.type('2026-12-01');
+    one.enter('due', '2026-12-31');
+    save(one);
+    await settle();
+    if (later) one.enter('name', 'Another');
+    await answer(one, given('group'));
+    assert.deepEqual([Boolean(one.editing), [...one.changed]], later ? [true, [['name', 'Another'], ['day', '2026-12-01']]] : [false, []]);
+  }
+});
+
+test('edit: something else asked for over a hidden entry opens once the save is made', async () => {
+  const one = beside('edit', 'visible');
+  one.controls.day.type('2026-12-01');
+  one.enter('due', '2026-12-31');
+  let opened = null;
+  one._openAsked = (target) => { opened = target; };
+  one.switchAsk = {configure: true};
+  one.answerSwitch('save');
+  await settle();
+  await answer(one, given('edit'));
+  assert.deepEqual([opened, one.changed.size], [{configure: true}, 0]);
+});
+
+for (const mode of ['edit', 'group']) for (const part of ['enabled', 'visible']) test(`${mode}: a text that is no value yet in a field not ${part} by now holds no save and is not sent`, async () => {
+  const one = beside(mode, part, Num);
+  one.controls.day.type('5x');
+  assert.equal(one._heldEntries.size, 1);
+  one.enter('due', '2026-12-31');
+  assert.deepEqual([one._heldEntries.size, one.inputErrors.size], [0, 1]);
+  one.enter('name', 'Another');
+  save(one);
+  await settle();
+  assert.deepEqual(values(one), {name: 'Another', due: '2026-12-31'});
+  one.enter('name', 'A third');
+  await answer(one, given(mode, {value: '3', when: {[part]: 'no due'}}));
+  assert.deepEqual([[...one.changed], one._heldEntries.size], [[['name', 'A third'], ['day', '5x']], 0]);
+  one.enter('due', null);
+  assert.deepEqual([one._heldEntries.size, one.controls.day.shown], [1, '5x'], 'open again it holds the save');
+  assert.equal((await save(one))?.reason, 'input_invalid');
+  assert.equal(one.sent.length, 1);
+});

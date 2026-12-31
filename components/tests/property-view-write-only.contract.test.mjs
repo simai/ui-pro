@@ -50,8 +50,9 @@ test('changeField takes a change back when the value is the stored one again', (
 
 test('a save sends only the recorded changes', () => {
   // Every save takes its values from one place, and that place reads the
-  // recorded changes alone -- less the fields a condition hides (port 1.14.0).
-  assert.match(source, /_savedValues\(\) \{[\s\S]*?return Object\.fromEntries\(\[\.\.\.this\.changed\]\.filter\(/u);
+  // recorded changes alone -- less the fields a condition hides (port 1.14.0)
+  // and a text that is no value yet in a field closed by now.
+  assert.match(source, /_savedValues\(\) \{[\s\S]*?return Object\.fromEntries\(this\._sentNow\);[\s\S]*?return new Map\(\[\.\.\.this\.changed\]\.filter\(/u);
   assert.equal((source.match(/const values = this\._savedValues\(\);/gu) ?? []).length, 2);
   assert.equal((source.match(/\n\s+values,\n/gu) ?? []).length, 3);
   assert.doesNotMatch(source, /values: Object\.fromEntries/u);

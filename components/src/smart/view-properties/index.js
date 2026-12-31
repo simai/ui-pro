@@ -1956,17 +1956,31 @@ class SfPropertyView extends PropertyViewElement {
     // and forth must not lose the date it had. What the person typed into it
     // stays among the changes, unsent, and is sent if the field shows again.
     _savedValues() {
-        const hidden = this._hiddenByCondition();
-        return Object.fromEntries([...this.changed].filter(([key]) => !hidden.has(key)));
+        return Object.fromEntries(this._sentNow);
     }
 
-    // The entries that are not values yet and hold a save: not those of a field its
-    // condition hides, which is not sent. What was typed there stays, and holds the save
-    // again when the field shows again.
+    // Nor is a text that is no value yet in a field that is off or read only by now.
+    get _sentNow() {
+        const hidden = this._hiddenByCondition();
+        return new Map([...this.changed].filter(([key]) => !hidden.has(key) && !(this.inputErrors.has(key) && this._closedAt(key))));
+    }
+
+    // The entries that are not values yet and hold a save: not those of a field that is
+    // hidden, off or read only by now, where nobody can put them right. What was typed there
+    // stays, unsent, and holds the save again when the field is open again.
     get _heldEntries() {
         if (!this.inputErrors.size) return this.inputErrors;
-        const hidden = this._hiddenByCondition();
-        return new Map([...this.inputErrors].filter(([key]) => !hidden.has(key)));
+        return new Map([...this.inputErrors].filter(([key]) => !this._closedAt(key)));
+    }
+
+    _closedAt(key) {
+        const field = this._fieldAt(key) ?? this.unplaced.find((one) => String(one?.key) === key);
+        return Boolean(field) && this._closed(field);
+    }
+
+    // What this save did not carry stays while the edit goes on, and is no reason for it to.
+    _keepUnsent(left, values) {
+        for (const [key, value] of this.changed) if (!left.has(key) && !Object.hasOwn(values, key)) left.set(key, value);
     }
 
     // The host as the renderer set reads a field shown: its formatFieldValue
@@ -2032,7 +2046,8 @@ class SfPropertyView extends PropertyViewElement {
             sections: this.sections,
             selectedSection: this.selectedSection,
             editing: this.editing,
-            changed: this.changed,
+            // Less what a save would not carry: only that left, there is nothing to save.
+            changed: this.configuring ? this.changed : this._sentNow,
             entriesKey: this.entriesKey,
             errors: held.size ? new Map([...this.errors, ...held]) : this.errors,
             // An entry that is not a value yet holds both saves (port 1.16.0):
@@ -3724,12 +3739,14 @@ class SfPropertyView extends PropertyViewElement {
             this.record = answer.record ? {...answer.record, revision: answer.revision ?? answer.record.revision}
                 : {...this.record, revision: answer.revision ?? this.record?.revision ?? null};
             const left = this._entriesSince(sent, true);
-            this._takeSections(this.record);
-            this._keepEntries(left);
             // Something was entered meanwhile: the edit stays open with it.
             // A question over what was entered and taken back meanwhile is over
             // too: what was asked for opens.
-            const over = !left.size && !this._filesComing.length && !this._refusedSince;
+            const goes = left.size > 0;
+            if (goes) this._keepUnsent(left, values);
+            this._takeSections(this.record);
+            this._keepEntries(left);
+            const over = !goes && !this._filesComing.length && !this._refusedSince;
             const ask = over ? this.switchAsk : null;
             if (over) {
                 this.editing = null;
@@ -3841,6 +3858,8 @@ class SfPropertyView extends PropertyViewElement {
             const left = this._entriesSince(sent, true, dropped);
             if (!dropped) {
                 this._resetReason();
+                // The whole record goes on being edited, unless something else opens now.
+                if (left.size || (!creating && !this._switchAfterSave)) this._keepUnsent(left, values);
                 this._keepEntries(left);
             }
             if (creating) {

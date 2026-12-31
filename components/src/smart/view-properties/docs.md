@@ -469,7 +469,11 @@ condition the component cannot read leaves the field as declared.
 A field its condition hides is not drawn and not sent in a save, and it is **not
 cleared**: it keeps what it holds, its own value or an inherited one. Hidden by a
 condition is not the same as emptied — switching a contract's type back and
-forth must not lose the date it had. `required` decides the required mark and
+forth must not lose the date it had. What the person typed there before it was
+hidden is not sent either; while the edit goes on after a save (the whole record open
+for editing) it stays, and is sent once the field shows again. A text that is no value
+yet holds no save while its field is hidden, off or read only, and is not sent.
+`required` decides the required mark and
 the control's own required state; the host validates as it always has.
 `enabled` that does not hold draws the control disabled, as `readonly` does.
 While the view is arranged every field is listed, whatever its condition.

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.42",
+  "version": "1.42.43",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -2028,6 +2028,13 @@
         "changes": [
           "A text typed and not saved goes on over a panel whose sections turn from a column to tabs or back by the width of the window or by an attribute, and over rare fields hidden by the page: a whole value is an entry, a refused one leaves its words under the field, as over a section turn."
         ]
+      },
+      {
+        "from": "1.42.42",
+        "to": "1.42.43",
+        "changes": [
+          "A field closed by its condition: what was typed there before a save stays unsent while the whole record goes on being edited, and is sent once the field shows again; a text that is no value yet holds no save while its field is hidden, off or read only, and is not sent; with nothing else changed Save is dim."
+        ]
       }
     ]
   },
@@ -2037,7 +2044,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "e0871c724f5ad07c0a00414ebbfa55b9faf6f5d4488708e7044d28329cb10d3a"
+        "sha256": "34fed734c572295758b4bd80bb17d9d1c77645383c2324af4dd77a45b2d6d874"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",
@@ -2101,7 +2108,7 @@
       },
       {
         "path": "src/smart/view-properties/docs.md",
-        "sha256": "df1a80cfd9aa464c93fbed7265fc284e32bfd64986430ca4047ae332d3f12012"
+        "sha256": "0b3ec2575062a670f36a65c6b4a3c21f728ed21cb3367ccbe9fab24d2246f081"
       }
     ],
     "generated_runtime": []
