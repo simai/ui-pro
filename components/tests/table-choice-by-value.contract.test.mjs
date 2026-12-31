@@ -80,3 +80,66 @@ test('a yes/no refused gives the box back what its record holds, a record with a
   await View.prototype.setCell.call(view, {id: 'b', key: 'live', value: false});
   assert.deepEqual([asked[0].record_id, asked[0].revision, back], ['b', 2, [['b', 'live', true]]]);
 });
+
+// «None of» turned over to «any of» as soon as an option was ticked or unticked.
+function asked(entry, filter = FILTER) {
+  const control = fromSource('src/smart/field-renderers/index.js', 'renderMultiSelectFilterControl', {Directive: class {}, AsyncDirective: class {}, PROPERTY_TYPES: []});
+  const one = new (tableClass({renderFilterField: control}))();
+  const field = {key: 'state', label: 'State', filter};
+  one.setFilterFields([field]);
+  one.set((state) => ({filter: {...state.filter, selectedTemplateKey: '', unnamed: {values: entry ? {state: entry} : {}}}}));
+  one.closeContextMenu = () => {};
+  return {
+    ticks: () => ticksOf(one.renderFilterControl(field)),
+    press(at, checked) { handlers(one.renderFilterControl(field), 'change', '').at(at - 3)({target: {checked}}); },
+    apply() {
+      handlers(one.renderTagsSettingsContextMenu({fieldKey: 'state'}), 'click', 'Применить').at(-1)();
+      return JSON.parse(JSON.stringify(one.getCurrentFilterValues())).state ?? null;
+    },
+  };
+}
+
+test('a tick changes the values of a condition and not its sense', () => {
+  for (const operator of ['not_in', 'neq', 'ne', 'not_eq']) for (const filter of [FILTER, {...FILTER, defaultOperator: 'in'}]) {
+    const more = asked({operator, values: [1]}, filter);
+    more.press(1, true);
+    assert.deepEqual(more.apply(), {operator, values: [1, 2]}, 'ticked');
+    const less = asked({operator, values: [1, 2]}, filter);
+    less.press(0, false);
+    assert.deepEqual(less.apply(), {operator, values: [2]}, 'unticked');
+    const again = asked({operator, values: [1]}, filter);
+    again.press(0, false);
+    again.press(2, true);
+    assert.deepEqual(again.apply(), {operator, values: [3]}, 'all off, and another ticked');
+  }
+  const any = asked({operator: 'in', values: [1]}, {...FILTER, defaultOperator: 'not_in'});
+  any.press(1, true);
+  assert.deepEqual(any.apply(), {operator: 'in', values: [1, 2]}, 'nor «any of» by the field\'s own first word');
+});
+
+test('the last tick taken off, there is no condition; the first one starts with the field\'s own word', () => {
+  for (const entry of [{operator: 'not_in', values: [1]}, {operator: 'in', values: [1]}, {operator: 'neq', value: 1}]) {
+    const off = asked(entry);
+    off.press(0, false);
+    assert.equal(off.apply(), null, JSON.stringify(entry));
+  }
+  const first = asked(null);
+  first.press(0, true);
+  assert.deepEqual(first.apply(), {operator: 'in', values: [1]});
+  const own = asked(null, {...FILTER, defaultOperator: 'not_in'});
+  own.press(0, true);
+  assert.deepEqual(own.apply(), {operator: 'not_in', values: [1]});
+});
+
+test('a condition of one value is ticked and grows by the words the field takes', () => {
+  const grown = (operator, operators) => {
+    const one = asked({operator, value: '1'}, {...FILTER, ...(operators ? {operators} : {})});
+    assert.deepEqual(one.ticks(), [true, false, false], operator);
+    one.press(1, true);
+    return one.apply();
+  };
+  assert.deepEqual(grown('neq'), {operator: 'not_in', values: ['1', 2]});
+  assert.deepEqual(grown('neq', ['eq', 'neq', 'not_in']), {operator: 'not_in', values: ['1', 2]});
+  assert.deepEqual(grown('neq', ['eq', 'neq']), {operator: 'neq', values: ['1', 2]});
+  assert.deepEqual(grown('eq'), {operator: 'in', values: ['1', 2]});
+});

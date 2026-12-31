@@ -4937,12 +4937,29 @@ class SfTable extends TableElement {
         });
     }
 
+    // The condition of a list as its ticks change it: the values alone, never «none of»
+    // into «any of». One value in the short form (neq, value) is a list of one, named as
+    // the field takes it.
+    _listCondition(field, selected) {
+        const entry = this.getFilterControlValue(field.key);
+        const excludes = ['not_in', 'neq', 'ne', 'not_eq'].includes(entry.operator);
+        const {operators, defaultOperator} = field.filter ?? {};
+        if (Array.isArray(entry.values)) {
+            const any = !entry.operator && defaultOperator;
+            return {values: [...selected], operator: excludes ? entry.operator : any || 'in'};
+        }
+        const one = (excludes || ['eq', 'in'].includes(entry.operator)) && !this.isEmptyFilterValue(entry.value) && typeof entry.value !== 'object';
+        const word = !Array.isArray(operators) || operators.includes('not_in') ? 'not_in' : entry.operator;
+        return {values: one ? [entry.value] : [...selected], operator: excludes ? word : one ? 'in' : defaultOperator || 'in'};
+    }
+
     renderFilterOption(field = {}, option = {}, selected = new Set()) {
         const value = option.value ?? option.id ?? option.key ?? option.label ?? option.title;
         const label = option.label || option.title || String(value || '');
         const badge = field.filter?.optionRenderer === 'badge' ? optionBadgeProps(option) : null;
         // A saved condition may hold the number 1 as the word "1": one value.
-        const held = [...selected].filter((one) => String(one) === String(value));
+        const {operator, values} = this._listCondition(field, selected);
+        const held = values.filter((one) => String(one) === String(value));
 
         // An option list is a dense place: its badge keeps the size's own narrow
         // side room (sf-badge tight, sf-badge 1.3.0), as a cell's choice badge does.
@@ -4972,12 +4989,13 @@ class SfTable extends TableElement {
                         root-class="content-main-between"
                         ?checked=${held.length > 0}
                         @change=${(event) => {
-                            const nextSelected = new Set(selected);
+                            const nextSelected = new Set(values);
                             if (!event.target?.checked) held.forEach((one) => nextSelected.delete(one));
                             else if (!held.length) nextSelected.add(value);
                             this.patchTempFilterValue(field.key, {
+                                value: undefined,
                                 values: Array.from(nextSelected),
-                                operator: field.filter?.defaultOperator || 'in',
+                                operator,
                             });
                         }}
                 ></sf-checkbox>
