@@ -2762,6 +2762,19 @@ class SfPropertyView extends PropertyViewElement {
         this._askFields(this.askedErrors.has(key) ? null : key);
     }
 
+    // A save the page asks for finds the box not left, as a press of Save never does: its
+    // text is said first, sent with the rest or refused by its field. Not by a save that
+    // waited for a file: what is typed since then is the person's. From the View set's
+    // sf-view-properties 1.47.42.
+    _sayTyped() {
+        const typed = this._typedNow();
+        if (this._pressedAs || !typed || typed.said) return;
+        if (!this._askedFields().some((field) => typed.includes(this._fieldRoot(String(field.key ?? ""))))) return;
+        this._commitTyping();
+        typed.said = true;
+        this._typedIn = typed;
+    }
+
     // What is typed in and not left: its path from the box out. A control may say a letter
     // from its own node (a number with steppers), the box within it.
     _typedNow() {
@@ -3711,6 +3724,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     async _saveGroup({confirm = null} = {}) {
+        this._sayTyped();
         this._askFields();
         if (this.editing && this._heldEntries.size) return this._inputsInvalid();
         if (this.editing) this._sendImagesAgain();
@@ -3821,6 +3835,7 @@ class SfPropertyView extends PropertyViewElement {
     // (record.create), an edit saves every changed field as one revision
     // (record.save), port 1.12.0.
     async _saveAll({confirm = null} = {}) {
+        this._sayTyped();
         this._askFields();
         if (this._heldEntries.size) return this._inputsInvalid();
         const creating = this._pressedAs ? this._pressedAs === "create" : this.mode === "create";

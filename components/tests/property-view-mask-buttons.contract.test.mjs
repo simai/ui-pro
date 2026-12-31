@@ -55,8 +55,8 @@ test('an incomplete entry a control reports is held per field, and only that con
 });
 
 test('both saves stop while an entry is not a value, and Save says so by being disabled', () => {
-  assert.match(view, /async _saveGroup\(\{confirm = null\} = \{\}\) \{\n\s+this\._askFields\(\);\n\s+if \(this\.editing && this\._heldEntries\.size\) return this\._inputsInvalid\(\);/u);
-  assert.match(view, /async _saveAll\(\{confirm = null\} = \{\}\) \{\n\s+this\._askFields\(\);\n\s+if \(this\._heldEntries\.size\) return this\._inputsInvalid\(\);/u);
+  assert.match(view, /async _saveGroup\(\{confirm = null\} = \{\}\) \{\n\s+this\._sayTyped\(\);\n\s+this\._askFields\(\);\n\s+if \(this\.editing && this\._heldEntries\.size\) return this\._inputsInvalid\(\);/u);
+  assert.match(view, /async _saveAll\(\{confirm = null\} = \{\}\) \{\n\s+this\._sayTyped\(\);\n\s+this\._askFields\(\);\n\s+if \(this\._heldEntries\.size\) return this\._inputsInvalid\(\);/u);
   assert.match(view, /inputsInvalid: held\.size > 0,/u);
   assert.match(template, /\?disabled=\$\{\(!creating && context\.changed\.size === 0 && !context\.filesComing\) \|\| context\.inputsInvalid\}/u);
   assert.match(template, /\?disabled=\$\{\(context\.changed\.size === 0 && !context\.filesComing\) \|\| context\.inputsInvalid\}\n\s+\?loading=\$\{context\.awaitsFiles\}\n\s+@click=\$\{\(\) => context\.component\.saveGroup\(\)\}/u);
