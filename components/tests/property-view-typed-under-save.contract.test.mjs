@@ -666,3 +666,31 @@ for (const mode of ['edit', 'group']) for (const part of ['enabled', 'visible'])
   assert.equal((await save(one))?.reason, 'input_invalid');
   assert.equal(one.sent.length, 1);
 });
+
+// 1.42.44: a page that leaves by itself reads unsavedFields; nothing was pressed in the card.
+for (const mode of MODES) test(`${mode}: a page that reads what is unsaved is told of a text not taken or not left yet`, async () => {
+  try {
+    const one = card(mode);
+    assert.equal(one.unsavedFields, 0);
+    one.controls.day.type('31.1');
+    assert.deepEqual([one.unsavedFields, one.inputErrors.size, one.changed.size], [1, 0, 0], 'a text the field did not take, and reading it marks nothing');
+    one.enter('name', 'Another');
+    assert.equal(one.unsavedFields, 2);
+    const half = card(mode);
+    const box = typing(half, '2026-12-31');
+    assert.deepEqual([half.unsavedFields, page.activeElement === box], [1, true], 'not left yet, and the focus stays');
+    box.blur();
+    await settle();
+    assert.equal(half.unsavedFields, 1, 'said, it is counted once');
+  } finally { page.activeElement = null; }
+});
+
+test('the full page asked for: the listener reads the text not taken', () => {
+  const one = card('edit');
+  Object.defineProperty(one, 'address', {value: '/r1'});
+  one.controls.day.type('31.1');
+  let told = null;
+  one.onEmit = (verb) => { if (verb === 'open-full') told = one.unsavedFields; };
+  one.openFullPage();
+  assert.equal(told, 1);
+});

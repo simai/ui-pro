@@ -2686,7 +2686,7 @@ class SfPropertyView extends PropertyViewElement {
     // whether it may close over unsaved edits, belongs to whoever placed it.
     closePanel(reason = "close") {
         this._commitFocusedEntry();
-        const unsaved = this.unsavedFields;
+        const unsaved = this._unsaved.size;
         // A cancelable request (vocabulary §5 close, standard 1.3.8 §19.3): the
         // page decides whether it closes; a listener may refuse it.
         const allowed = this.sfEmit("close", {reason, record_id: this.recordId || null, unsaved_fields: unsaved}, {cancelable: true});
@@ -2699,8 +2699,22 @@ class SfPropertyView extends PropertyViewElement {
     // is not a value yet -- a masked text not filled in is work the person did,
     // though there is nothing to save (Larena acceptance, 2026-10-22: Esc after
     // an entry closed without asking).
+    // Read by a page that leaves by itself (the browser's Back, open-full), it counts a text
+    // its field did not take or has not said yet too, and leaves the focus where it is.
     get unsavedFields() {
-        return new Set([...this.changed.keys(), ...this.inputErrors.keys(), ...this._filesComing]).size;
+        const keys = this._unsaved;
+        const typed = this._typedNow();
+        for (const field of this._askedFields()) {
+            const key = String(field.key ?? "");
+            const root = keys.has(key) ? null : this._fieldRoot(key);
+            if (root && ((typed && !typed.said && typed.includes(root)) || this.askedErrors.refuses(field, root))) keys.add(key);
+        }
+        return keys.size;
+    }
+
+    // What the card knows of by itself.
+    get _unsaved() {
+        return new Set([...this.changed.keys(), ...this.inputErrors.keys(), ...this._filesComing].map(String));
     }
 
     // A field reports its value when it loses focus, so a time typed and left
@@ -3285,7 +3299,7 @@ class SfPropertyView extends PropertyViewElement {
             if (this._askOver(target)) return this;
             // All of it is on its way: waited for, as before arranging. Opened
             // at once, the group lost its entry when that save was not made.
-            if (this._saving && this.unsavedFields) {
+            if (this._saving && this._unsaved.size) {
                 this._openOnAnswer(target);
                 return this;
             }
@@ -3407,7 +3421,7 @@ class SfPropertyView extends PropertyViewElement {
     // Whether what was asked about is still there: the group's edit, or the
     // entries of a surface open all at once.
     get _stillEdited() {
-        return this.openAll ? this.unsavedFields > 0 || this._refusedSince : Boolean(this.editing);
+        return this.openAll ? this._unsaved.size > 0 || this._refusedSince : Boolean(this.editing);
     }
 
     // «Сохранить изменения?» -- no block's name (owner decision C462).
@@ -3477,7 +3491,7 @@ class SfPropertyView extends PropertyViewElement {
         const answer = await this._saving;
         // Cancelled meanwhile: what is entered now is another edit's, not asked about.
         if (this._releases !== releases) return answer;
-        return answer?.answer === "applied" && this._stillEdited && this.unsavedFields ? this.saveGroup() : answer;
+        return answer?.answer === "applied" && this._stillEdited && this._unsaved.size ? this.saveGroup() : answer;
     }
 
     // Only what was asked for over that very save: the answer to one the person
@@ -3522,7 +3536,7 @@ class SfPropertyView extends PropertyViewElement {
 
     // What the save on its way, if there is one, does not carry.
     _laterFields() {
-        if (!this._saving) return this.unsavedFields;
+        if (!this._saving) return this._unsaved.size;
         // Waiting for a file, it carries all that is entered by then.
         if (this._filesWait) return this._heldEntries.size;
         return new Set([...this._entriesSince(this._sentEntries).keys(), ...this._heldEntries.keys(), ...this._filesComing]).size;
@@ -3874,7 +3888,7 @@ class SfPropertyView extends PropertyViewElement {
                 // made it goes on; so it does where the collection is named for the first time.
                 if ((collection && this.collection !== collection) || (this.recordId !== recordId && this.recordId !== String(id))) return answer;
                 // The page is told of the record; another one typed here since Cancel stays.
-                if (dropped && (this.unsavedFields || this._refusedSince)) return answer;
+                if (dropped && (this._unsaved.size || this._refusedSince)) return answer;
                 // The new object is shown as any object is: read, with what
                 // this person may do with it.
                 if (id !== null) {
@@ -4353,7 +4367,7 @@ class SfPropertyView extends PropertyViewElement {
         this._openEntries();
         this._takeSections(answer.record);
         this.view = answer.record?.view ?? this.view;
-        if (!(asked && this._stillEdited && (this.unsavedFields || this._unsaidKey !== null))) {
+        if (!(asked && this._stillEdited && (this._unsaved.size || this._unsaidKey !== null))) {
             this._halfTyped = null;
             this._releaseSave();
             if (this.editing) this[asked ? "_holdReason" : "_resetReason"]();
@@ -4428,7 +4442,7 @@ class SfPropertyView extends PropertyViewElement {
         if (!this.configuring && this._askOver({configure: true})) return false;
         // All of it is on its way: not asked about, and waited for, since a
         // refusal after the fields were gone lost them.
-        if (!this.configuring && this._saving && this.unsavedFields) {
+        if (!this.configuring && this._saving && this._unsaved.size) {
             this._openOnAnswer({configure: true});
             return false;
         }

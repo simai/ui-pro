@@ -76,6 +76,12 @@ export class FieldAsking {
         for (const field of fields) this.ask(field);
     }
 
+    // Whether the field drawn at `root` refuses its text now; nothing is held for it.
+    refuses(field, root) {
+        const key = String(field?.key ?? "");
+        return !(field.readonly === true || this.surface.isOff(field)) && fieldRefusal(root, {changed: this.surface.isChanged(key)}) !== null;
+    }
+
     // `changed`: the value was changed just now, "typed" in the control or "given" by the page.
     ask(field, {changed = null} = {}) {
         const {reported, rootOf, fieldOf, isOff, isChanged} = this.surface;
