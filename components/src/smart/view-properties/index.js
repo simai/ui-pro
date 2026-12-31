@@ -470,7 +470,7 @@ class SfPropertyView extends PropertyViewElement {
     }
 
     get showRare() {
-        return this.getBooleanAttr("show-rare", false);
+        return this._rareDrawn || this.getBooleanAttr("show-rare", false);
     }
 
     // A record the host answered with and that holds nothing visible is a state
@@ -1573,6 +1573,7 @@ class SfPropertyView extends PropertyViewElement {
             this._dropEntries();
             this.load("record-id-changed");
         }
+        if (name === "show-rare" || this._layoutTurns()) this._leaveDrawn();
         if (name === "hidden" || name === "open" || name === "full") this.syncPanelOpen();
         // The section a host opens the card on, written after it drew: the
         // card turns to it when the record has it (and says nothing back:
@@ -1752,7 +1753,9 @@ class SfPropertyView extends PropertyViewElement {
             if (!this.panel || this._layoutFrame) return;
             this._layoutFrame = requestAnimationFrame(() => {
                 this._layoutFrame = 0;
-                if (this.sectionsLayout !== this._drawnSectionsLayout) this.requestComponentUpdate("section-layout");
+                if (!this._layoutTurns()) return;
+                this._leaveDrawn();
+                this.requestComponentUpdate("section-layout");
             });
         };
         globalThis.addEventListener?.("resize", this._onLayoutResize, {passive: true});
@@ -3077,8 +3080,26 @@ class SfPropertyView extends PropertyViewElement {
     // Fields go off the page: what one refuses is in its control alone, so it is asked
     // while it is there, and its mistake holds the save.
     _leaveFields() {
-        this._askFields();
+        // A text not left yet is in its box alone: it is said while there is one.
+        if (this._typedNow()) this._commitTyping();
+        else this._askFields();
         this._forgetGoneEntries();
+    }
+
+    // The same where the page or the window does it, and nothing was pressed: rare fields
+    // hidden by the attribute are drawn still, and asked as they were.
+    _leaveDrawn() {
+        this._rareDrawn = true;
+        try {
+            this._leaveFields();
+        } finally {
+            this._rareDrawn = false;
+        }
+    }
+
+    // The sections were drawn as a column and are tabs now, or back: every field is drawn anew.
+    _layoutTurns() {
+        return this._drawnSectionsLayout !== undefined && this.sectionsLayout !== this._drawnSectionsLayout;
     }
 
     // What a field refused is held in its control. The control gone and the field

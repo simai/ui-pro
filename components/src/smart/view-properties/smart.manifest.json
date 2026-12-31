@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.view-properties",
-  "version": "1.42.41",
+  "version": "1.42.42",
   "title": "Property view",
   "summary": "One object's fields shown as sections, groups and fields, each drawn by the per-type field renderer set, behind a separate host port. A group is edited and saved as one revision by the button, and a reference field is picked from the host's own candidates a page at a time. The pair to the data view: that one is a set of records, this one is a single object.",
   "kind": "composite",
@@ -2021,6 +2021,13 @@
         "changes": [
           "A save the host confirms first: the question is about the save it was asked over; with the card turned to a new record meanwhile it is not asked and sends nothing, where the confirmed save of a group went out as record.create."
         ]
+      },
+      {
+        "from": "1.42.41",
+        "to": "1.42.42",
+        "changes": [
+          "A text typed and not saved goes on over a panel whose sections turn from a column to tabs or back by the width of the window or by an attribute, and over rare fields hidden by the page: a whole value is an entry, a refused one leaves its words under the field, as over a section turn."
+        ]
       }
     ]
   },
@@ -2030,7 +2037,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/view-properties/index.js",
-        "sha256": "9f3871b8f71f2636c5fbd89078b4172eef73acb17408ec7dbf70e039856b1c26"
+        "sha256": "e0871c724f5ad07c0a00414ebbfa55b9faf6f5d4488708e7044d28329cb10d3a"
       },
       {
         "path": "src/smart/view-properties/js/templates/default.js",

@@ -9,7 +9,8 @@ import {cardClass, fromSource} from './fixtures/class-harness.mjs';
 // After the View set's sf-view-properties 1.47.32, 1.47.34 and 1.47.36; Pro has no form edit.
 const page = {activeElement: null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}};
 globalThis.document = page;
-const Card = cardClass({SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: (field, values) => ({visible: !(field?.when?.visible === 'no due' && values.get('due')), enabled: field?.when?.enabled !== 'off' && !(field?.when?.enabled === 'no due' && values.get('due'))}),
+let nextFrame = null;
+const Card = cardClass({requestAnimationFrame: (call) => nextFrame?.(call), SaveKeys, FieldAsking, CSS: {escape: String}, document: page, versionAtLeast: () => true, fieldConditions: (field, values) => ({visible: !(field?.when?.visible === 'no due' && values.get('due')), enabled: field?.when?.enabled !== 'off' && !(field?.when?.enabled === 'no due' && values.get('due'))}),
   CustomEvent: class { constructor(type, init) { Object.assign(this, {type}, init); } }});
 const draw = fromSource('src/smart/view-properties/js/field-value.js', 'renderFieldValue', {renderSetField: () => null,
   renderEditField: (field, value, host) => ({field, value, host})});
@@ -523,5 +524,62 @@ test('a field one answer closes and the next opens again holds the day of the la
     one.controls.day = new Day(one, 'day');
     await answer(one, applied(mode, '2026-11-20'));
     assert.deepEqual([one.controls.day.shown, [...one.changed]], ['2026-11-20', [['name', 'A fourth']]], mode);
+  }
+});
+
+// 1.42.42: the fields are drawn anew with nothing pressed. The text a field did not take, or one
+// not left yet, was lost without a word.
+function inPanel(size) {
+  const one = card('edit');
+  Object.assign(one, {wide: true, panelContent: () => one, _widenedPanelWidth: () => 900});
+  Object.defineProperty(one, 'panel', {value: true});
+  one.attributes.set('panel-size', size);
+  one._drawnSectionsLayout = one.sectionsLayout;
+  return one;
+}
+async function drawnAnew(one, turn) {
+  let late = [];
+  one.whenRendered = (call) => { late.push(call); };
+  turn();
+  one.controls.day.isConnected = false;
+  one.controls.day = new Day(one, 'day');
+  one.render();
+  late.splice(0).forEach((call) => call());
+  await settle();
+}
+const said = (one) => [one.controls.day.shown, one.changed.get('day'), one.goneWords.get('day')?.words, one.inputErrors.size];
+for (const way of ['the page', 'the window', 'the page hides rare fields']) test(`the fields drawn anew by ${way}: a whole text is an entry, a refused one leaves its words`, async () => {
+  const [room, listen] = [globalThis.innerWidth, globalThis.addEventListener];
+  try {
+    for (const left of [true, false]) for (const text of ['31.1', '2026-12-31']) {
+      globalThis.innerWidth = way === 'the page' ? 1000 : 2000;
+      const one = inPanel(way === 'the page' ? 'full' : '1');
+      assert.equal(one.sectionsLayout, 'column');
+      let resize = null;
+      if (way === 'the window') {
+        globalThis.addEventListener = (type, call) => { if (type === 'resize') resize = call; };
+        one.load = () => {};
+        one.onConnected();
+      }
+      if (way.endsWith('rare fields')) {
+        for (const {groups} of new Set([...one.sections, ...one.record.sections])) groups[0].fields[1].rare = true;
+        one.attributes.set('show-rare', '');
+      }
+      if (left) one.controls.day.type(text);
+      else typing(one, text);
+      await drawnAnew(one, () => {
+        if (way === 'the page') one.setAttribute('panel-size', '1');
+        else if (way === 'the window') { globalThis.innerWidth = 1000; nextFrame = (call) => { call(); }; resize(); nextFrame = null; } else {
+          one.removeAttribute('show-rare');
+          one.attributeChangedCallback('show-rare', '', null);
+          one.attributes.set('show-rare', '');
+        }
+      });
+      assert.deepEqual(said(one), text === '31.1' ? [OLD, undefined, 'not a date: 31.1', 0] : [text, text, undefined, 0], `${text} ${left}`);
+      page.activeElement = null;
+    }
+  } finally {
+    page.activeElement = null;
+    Object.assign(globalThis, {innerWidth: room, addEventListener: listen});
   }
 });
