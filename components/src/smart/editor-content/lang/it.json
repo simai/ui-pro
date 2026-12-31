@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "Centro",
+    "choice-align-end": "Fine",
+    "choice-align-start": "Inizio",
+    "choice-kind-current": "Corrente",
+    "choice-kind-default": "Normale",
+    "choice-kind-done": "Completato",
+    "choice-look-frame": "Con cornice",
+    "choice-look-stripe": "Senza cornice, a righe alterne",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "Link dell’azione dell’intestazione",
+    "param-action_icon": "Icona dell’azione dell’intestazione",
+    "param-action_label": "Nome dell’azione dell’intestazione",
+    "param-align": "Allineamento",
+    "param-caption": "Didascalia della tabella",
+    "param-code": "Codice",
+    "param-content": "Testo",
+    "param-hidden": "Nascosto",
+    "param-kind": "Tipo di passaggio",
+    "param-level": "Livello del titolo",
+    "param-look": "Aspetto della tabella",
+    "param-rows": "Celle",
+    "param-source": "Testo sorgente",
+    "param-summary": "Titolo",
+    "param-widths": "Larghezza delle colonne"
+  }
+}

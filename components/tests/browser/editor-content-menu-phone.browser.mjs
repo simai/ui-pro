@@ -11,9 +11,8 @@
 //   button. The bar holds its four tools at 390, so that scene is 200 wide.
 // Over group build 41 the menu of the + and of the grip stands at its button: red
 // there, by sf-menu-context before 1.30.0.
-// Red over group build 42 too, by the console alone (2026-12-31): the block's bar has no
-// Russian words for param-align, choice-align-*, param-hidden and param-content, and its
-// align buttons say aria-pressed in a look that does not draw it. Older than build 42.
+// The console is clean since sf-editor-content 1.5.9: before it the bar of a block had no
+// words for its alignment and its choices said aria-pressed in a look that draws none.
 import {probe} from '../fixtures/probe-stand.mjs';
 
 const paragraph = (id, value) => ({id, type: 'content.paragraph', data: {content: [{type: 'text', value}]}});
@@ -64,6 +63,10 @@ await probe({ok: 'EDITOR_CONTENT_MENU_PHONE_OK', body: BODY, scenes, steps: asyn
     const seen = await open(button(name));
     want(seen.sheet && Math.abs(seen.bottom - seen.height) <= 1 && seen.left <= 0 && seen.right >= seen.width, `${name}: the menu is not the bottom sheet`, seen);
     want(seen.top >= 0, `${name}: the sheet leaves the screen`, seen);
+    if (name === 'grip') {
+      const said = await page.locator('#e .sf-content-editor-quick [data-param="align"] button').allTextContents();
+      want(JSON.stringify(said.map((one) => one.trim())) === '["К началу","По центру","К концу"]', 'the bar of a block says its alignment in other words', said);
+    }
     await page.keyboard.press('Escape');
     await closed();
   }

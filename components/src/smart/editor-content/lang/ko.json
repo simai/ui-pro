@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "가운데",
+    "choice-align-end": "끝",
+    "choice-align-start": "시작",
+    "choice-kind-current": "현재",
+    "choice-kind-default": "일반",
+    "choice-kind-done": "완료",
+    "choice-look-frame": "테두리 있음",
+    "choice-look-stripe": "테두리 없음, 줄무늬",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "머리글 작업 링크",
+    "param-action_icon": "머리글 작업 아이콘",
+    "param-action_label": "머리글 작업 이름",
+    "param-align": "정렬",
+    "param-caption": "표 캡션",
+    "param-code": "코드",
+    "param-content": "텍스트",
+    "param-hidden": "숨김",
+    "param-kind": "단계 종류",
+    "param-level": "제목 수준",
+    "param-look": "표 모양",
+    "param-rows": "셀",
+    "param-source": "원본 텍스트",
+    "param-summary": "제목",
+    "param-widths": "열 너비"
+  }
+}

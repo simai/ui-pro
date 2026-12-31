@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "Centro",
+    "choice-align-end": "Fim",
+    "choice-align-start": "Início",
+    "choice-kind-current": "Atual",
+    "choice-kind-default": "Normal",
+    "choice-kind-done": "Concluída",
+    "choice-look-frame": "Com moldura",
+    "choice-look-stripe": "Sem moldura, com faixas",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "Link da ação do cabeçalho",
+    "param-action_icon": "Ícone da ação do cabeçalho",
+    "param-action_label": "Nome da ação do cabeçalho",
+    "param-align": "Alinhamento",
+    "param-caption": "Legenda da tabela",
+    "param-code": "Código",
+    "param-content": "Texto",
+    "param-hidden": "Oculto",
+    "param-kind": "Tipo de etapa",
+    "param-level": "Nível do título",
+    "param-look": "Aparência da tabela",
+    "param-rows": "Células",
+    "param-source": "Texto-fonte",
+    "param-summary": "Título",
+    "param-widths": "Largura das colunas"
+  }
+}

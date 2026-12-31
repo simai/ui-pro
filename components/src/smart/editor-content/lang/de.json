@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "Mitte",
+    "choice-align-end": "Ende",
+    "choice-align-start": "Anfang",
+    "choice-kind-current": "Aktuell",
+    "choice-kind-default": "Normal",
+    "choice-kind-done": "Erledigt",
+    "choice-look-frame": "Mit Rahmen",
+    "choice-look-stripe": "Ohne Rahmen, gestreift",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "Link der Kopfaktion",
+    "param-action_icon": "Symbol der Kopfaktion",
+    "param-action_label": "Name der Kopfaktion",
+    "param-align": "Ausrichtung",
+    "param-caption": "Tabellenbeschriftung",
+    "param-code": "Code",
+    "param-content": "Text",
+    "param-hidden": "Ausgeblendet",
+    "param-kind": "Schrittart",
+    "param-level": "Überschriftenebene",
+    "param-look": "Tabellenansicht",
+    "param-rows": "Zellen",
+    "param-source": "Quelltext",
+    "param-summary": "Titel",
+    "param-widths": "Spaltenbreiten"
+  }
+}

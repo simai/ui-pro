@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "smart.editor-content",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "title": "Content editor",
   "summary": "The content mode of the SIMAI page editor: a page typed as one flow over a Composition Document (structured-content). Enter and Backspace split and join blocks, Markdown at a line's start and / change a block's kind, the gutter's + and grip (in the margin, outside the text) add, move and open a block's menu, each menu at what opened it, a selection gets the inline bar, Esc chooses blocks, a paste becomes blocks through html@1, a table goes by Tab. A chosen block shows its quick choices over it and gives the rest to the host's panel (or a popover). A picture is dropped, pasted or picked on the page and kept by the host. The element saves nothing: it sends the new Document in change. Retired in favour of sf-editor, the one block editor (owner decision 2026-11-03, component sets item 13): kept unchanged until 2027-01-01, then removed from the package.",
   "kind": "smart",
@@ -545,7 +545,7 @@
     "source_artifacts": [
       {
         "path": "src/smart/editor-content/index.js",
-        "sha256": "30272e7512b803ab0694b4e2fbd0ab1ee87c7490ff6e9b060f3d6b8e301e353c"
+        "sha256": "3d40d04731e3ee755e772bbb59424615c484bb2375a401fed4562932b60d9d52"
       },
       {
         "path": "src/smart/editor-content/js/model.js",
@@ -581,15 +581,51 @@
       },
       {
         "path": "src/smart/editor-content/component.json",
-        "sha256": "a1f8f6e97b50141c1432eeb54418c8a4a73bbd09de4e3a50e020009545c8a408"
+        "sha256": "b1d85385dea2b161464ef10b7a360a93931382a2a601bc4900da00106988ab6c"
+      },
+      {
+        "path": "src/smart/editor-content/lang/ar.json",
+        "sha256": "df735c27a32455ac6de7d9eaa84befda6473d8f8292dfef410d9ec0d6c34720f"
+      },
+      {
+        "path": "src/smart/editor-content/lang/de.json",
+        "sha256": "f8d4230f1947bd0d2592d8b5fe534b4d83b2054a80ce82f047159b3eebde551d"
+      },
+      {
+        "path": "src/smart/editor-content/lang/es.json",
+        "sha256": "bd314f8c804cd30ee09e6f616ed59461fd85708dbeb46aba4e44eaad466d8a33"
+      },
+      {
+        "path": "src/smart/editor-content/lang/fr.json",
+        "sha256": "97ef395a015c0576576e71d46244bf34c34817da2194ac82ccaefe5a3f56c1bf"
+      },
+      {
+        "path": "src/smart/editor-content/lang/it.json",
+        "sha256": "67a4020a2888046d4b9370536bf8f5cbcebe2b88710b1c0d9f91030ea7b75fce"
+      },
+      {
+        "path": "src/smart/editor-content/lang/ja.json",
+        "sha256": "105c2238402a2596f69288e09f92d85fd3a8954a95ab0becdddd9b467683bcb8"
+      },
+      {
+        "path": "src/smart/editor-content/lang/ko.json",
+        "sha256": "a91e23b8189e338dcbe538af5a26f65f2de24575c67977449636f30a7d386b7e"
+      },
+      {
+        "path": "src/smart/editor-content/lang/pt-br.json",
+        "sha256": "8c4f6dbdf8bf0e712ec7cf041b51ec18076afbc4036b55c8f1d54ca41232e28f"
+      },
+      {
+        "path": "src/smart/editor-content/lang/zh-hans.json",
+        "sha256": "4300a04bf95717c0865cf14280c0f2e5c9a18b365abbae36c1c25fef780be3b8"
       },
       {
         "path": "src/smart/editor-content/lang/en.json",
-        "sha256": "3c8b7e3ef005790aeb4d69abacaf625106edc90c0fec0859499dabe24357fb54"
+        "sha256": "1ee03767919eb534ef18e077bfdf2f84e922b342ff693d5213cbff351c3768a7"
       },
       {
         "path": "src/smart/editor-content/lang/ru.json",
-        "sha256": "cb31ea16e788c62057712c48e85464dbfe1b44eb0f170ffc9093b76990b1198f"
+        "sha256": "816cf9857710505acd7f1b03775eecd7f62cfae4f623d1c9979d610c963e0509"
       }
     ],
     "generated_runtime": []

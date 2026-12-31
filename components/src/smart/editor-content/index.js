@@ -44,8 +44,17 @@ import manifest from "./component.json";
 // after it (sf-content-editor-<verb>), which follow the current ones until
 // 2027-01-01.
 import aliases from "./aliases.json";
+import ar from "./lang/ar.json";
+import de from "./lang/de.json";
 import en from "./lang/en.json";
+import es from "./lang/es.json";
+import fr from "./lang/fr.json";
+import it from "./lang/it.json";
+import ja from "./lang/ja.json";
+import ko from "./lang/ko.json";
+import ptbr from "./lang/pt-br.json";
 import ru from "./lang/ru.json";
+import zhhans from "./lang/zh-hans.json";
 
 const applied = () => ({outcome: "applied"});
 const refused = (reason) => ({outcome: "refused", reason});
@@ -80,7 +89,8 @@ const QUICK_ICONS = Object.freeze({
 
 const ContentEditorElement = elementFromManifest(manifest, {
     base: SfBaseElement,
-    lang: {en, ru},
+    // Beside English and Russian the files hold the words of a block's parameters only; any other word is said in English there.
+    lang: {ar, de, en, es, fr, it, ja, ko, "pt-br": ptbr, ru, "zh-hans": zhhans},
     source: "ru",
     aliases,
     actions: {
@@ -1917,9 +1927,9 @@ class SfContentEditor extends ContentEditorElement {
             const segment = item.choices.length === 1 ? "" : index === 0 ? "start" : index === item.choices.length - 1 ? "end" : "middle";
             const choose = () => this.writeParam(node.id, item, String(choice));
             return icon
-                ? html`<sf-button-icon size="1/3" icon=${icon} appearance=${on ? "tonal" : "ghost"} segment=${segment} aria-pressed=${on ? "true" : "false"}
+                ? html`<sf-button-icon size="1/3" icon=${icon} appearance="ghost" scheme="on-surface" segment=${segment} aria-pressed=${on ? "true" : "false"}
                     aria-label=${label} title=${label} data-param=${item.key} data-value=${String(choice)} @click=${choose}></sf-button-icon>`
-                : html`<sf-button size="1/3" text=${this.choiceWord(item.key, choice)} appearance=${on ? "tonal" : "ghost"} segment=${segment} aria-pressed=${on ? "true" : "false"}
+                : html`<sf-button size="1/3" text=${this.choiceWord(item.key, choice)} appearance="ghost" scheme="on-surface" segment=${segment} aria-pressed=${on ? "true" : "false"}
                     aria-label=${label} title=${label} data-param=${item.key} data-value=${String(choice)} @click=${choose}></sf-button>`;
         };
         const more = html`<sf-button-icon size="1/3" icon="tune" appearance="ghost" class="sf-content-editor-quick-more" aria-label=${this.sfWord("params-text")} title=${this.sfWord("params-text")}

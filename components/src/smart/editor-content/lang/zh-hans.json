@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "居中",
+    "choice-align-end": "末尾",
+    "choice-align-start": "起始",
+    "choice-kind-current": "当前",
+    "choice-kind-default": "普通",
+    "choice-kind-done": "已完成",
+    "choice-look-frame": "带边框",
+    "choice-look-stripe": "无边框，带条纹",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "标题操作链接",
+    "param-action_icon": "标题操作图标",
+    "param-action_label": "标题操作名称",
+    "param-align": "对齐",
+    "param-caption": "表格标题",
+    "param-code": "代码",
+    "param-content": "文本",
+    "param-hidden": "隐藏",
+    "param-kind": "步骤类型",
+    "param-level": "标题级别",
+    "param-look": "表格外观",
+    "param-rows": "单元格",
+    "param-source": "源文本",
+    "param-summary": "标题",
+    "param-widths": "列宽"
+  }
+}

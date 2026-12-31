@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "Centre",
+    "choice-align-end": "Fin",
+    "choice-align-start": "Début",
+    "choice-kind-current": "En cours",
+    "choice-kind-default": "Normale",
+    "choice-kind-done": "Terminée",
+    "choice-look-frame": "Avec cadre",
+    "choice-look-stripe": "Sans cadre, à bandes",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "Lien de l’action d’en-tête",
+    "param-action_icon": "Icône de l’action d’en-tête",
+    "param-action_label": "Nom de l’action d’en-tête",
+    "param-align": "Alignement",
+    "param-caption": "Légende du tableau",
+    "param-code": "Code",
+    "param-content": "Texte",
+    "param-hidden": "Masqué",
+    "param-kind": "Type d’étape",
+    "param-level": "Niveau du titre",
+    "param-look": "Aspect du tableau",
+    "param-rows": "Cellules",
+    "param-source": "Texte source",
+    "param-summary": "Titre",
+    "param-widths": "Largeur des colonnes"
+  }
+}

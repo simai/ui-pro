@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "الوسط",
+    "choice-align-end": "النهاية",
+    "choice-align-start": "البداية",
+    "choice-kind-current": "الحالية",
+    "choice-kind-default": "عادية",
+    "choice-kind-done": "مكتملة",
+    "choice-look-frame": "بإطار",
+    "choice-look-stripe": "بلا إطار، بخطوط متناوبة",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "رابط إجراء الترويسة",
+    "param-action_icon": "أيقونة إجراء الترويسة",
+    "param-action_label": "اسم إجراء الترويسة",
+    "param-align": "المحاذاة",
+    "param-caption": "تسمية الجدول",
+    "param-code": "الشيفرة",
+    "param-content": "النص",
+    "param-hidden": "مخفي",
+    "param-kind": "نوع الخطوة",
+    "param-level": "مستوى العنوان",
+    "param-look": "مظهر الجدول",
+    "param-rows": "الخلايا",
+    "param-source": "النص المصدر",
+    "param-summary": "العنوان",
+    "param-widths": "عرض الأعمدة"
+  }
+}

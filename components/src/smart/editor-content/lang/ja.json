@@ -1,0 +1,28 @@
+{
+  "runtime": {
+    "choice-align-center": "中央",
+    "choice-align-end": "末尾",
+    "choice-align-start": "先頭",
+    "choice-kind-current": "現在",
+    "choice-kind-default": "通常",
+    "choice-kind-done": "完了",
+    "choice-look-frame": "枠あり",
+    "choice-look-stripe": "枠なし、縞模様",
+    "choice-ratio-3/4": "3:4",
+    "param-action_href": "ヘッダー操作のリンク",
+    "param-action_icon": "ヘッダー操作のアイコン",
+    "param-action_label": "ヘッダー操作の名前",
+    "param-align": "配置",
+    "param-caption": "表のキャプション",
+    "param-code": "コード",
+    "param-content": "テキスト",
+    "param-hidden": "非表示",
+    "param-kind": "ステップの種類",
+    "param-level": "見出しレベル",
+    "param-look": "表の見た目",
+    "param-rows": "セル",
+    "param-source": "ソーステキスト",
+    "param-summary": "見出し",
+    "param-widths": "列の幅"
+  }
+}

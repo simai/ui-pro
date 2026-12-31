@@ -12,6 +12,7 @@ function editor() {
   let said = null;
   let actions = null;
   const Editor = fromSource('src/smart/editor-content/index.js', 'SfContentEditor', {manifest: json('component.json'), aliases: json('aliases.json'), en: json('lang/en.json'), ru: json('lang/ru.json'),
+    ...Object.fromEntries(['ar', 'de', 'es', 'fr', 'it', 'ja', 'ko', 'ptbr', 'zhhans'].map((name) => [name, {}])),
     elementFromManifest: (_manifest, {base, actions: given}) => { actions = given; return base; }, URL: {createObjectURL: () => 'blob:', revokeObjectURL() {}},
     locate: (root, id) => ({node: root.slots?.default.find((one) => one.id === id)})});
   const one = new Editor();

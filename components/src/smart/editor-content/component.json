@@ -2,7 +2,7 @@
   "$comment": "The source of sf-content-editor's element plumbing (core/js/element-manifest.js); standard simai.smart-component 1.4, vocabulary 1.1.5. Written for simai/ui-editor by the owner's decision of 2026-11-01 (the text editor starts once the content types are out); behaviour per ui-editor prototypes/content-editor.html and the content standard, sections 6, 7 and 9. Written by hand in the 1.4 form on the shape of sf-mail-structure; x-decisions says how each point was decided.",
   "id": "smart.editor-content",
   "tag": "sf-editor-content",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "kind": "leaf",
   "family": "editor",
   "settings": {
@@ -405,7 +405,8 @@
     "version 1.5.5 (2026-12-01): a patch, over SIMAI Framework ui-a2bff293ba2a (group build 23; ui-source bb3b4cd81): its sf-icon sizes are ladder names with data-sf-icon-scale=\"ladder\" (old 1 -> 1/3, 2 -> 1/2, 3 -> 1: the same 16, 20 and 24 px at desktop; one step down on a phone and in a compact region, as the ladder is), instead of the old icon scale the pair notes in SF.deprecations (journal value-icon-size-ladder, 2026-11-14); a choice parameter gives sf-dropdown options with label, not the dated text (journal sf-dropdown-option-text-to-label, 2026-11-18). Settings, values and events are unchanged. Found by the package probe package-deprecations, which reads SF.deprecations on every example and probe page. 1.5.5 is above 1.5.4, the highest on any origin branch.",
     "version 1.5.6 (2026-12-29): a patch. The address typed for a picture or a file of one Document is not written into the next one: with the host giving another Document while the person is in the field, the last change the field says as it goes went to the block of the same number in the new Document, and the host was told of it as a change",
     "version 1.5.7 (2026-12-29): a patch. A file on its way belongs to the Document it was chosen in: with another one in the editor (its id tells) the late answer-file writes nothing and returns refused unknown, where it wrote the picture into the block of the same number; the address field open for the former is not shown in the next. The same Document given back, as sent or put in order, keeps the file on its way and the address being typed",
-    "version 1.5.8 (2026-12-29): a patch. An address typed as the host gives the same Document put in order is written only where the block is still of the type it was typed for: a block that is a paragraph by now got a src. The docs say that every page needs an id of its own"
+    "version 1.5.8 (2026-12-29): a patch. An address typed as the host gives the same Document put in order is written only where the block is still of the type it was typed for: a block that is a paragraph by now got a src. The docs say that every page needs an id of its own",
+    "version 1.5.9 (2026-12-31): a patch. The words of a block's parameters that had none are there, in every language of the registry: the alignment, the hiding, the heading level, a table's look and widths, a step's kind and the rest; the quick toolbar said start, center, end. In the languages beside English and Russian only these words are translated. The toolbar's choices are toggles in the neutral ghost look, whose chosen state the Framework draws; they were primary with a tonal chosen one, a look the console names as drawing no pressed state. Settings, values and events are unchanged"
   ],
   "x-rule": {
     "$comment": [
