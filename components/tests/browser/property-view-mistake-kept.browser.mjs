@@ -9,10 +9,9 @@
 //   section and back, by the tabs at 1440 and by the list of the sections at 390 (straight
 //   back, and through another section), and the rare fields hidden and shown again: the field
 //   has its text, its mark and its words, and Save is shut;
-// - date: a day before the first one is held by its control alone and is not written, so back
-//   in its section the field shows the day the record has. The words it had said stand under
-//   it, as a mistake does, and Save is open. They stand while a new day is being typed, and
-//   go as the field is left with it (sf-view-properties 1.42.28).
+// - date: a day before the first one is held by its control alone and is not written. The
+//   card gives the text back to the field drawn anew, so it is as the others (sf-view-
+//   properties 1.42.48; to 1.42.47 the former day stood there over the words, Save open).
 // The «number» scenes are skipped, by name, over an sf-input-quantity before 1.13.4 and the
 // «date» scenes over an sf-input-date before 1.19.0: SKIPPED says why.
 // Every way is gone twice: as it is, and with the fields drawing themselves 1.5 s late. From
@@ -24,7 +23,8 @@
 // scene: "Save was open on the way back". Or in a copy of a right build: in the bundle of
 // view-properties turn the one «.isRendered===!1» (or «!1===….isRendered») into a comparison
 // with null. The "email" scenes are green there too: its renderer reports the mistake itself.
-// The "date" scenes must be red on 47160d32 and before it: "the words of the typed day are gone".
+// The "date" scenes must be red on 7a295651: "back at the field it does not say its mistake".
+// NOT RUN YET since 1.42.48.
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {probe} from '../fixtures/probe-stand.mjs';
@@ -62,7 +62,7 @@ const BODY = `<main><sf-view-properties id="c" aria-label="Заказ" collectio
 const KINDS = {
   number: {tag: 'sf-input-quantity', wrong: '500', shown: '500,00', right: '50', sends: 50},
   email: {tag: 'sf-input', wrong: 'no-at-sign', right: 'b@example.com', sends: 'b@example.com'},
-  date: {tag: 'sf-input-date', wrong: '01.01.2020', sends: '2026-11-15'},
+  date: {tag: 'sf-input-date', wrong: '01.01.2020', right: '15.11.2026', sends: '2026-11-15'},
 };
 const WAYS = {tab: 1440, 'rare wide': 1440, list: 390, 'through another section': 390, 'rare narrow': 390};
 const LATE = 1500;
@@ -153,7 +153,6 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
   await type(input('kind'), 'срочно');
   await settle();
   want(!await shut(), 'Save is open before the mistake (else the scene says nothing)');
-  const stored = await input(kind).inputValue();
   for (const late of [0, LATE]) {
     const what = late ? 'drawn late' : 'drawn at once';
     await type(input(kind), wrong);
@@ -170,45 +169,21 @@ await probe({ok: 'PROPERTY_VIEW_MISTAKE_KEPT_OK', body: BODY, scenes, steps: asy
     await settle();
     want(await seen(`[data-field="${kind}"]`).count() === 0, `${what}: the field is still in sight (else the scene says nothing)`);
     want(await shut(), `${what}: away from the field Save is open`);
-    if (kind !== 'date') {
-      await watch();
-      await back();
-      for (let ms = 0; ms < late + 600; ms += 200) { if (await save.count()) await pressSave(); await settle(150); }
-      const log = await watched();
-      want(log.frames > 10 && (!late || log.undrawn > 10), `${what}: the way back was not watched while the field drew itself (else the scene says nothing)`, log);
-      want(log.open === 0, `${what}: Save was open on the way back`, log);
-      const kept = await at();
-      want(kept.drawn === true && kept.text === shown && says(kept), `${what}: back at the field it does not say its mistake`, kept);
-      want(await shut(), `${what}: back at the field Save is open`);
-    } else {
-      await back();
-      await settle(late + 600);
-      const kept = await at();
-      want(kept.text === stored, `${what}: the day the record has is not shown`, kept);
-      want(kept.inSight && kept.words === typed.words, `${what}: the words of the typed day are gone`, [typed.words, kept]);
-      want(!await shut(), `${what}: Save stays shut by a day that is gone`);
-    }
+    await watch();
+    await back();
+    for (let ms = 0; ms < late + 600; ms += 200) { if (await save.count()) await pressSave(); await settle(150); }
+    const log = await watched();
+    want(log.frames > 10 && (!late || log.undrawn > 10), `${what}: the way back was not watched while the field drew itself (else the scene says nothing)`, log);
+    want(log.open === 0, `${what}: Save was open on the way back`, log);
+    const kept = await at();
+    want(kept.drawn === true && kept.text === shown && says(kept), `${what}: back at the field it does not say its mistake`, kept);
+    want(await shut(), `${what}: back at the field Save is open`);
     want((await sent()).length === 0, `${what}: something was sent`, await sent());
   }
-  if (kind !== 'date') {
-    await type(input(kind), right);
-    await input('kind').focus();
-    await settle(LATE + 600);
-    want(!await shut() && !says(await at()), 'the value is right and Save stays shut, or the mark stays', [await shut(), await at()]);
-  }
-  if (kind === 'date') {
-    const next = '15.11.2026';
-    const before = await at();
-    await type(input(kind), next.slice(0, 5));
-    await settle();
-    const typing = await at();
-    want(typing.text.startsWith(next.slice(0, 5)) && typing.words === before.words, 'while a new day is typed its text or the words are gone', [before, typing]);
-    await page.keyboard.type(next.slice(5));
-    await input('kind').focus();
-    await settle();
-    const left = await at();
-    want(left.text === next && !left.words && !left.marked, 'the field is left with a new day and the words stay, or the day is gone', left);
-  }
+  await type(input(kind), right);
+  await input('kind').focus();
+  await settle(LATE + 600);
+  want(!await shut() && !says(await at()), 'the value is right and Save stays shut, or the mark stays', [await shut(), await at()]);
   await pressSave();
   await settle();
   const last = await sent();
